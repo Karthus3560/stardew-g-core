@@ -427,7 +427,7 @@ const CUSTOM = {
           <p style="font-size:21px;margin-top:0">Stardew G-Core is a cheat and helper menu that looks like it belongs in the game. Press <kbd>F7</kbd>, or click the button next to the pause menu.</p>
           <div class="stat"><span>${tops.length} pages</span><span>${countOptions()}+ options</span><span>156 original icons</span></div>
           <p style="font-size:18px">Stardew Valley 1.6.15 · SMAPI 4.0+ · Generic Mod Config Menu optional</p>
-          <a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.0.0</a>
+          <a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.0</a>
         </div>
       </div>
       ${section('Highlights')}
@@ -478,7 +478,7 @@ const CUSTOM = {
         <li><span><a href="${REPO}/releases/latest">Download Stardew G-Core</a> and unzip it into <code>Stardew Valley/Mods</code>.</span></li>
         <li><span>Run the game through SMAPI and press <kbd>F7</kbd> in game.</span></li>
       </ol>
-      <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.0.0</a>
+      <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.0</a>
         <a class="btn big ghost" href="https://www.nexusmods.com/stardewvalley/mods/56393">${img('star')}Nexus Mods</a>
         <a class="btn big ghost" href="${REPO}">${img('scroll')}Source code</a></div>
       ${section('Requirements')}
@@ -498,7 +498,7 @@ const CUSTOM = {
       <p class="note">Plans can change with your feedback. Have an idea? <a href="${REPO}/issues">Open an issue</a>.</p>`;
   },
   changelog() {
-    return `${section('1.0.0 · first release')}
+    return `${section('1.1.0 · first release')}
       ${row(['star', 'The Stardew G-Core menu (F7)', 'Cheats and helpers on tabs along the top and down the side, with search, favourites, presets and per-option hotkeys.', null])}
       ${row(['progress', '25 pages', 'Player, Time & Weather, Tool powers, Reach & aura, Combat, Movement, Teleport, World, Progress, Info, Junimos, Hire Help, Shops, What Am I Missing?, Farm, Friends, Animals, Fishing, Mines, Monsters, Items, Cooking, Bundles, Specials and Settings.', null])}
       ${row(['junimo', 'Junimo crew', '1–10 Junimos that follow you and farm, forage and fish; a starter-farm builder with layouts, a map picker and your own layout files.', null])}

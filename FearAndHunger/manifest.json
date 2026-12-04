@@ -1,0 +1,14 @@
+{
+  "Name": "Fear and Hunger",
+  "Author": "K4rthus",
+  "Version": "1.0.0",
+  "Description": "Survive the valley: hunger, thirst and sanity bars, a water bottle to fill, and shadows that come for you when your mind slips.",
+  "UniqueID": "K4rthus.FearAndHunger",
+  "EntryDll": "FearAndHunger.dll",
+  "MinimumApiVersion": "4.0.0",
+  "Dependencies": [
+    { "UniqueID": "K4rthus.StardewGCore", "IsRequired": false },
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": true }
+  ],
+  "UpdateKeys": []
+}

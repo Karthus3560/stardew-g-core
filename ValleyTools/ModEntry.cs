@@ -41,6 +41,7 @@ namespace ValleyTools
             new HelpersModule(),
             new ShopsModule(),
             new MissingModule(),
+            new AddonsModule(),
         };
 
         private readonly HashSet<string> loggedOnce = new();
@@ -154,7 +155,7 @@ namespace ValleyTools
                 new("movement", "Movement", "movement", () => PowerFeatures.BuildMovement(this)),
                 new("teleport", "Teleport", "teleport", () => TeleportFeatures.Build(this)) { Preview = new TeleportPreview() },
             }
-            .Concat(this.Modules.Select(m => new MenuPage(m.Id, m.Name, m.Icon, m.Build) { Side = !m.TopTab }))
+            .Concat(this.Modules.Where(m => m is not AddonsModule || Framework.Addons.AnyGameRows).Select(m => new MenuPage(m.Id, m.Name, m.Icon, m.Build) { Side = !m.TopTab }))
             .Append(new MenuPage("settings", "Settings", "settings", this.BuildSettings))
             .ToList();
         }
@@ -264,6 +265,9 @@ namespace ValleyTools
             }, "trashcan"))
             { Description = "Set every toggle and slider back to normal. Favourites, presets and waypoints are kept." };
         }
+
+        /// <summary>The add-on API other mods get with <c>ModRegistry.GetApi</c>.</summary>
+        public override object GetApi() => new Framework.StardewGCoreApi();
 
         /************ events ************/
 

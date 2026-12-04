@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fear and Hunger · a Stardew Valley mod</title>
+<meta name="description" content="Hunger, thirst and sanity for Stardew Valley. A cozy valley... mostly.">
+<link rel="icon" href="icon.png">
+<style>
+:root { --d: 0; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; font-family: Georgia, "Times New Roman", serif; line-height: 1.65;
+  color: hsl(30, calc(40% - var(--d) * 30%), calc(18% + var(--d) * 62%));
+  background: hsl(calc(42 - var(--d) * 70), calc(70% - var(--d) * 45%), calc(92% - var(--d) * 89%));
+  transition: background .2s linear;
+  overflow-x: hidden;
+}
+.sky {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 80% calc(15% + var(--d) * 90%), hsla(45, 100%, 75%, calc(.9 - var(--d))) 0 60px, transparent 61px),
+    linear-gradient(to bottom, hsla(200, 70%, 80%, calc(.7 - var(--d))), transparent 70%),
+    radial-gradient(ellipse at center, transparent calc(80% - var(--d) * 45%), rgba(0,0,0,calc(var(--d) * .95)) 100%);
+}
+.vignette { position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  box-shadow: inset 0 0 calc(var(--d) * 260px) calc(var(--d) * 80px) #000; }
+main { max-width: 760px; margin: 0 auto; padding: 0 22px 40vh; }
+section { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; }
+h1 { font-size: clamp(2.6rem, 7vw, 4.6rem); margin: 0 0 .2em; letter-spacing: .02em; }
+h2 { font-size: 1.9rem; margin: 0 0 .4em; }
+.lead { font-size: 1.25rem; }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 1.4em; }
+a.btn { padding: 12px 20px; border-radius: 12px; text-decoration: none; font-weight: bold;
+  background: hsl(calc(110 - var(--d) * 110), 45%, calc(40% - var(--d) * 22%)); color: #fff;
+  box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+a.btn.ghost { background: transparent; color: inherit; border: 2px solid currentColor; box-shadow: none; }
+a { color: inherit; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 1em; }
+.card { padding: 16px 18px; border-radius: 14px; background: rgba(255,255,255,calc(.55 - var(--d) * .5));
+  border: 1px solid rgba(0,0,0,calc(.08 + var(--d) * .3)); }
+.card b { display: block; font-size: 1.1rem; }
+.bar { height: 12px; border-radius: 6px; background: rgba(0,0,0,.12); overflow: hidden; margin: 8px 0 2px; }
+.bar i { display: block; height: 100%; border-radius: 6px; transition: width .3s; }
+.small { font-size: .92rem; opacity: .8; }
+.shake { display: inline-block; animation: shake calc(3s - var(--d) * 2.6s) infinite; }
+@keyframes shake { 0%,92%,100% { transform: none } 94% { transform: translate(1px,-1px) } 96% { transform: translate(-2px,1px) } 98% { transform: translate(1px,1px) } }
+.whisper { font-style: italic; color: #8a1010; opacity: 0; transition: opacity 1.2s; }
+.whisper.on { opacity: .85; }
+.flicker { animation: flick 4s infinite; }
+@keyframes flick { 0%,88%,92%,100% { opacity: 1 } 90% { opacity: .2 } 91% { opacity: .9 } }
+ul { padding-left: 1.2em; }
+code { background: rgba(0,0,0,calc(.06 + var(--d) * .4)); padding: 1px 6px; border-radius: 5px; }
+.eyes { position: fixed; z-index: 6; pointer-events: none; width: 90px; height: 24px; opacity: 0; transition: opacity 2s; }
+.eyes.on { opacity: .9; }
+.eyes::before, .eyes::after { content: ""; position: absolute; top: 4px; width: 22px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle, #ff2a2a 0 30%, #700 60%, transparent 70%); animation: blink 5s infinite; }
+.eyes::before { left: 8px; } .eyes::after { right: 8px; }
+@keyframes blink { 0%,94%,100% { transform: scaleY(1) } 96% { transform: scaleY(.05) } }
+.lid { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height .14s ease-in; pointer-events: none; }
+.lid.top { top: 0; } .lid.bot { bottom: 0; }
+.lid.shut { height: 51vh; }
+#end { min-height: 100vh; text-align: center; align-items: center; }
+#end h2 { font-size: clamp(2rem, 6vw, 3.6rem); color: #b01818; text-shadow: 0 0 18px #500; }
+#surprise { opacity: 0; transition: opacity .1s; }
+#surprise.on { opacity: 1; }
+footer { text-align: center; font-size: .85rem; opacity: .6; padding: 20px; }
+@media (prefers-reduced-motion: reduce) { .shake, .flicker, .eyes::before, .eyes::after { animation: none; } .lid { display: none; } }
+</style>
+</head>
+<body>
+<div class="sky"></div>
+<div class="vignette"></div>
+<div class="lid top"></div><div class="lid bot"></div>
+<div class="eyes" id="eyes"></div>
+<main>
+
+<section>
+  <p class="small">A Stardew Valley mod · SMAPI 4 · Stardew 1.6</p>
+  <h1>Fear and Hunger</h1>
+  <p class="lead">Life in the valley, with a little more to look after. Eat well, drink clean water, sleep in your own bed, and spend time with the people you love.</p>
+  <div class="btns">
+    <a class="btn" href="https://github.com/Karthus3560/stardew-g-core/releases/latest">Download</a>
+    <a class="btn ghost" href="#needs">Take a look around</a>
+  </div>
+</section>
+
+<section id="needs">
+  <h2>Three little bars</h2>
+  <p>Next to your energy, three new bars keep you company.</p>
+  <div class="cards">
+    <div class="card"><b>Hunger</b><div class="bar"><i style="width:80%;background:#e09a3a"></i></div><span class="small">Every meal counts. Cooked food counts more.</span></div>
+    <div class="card"><b>Thirst</b><div class="bar"><i style="width:65%;background:#4aa6e0"></i></div><span class="small">You start with a water bottle. Wells, sinks, the town fountain and rain are clean.</span></div>
+    <div class="card"><b>Sanity</b><div class="bar"><i id="sanbar" style="width:100%;background:#a65ad8"></i></div><span class="small">Rest, good food, friends, pets. Keep your mind full.</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Comfort</h2>
+  <ul>
+    <li>Talking to villagers lifts your mood. Your partner even more.</li>
+    <li>Petting your dog or cat makes you feel safe.</li>
+    <li>Sitting down, coming home before dark, a warm soup.</li>
+    <li>Hover any food to see what it does for you. Food from other mods is scored by its price.</li>
+  </ul>
+  <p class="small">Every part can be switched off. Turn Sanity off and it's just hunger and thirst.</p>
+</section>
+
+<section>
+  <h2>Night falls a little <span class="shake">earlier</span></h2>
+  <p>Stay out late and you'll feel it. The mines are colder than you remember. The rain is louder.</p>
+  <p>The music sounds... slower, doesn't it?</p>
+  <p class="whisper" data-at=".45">go home.</p>
+</section>
+
+<section>
+  <h2 class="flicker">Don't skip meals</h2>
+  <p>When the bars run low, the valley stops being kind. You'll hear things. You'll see things at the edge of the screen.</p>
+  <p>They're only there when you're tired. Probably.</p>
+  <p class="whisper" data-at=".6">we told you, kid.</p>
+</section>
+
+<section>
+  <h2><span class="shake">Keep the light on</span></h2>
+  <p>If someone in town warns you, listen. Sleep. Eat. Talk to someone.</p>
+  <p>And whatever you do, don't let it drop too far.</p>
+  <p class="whisper" data-at=".75">it's right behind the fence.</p>
+</section>
+
+<section>
+  <h2>Getting it</h2>
+  <ul>
+    <li><a href="https://smapi.io">SMAPI</a> 4.0 or newer.</li>
+    <li><b>Required:</b> <a href="https://www.nexusmods.com/stardewvalley/mods/5098">Generic Mod Config Menu</a>, so you can switch every part on or off.</li>
+    <li><b>Optional:</b> <a href="../">Stardew G-Core</a>, our other mod. It adds a settings grid on the title screen, a picture guide and test buttons.</li>
+    <li>Unzip into <code>Stardew Valley/Mods</code> and play.</li>
+  </ul>
+  <div class="btns">
+    <a class="btn" href="https://github.com/Karthus3560/stardew-g-core/releases/latest">Download</a>
+    <a class="btn ghost" href="https://www.nexusmods.com/stardewvalley/mods/56393">Stardew G-Core on Nexus</a>
+  </div>
+</section>
+
+<section id="end">
+  <p class="small">You scrolled a long way down.</p>
+  <h2 id="surprise">did you sleep last night?</h2>
+</section>
+</main>
+<footer>Fear and Hunger by K4rthus · not affiliated with ConcernedApe · <a href="../">G-Core site</a></footer>
+<script>
+(() => {
+  const root = document.documentElement, eyes = document.getElementById('eyes');
+  const lids = document.querySelectorAll('.lid'), bar = document.getElementById('sanbar');
+  const surprise = document.getElementById('surprise');
+  let shown = false, blinking = false;
+  function frac() { const max = document.body.scrollHeight - innerHeight; return max > 0 ? Math.min(1, scrollY / max) : 0; }
+  function blink(ms) {
+    if (blinking || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    blinking = true; lids.forEach(l => l.classList.add('shut'));
+    setTimeout(() => { lids.forEach(l => l.classList.remove('shut')); blinking = false; }, ms);
+  }
+  function update() {
+    const f = frac(), d = Math.pow(Math.max(0, f - .12) / .88, 1.3);
+    root.style.setProperty('--d', d.toFixed(3));
+    bar.style.width = Math.max(4, 100 - f * 110) + '%';
+    document.querySelectorAll('.whisper').forEach(w => w.classList.toggle('on', f >= +w.dataset.at));
+    eyes.classList.toggle('on', f > .7 && f < .97);
+    if (f > .97 && !shown) {
+      shown = true; blink(420);
+      setTimeout(() => surprise.classList.add('on'), 300);
+    }
+    if (f < .9 && shown) { shown = false; surprise.classList.remove('on'); }
+  }
+  // the eyes never stay where you last saw them
+  setInterval(() => {
+    if (!eyes.classList.contains('on')) return;
+    blink(260);
+    setTimeout(() => {
+      eyes.style.left = (5 + Math.random() * 80) + 'vw';
+      eyes.style.top = (10 + Math.random() * 75) + 'vh';
+    }, 130);
+  }, 4200);
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
+})();
+</script>
+</body>
+</html>
