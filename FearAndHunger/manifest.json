@@ -10,5 +10,5 @@
     { "UniqueID": "K4rthus.StardewGCore", "IsRequired": false },
     { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": true }
   ],
-  "UpdateKeys": []
+  "UpdateKeys": [ "Nexus:56405" ]
 }
