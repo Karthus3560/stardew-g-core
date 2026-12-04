@@ -1,4 +1,4 @@
-# Nexus page draft (not published)
+# Nexus page (published 2026-12-04)
 
 **Full page description (BBCode):** `docs/nexus/description.bbcode`, preview at https://karthus3560.github.io/stardew-g-core/nexus/preview.html. Images are served from GitHub Pages (`docs/nexus/`, made by `tools/nexus_banners.py`).
 

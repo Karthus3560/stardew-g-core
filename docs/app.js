@@ -371,7 +371,7 @@ const ROADMAP = [
   ['1.0.x', 'next', 'Listening to you', 'scroll', [
     'Fixes from your reports, especially multiplayer and big mod packs (Stardew Valley Expanded and large Content Patcher packs)',
     'Community translations, with credit',
-    'Update checks through SMAPI once the Nexus page is live',
+    'Update checks through SMAPI (Nexus and GitHub)',
   ]],
   ['1.1', 'planned', 'Helpers grow up', 'hire', [
     'Perks at helper levels 5 and 10: a signature skill for each villager (Willy finds rarer fish, Robin fells whole groves, Harvey revives you once a day)',
@@ -479,7 +479,7 @@ const CUSTOM = {
         <li><span>Run the game through SMAPI and press <kbd>F7</kbd> in game.</span></li>
       </ol>
       <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.0.0</a>
-        <span class="btn big soon">${img('star')}Nexus Mods: soon</span>
+        <a class="btn big ghost" href="https://www.nexusmods.com/stardewvalley/mods/56393">${img('star')}Nexus Mods</a>
         <a class="btn big ghost" href="${REPO}">${img('scroll')}Source code</a></div>
       ${section('Requirements')}
       ${row(['info', 'Stardew Valley 1.6.15', 'Tested with SMAPI 4.5.2.', null])}

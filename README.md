@@ -63,5 +63,5 @@ dotnet build -c Release
 This deploys to `<game>/Mods/StardewGCore` and writes a zip to `release/`. The icons were generated with ChatGPT as 4x4 sheets on a magenta background (`tools/sheets/`). `python tools/cut_sheet.py tools/sheets/sheetN.png name1,...,name16` cuts a sheet into 48 px and 32 px PNGs in `ValleyTools/assets/`. `Framework/RowIcons.cs` sets which icon each row shows. Every menu icon is a ChatGPT-made picture; game sprites (items, portraits, animals) appear only as content in rows (`Framework/GameIcons.cs`).
 
 ## Roadmap
-- **1.0.0:** ready to publish (see `NEXUS.md` for the page text and `CHANGELOG.md`). Not published yet.
+- **1.0.0:** published on Nexus (mod 56393) and GitHub.
 - **Later:** translations from the community, more original powers, creative/sandbox mode.
