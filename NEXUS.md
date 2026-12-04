@@ -1,5 +1,9 @@
 # Nexus page draft (not published)
 
+**Full page description (BBCode):** `docs/nexus/description.bbcode`, preview at https://karthus3560.github.io/stardew-g-core/nexus/preview.html. Images are served from GitHub Pages (`docs/nexus/`, made by `tools/nexus_banners.py`).
+
+**Updates:** `manifest.json` has `GitHub:Karthus3560/stardew-g-core`, so SMAPI already reports new GitHub releases. Once the Nexus page exists, add `Nexus:<mod id>` to `UpdateKeys` too.
+
 **Name:** Stardew G-Core
 **Category:** Cheats
 **Short description:** An all-in-one in-game toolbox (F7): cheats, a Junimo crew that farms and fishes for you, hire villagers to work by your side, teleports, checklists and more, all in Stardew's own style.

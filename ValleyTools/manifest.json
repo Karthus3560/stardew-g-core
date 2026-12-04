@@ -6,5 +6,7 @@
   "UniqueID": "K4rthus.StardewGCore",
   "EntryDll": "StardewGCore.dll",
   "MinimumApiVersion": "4.0.0",
-  "UpdateKeys": []
+  "UpdateKeys": [
+    "GitHub:Karthus3560/stardew-g-core"
+  ]
 }

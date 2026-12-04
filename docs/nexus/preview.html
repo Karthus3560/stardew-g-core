@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stardew G-Core: Nexus page preview</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; background: #1b1b1b; color: #d4d4d4; font: 15px/1.55 'Roboto', 'Segoe UI', Arial, sans-serif; }
+  .bar { background: #101010; padding: 10px 20px; color: #da8e35; font-weight: 600; border-bottom: 1px solid #333; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .bar a, .bar button { color: #da8e35; background: none; border: 1px solid #da8e35; padding: 3px 10px; border-radius: 3px; cursor: pointer; font: inherit; text-decoration: none; }
+  .page { max-width: 1020px; margin: 0 auto; padding: 24px 20px 60px; background: #242424; min-height: 100vh; }
+  .tabs { display: flex; gap: 2px; border-bottom: 2px solid #da8e35; margin-bottom: 20px; }
+  .tabs span { padding: 8px 16px; background: #2f2f2f; color: #aaa; }
+  .tabs span.on { background: #da8e35; color: #111; font-weight: 600; }
+  img { max-width: 100%; vertical-align: middle; }
+  a { color: #da8e35; }
+  .center { text-align: center; }
+  blockquote { border-left: 4px solid #da8e35; background: #2d2d2d; margin: 10px 0; padding: 10px 16px; }
+  details { background: #2d2d2d; border: 1px solid #3a3a3a; margin: 6px 0; border-radius: 3px; }
+  summary { padding: 8px 12px; cursor: pointer; color: #e8e8e8; font-weight: 600; }
+  summary::before { content: 'Spoiler: '; color: #888; font-weight: 400; }
+  details > div { padding: 4px 14px 12px; }
+  ul, ol { margin: 6px 0; }
+  .s1 { font-size: 10px; } .s2 { font-size: 13px; } .s3 { font-size: 16px; } .s4 { font-size: 19px; } .s5 { font-size: 24px; } .s6 { font-size: 32px; }
+</style></head><body>
+<div class="bar"><span>Nexus Mods page preview (not published) · Stardew G-Core</span>
+  <span><button id="copy">Copy BBCode</button> <a href="description.bbcode">Raw BBCode</a></span></div>
+<div class="page">
+  <div class="tabs"><span class="on">Description</span><span>Files</span><span>Images</span><span>Posts</span><span>Bugs</span></div>
+  <div id="out">Loading...</div>
+</div>
+<script>
+// A small BBCode renderer for the tags Nexus supports and this page uses.
+function bb(src) {
+  let h = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const rep = (re, f) => { let prev; do { prev = h; h = h.replace(re, f); } while (h !== prev); };
+  rep(/\[spoiler(?:=([^\]]*))?\]\n?([\s\S]*?)\[\/spoiler\]\n?/i, (m, t, b) => `<details><summary>${t || 'Spoiler'}</summary><div>${b}</div></details>`);
+  rep(/\[list=1\]\n?([\s\S]*?)\[\/list\]\n?/i, (m, b) => '<ol>' + b.split('[*]').slice(1).map(i => `<li>${i.trim()}</li>`).join('') + '</ol>');
+  rep(/\[list\]\n?([\s\S]*?)\[\/list\]\n?/i, (m, b) => '<ul>' + b.split('[*]').slice(1).map(i => `<li>${i.trim()}</li>`).join('') + '</ul>');
+  rep(/\[quote\]\n?([\s\S]*?)\[\/quote\]\n?/i, '<blockquote>$1</blockquote>');
+  rep(/\[center\]([\s\S]*?)\[\/center\]\n?/i, '<div class="center">$1</div>');
+  h = h.replace(/\[img\](.*?)\[\/img\]/gi, '<img src="$1" alt="">')
+       .replace(/\[url=(.*?)\]([\s\S]*?)\[\/url\]/gi, '<a href="$1" target="_blank" rel="noopener">$2</a>')
+       .replace(/\[size=(\d)\]([\s\S]*?)\[\/size\]/gi, '<span class="s$1">$2</span>')
+       .replace(/\[color=(#[0-9a-f]{3,6})\](.*?)\[\/color\]/gi, '<span style="color:$1">$2</span>')
+       .replace(/\[(\/?)(b|i|u|s)\]/gi, '<$1$2>');
+  return h.replace(/\n/g, '<br>').replace(/(<\/(?:ul|ol|details|blockquote|div)>)<br>/g, '$1').replace(/<br>(<(?:ul|ol|li))/g, '$1');
+}
+let raw = '';
+fetch('description.bbcode', { cache: 'no-store' }).then(r => r.text()).then(t => { raw = t; document.getElementById('out').innerHTML = bb(t); });
+document.getElementById('copy').onclick = e => navigator.clipboard.writeText(raw).then(() => e.target.textContent = 'Copied!');
+</script>
+</body></html>
