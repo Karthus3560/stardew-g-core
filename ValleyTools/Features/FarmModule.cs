@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Inventories;
+using StardewValley.Menus;
+using StardewValley.TerrainFeatures;
+using ValleyTools.Framework;
+using static ValleyTools.Framework.ActionsOption;
+using SObject = StardewValley.Object;
+
+namespace ValleyTools.Features
+{
+    /// <summary>Farm page: crops, harvest, sprinklers, quality and buildings (animals have their own page, <see cref="AnimalsModule"/>). The heavy lifting lives in <see cref="FarmActions"/>.</summary>
+    internal sealed class FarmModule : FeatureModule
+    {
+        private const string GrowEverywhere = "farm.grow.everywhere";
+        private const string GrowRadius = "farm.grow.radius";
+        private const string SeasonProof = "farm.seasonproof";
+        private const string AutoHarvest = "farm.autoharvest";
+        private const string SprinklerBonus = "farm.sprinkler";
+        private const string InstantBuild = "farm.instantbuild";
+        internal const string Quality = "farm.quality";
+        private const string CraftFromChests = "farm.craftchests";
+        private const string NoCrows = "farm.nocrows";
+
+        private static FarmModule instance = null!;
+
+        /// <summary>Above zero while the game runs a crop's day update (so the season check can be softened only there).</summary>
+        private static int seasonScope;
+
+        public override string Id => "farm";
+        public override string Name => "Farm";
+        public override string Icon => "parsnip";
+
+        public FarmModule()
+        {
+            instance = this;
+        }
+
+        /************ patches ************/
+
+        public override void Patch(Harmony harmony)
+        {
+            var scopePrefix = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Prefix));
+            var scopeFinalizer = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Finalizer));
+            this.TryPatch(SeasonProof, () =>
+            {
+                harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.IsInSeason), new[] { typeof(GameLocation) }),
+                    postfix: new HarmonyMethod(typeof(FarmModule), nameof(IsInSeason_Postfix)));
+                harmony.Patch(AccessTools.Method(typeof(HoeDirt), nameof(HoeDirt.dayUpdate)), prefix: scopePrefix, finalizer: scopeFinalizer);
+                harmony.Patch(AccessTools.Method(typeof(HoeDirt), nameof(HoeDirt.seasonUpdate)), prefix: scopePrefix, finalizer: scopeFinalizer);
+                harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.newDay)), prefix: scopePrefix, finalizer: scopeFinalizer);
+            });
+            this.TryPatch(SprinklerBonus, () => harmony.Patch(
+                AccessTools.Method(typeof(SObject), nameof(SObject.GetModifiedRadiusForSprinkler)),
+                postfix: new HarmonyMethod(typeof(FarmModule), nameof(SprinklerRadius_Postfix))));
+            this.TryPatch(Quality, () =>
+            {
+                harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.harvest)),
+                    transpiler: new HarmonyMethod(typeof(FarmQuality), nameof(FarmQuality.Harvest_Transpiler)));
+                harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetHarvestSpawnedObjectQuality)),
+                    postfix: new HarmonyMethod(typeof(FarmModule), nameof(ForageQuality_Postfix)));
+            });
+            this.TryPatch(CraftFromChests, () => harmony.Patch(
+                AccessTools.Constructor(typeof(CraftingPage), new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(List<IInventory>) }),
+                prefix: new HarmonyMethod(typeof(FarmModule), nameof(CraftingPage_Prefix))));
+            this.TryPatch(NoCrows, () => harmony.Patch(
+                AccessTools.Method(typeof(Farm), nameof(Farm.addCrows)),
+                prefix: new HarmonyMethod(typeof(FarmModule), nameof(AddCrows_Prefix))));
+        }
+
+        private static void CraftingPage_Prefix(ref List<IInventory> materialContainers)
+        {
+            if (!On(CraftFromChests) || !Context.IsWorldReady || !Context.IsMainPlayer)
+                return;
+            var containers = materialContainers;
+            Guard(instance, CraftFromChests, () => containers = FarmActions.WithFarmChests(containers));
+            materialContainers = containers;
+        }
+
+        private static bool AddCrows_Prefix()
+            => !(On(NoCrows) && instance.IsPatched(NoCrows));
+
+        private static void SeasonScope_Prefix() => seasonScope++;
+
+        private static void SeasonScope_Finalizer() => seasonScope = Math.Max(0, seasonScope - 1);
+
+        private static void IsInSeason_Postfix(Crop __instance, ref bool __result)
+        {
+            if (__result || seasonScope <= 0 || !On(SeasonProof))
+                return;
+            var crop = __instance;
+            bool keep = false;
+            Guard(instance, SeasonProof, () => keep = !crop.dead.Value);
+            if (keep)
+                __result = true;
+        }
+
+        private static void SprinklerRadius_Postfix(ref int __result)
+        {
+            if (__result < 0)
+                return;
+            int bonus = Val(SprinklerBonus);
+            if (bonus > 0)
+                __result += bonus;
+        }
+
+        /// <summary>Called from the patched <see cref="Crop.harvest"/> right after the game rolls the crop's quality.</summary>
+        public static int BoostCropQuality(int quality, Crop crop)
+        {
+            int step = Val(Quality);
+            if (step <= 0)
+                return quality;
+            int result = quality;
+            Guard(instance, Quality, () =>
+            {
+                var data = crop.GetData();
+                result = FarmQuality.Boost(quality, step, Game1.random, data?.HarvestMinQuality ?? 0, data?.HarvestMaxQuality ?? SObject.bestQuality);
+            });
+            return result;
+        }
+
+        private static void ForageQuality_Postfix(bool isForage, Vector2 tile, ref int __result)
+        {
+            int step = Val(Quality);
+            if (!isForage || step <= 0)
+                return;
+            int quality = __result;
+            Guard(instance, Quality, () =>
+            {
+                // seeded by day and tile like the game's own roll, so the same forage always gives the same answer
+                var random = Utility.CreateDaySaveRandom(tile.X * 31f + 7f, tile.Y * 977f, 4711.0);
+                quality = FarmQuality.Boost(quality, step, random, 0, SObject.bestQuality);
+            });
+            __result = quality;
+        }
+
+        /************ hooks ************/
+
+        public override void Update(uint ticks)
+        {
+            if (!Context.IsMainPlayer || ticks % 60 != 0)
+                return;
+            if (On(InstantBuild) && Game1.activeClickableMenu == null && !Game1.eventUp)
+                FarmActions.FinishConstruction(quiet: true);
+        }
+
+        public override void DayStarted()
+        {
+            if (!Context.IsMainPlayer)
+                return;
+            if (On(AutoHarvest))
+                FarmActions.AutoHarvest();
+        }
+
+        /************ rows ************/
+
+        public override IEnumerable<MenuOption> Build()
+        {
+            yield return new HeaderOption("Crops");
+            yield return new ActionsOption("farm.grow", "Grow everything", Do("Grow now", () =>
+            {
+                int n = FarmActions.GrowAll(On(GrowEverywhere));
+                FarmActions.Notify(n > 0 ? $"{n} crops and trees are ready to harvest." : "Nothing left to grow.");
+            }, "leafrustle"))
+            {
+                Description = "Every crop and fruit tree becomes ready to harvest. Fruit trees fill up with fruit when in season.",
+                Keywords = "instant grow crops fruit trees ripe",
+                HostOnly = true,
+                Icon = "sprout",
+            };
+            yield return Toggle(GrowEverywhere, "Grow: every location", "Grow everything also reaches crops and trees outside the farm (island, pots in town, sheds).",
+                "all locations island", hostOnly: true, icon: "teleport");
+            yield return new ActionsOption("farm.grow.near", "Grow around me", Do("Grow here", () =>
+            {
+                int n = FarmActions.GrowAround(Game1.player.Tile, Val(GrowRadius, 8));
+                FarmActions.Notify(n > 0 ? $"{n} plants grown around you." : "Nothing to grow nearby.");
+            }, "leafrustle"))
+            {
+                Description = "Only the crops and fruit trees within the radius below are grown.",
+                Keywords = "instant grow nearby radius",
+                HostOnly = true,
+                Icon = "leaf",
+            };
+            yield return Slider(GrowRadius, "Grow radius", 1, 30, 8, v => $"{v} tiles", "How far 'Grow around me' reaches from where you stand.",
+                "radius range", hostOnly: true, icon: "reach");
+            yield return Toggle(SeasonProof, "Crops survive seasons", "Crops stay alive when the season changes and keep growing out of season.",
+                "season change wither die winter", hostOnly: true, icon: "season", available: () => this.IsPatched(SeasonProof));
+
+            yield return new HeaderOption("Harvest & water");
+            yield return Toggle(AutoHarvest, "Auto-harvest each morning", "Ripe crops and fruit on the farm and greenhouse go into your harvest chest every morning. Flowers stay for your bees.",
+                "harvest chest automatic morning", hostOnly: true, icon: "chest");
+            yield return new ActionsOption("farm.chest", "Harvest chest",
+                Do("Mark nearby chest", () => FarmActions.Notify(FarmActions.MarkNearbyChest(Game1.player)), "dwop"),
+                Do("Harvest now", () => FarmActions.Notify(FarmActions.AutoHarvest(quiet: true)), "harvest"))
+            {
+                DynamicLabel = () => "Harvest chest: " + FarmActions.DescribeHarvestChest(),
+                Description = "Stand next to a chest and mark it. Without a mark, the chest closest to the farmhouse door is used.",
+                Keywords = "chest storage mark auto harvest",
+                HostOnly = true,
+                Icon = "pin",
+            };
+            yield return Toggle(NoCrows, "Scarecrow aura", "Crows never eat crops on the farm, even without scarecrows.",
+                "crows scarecrow protect crops", hostOnly: true, icon: "scarecrow", available: () => this.IsPatched(NoCrows));
+            yield return Slider(SprinklerBonus, "Bigger sprinklers", 0, 10, 0, v => v == 0 ? "Normal" : $"+{v} tiles", "Every sprinkler waters this many extra tiles in each direction.",
+                "sprinkler range radius water", hostOnly: true, icon: "sprinkler", available: () => this.IsPatched(SprinklerBonus));
+
+            yield return Slider(Quality, "Better quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
+                "Harvested crops and picked-up forage are more likely to come out silver, gold or iridium. Never guaranteed: even the top step still gives plenty of normal items.",
+                "quality silver gold iridium star crops forage harvest", icon: "iridium", available: () => this.IsPatched(Quality));
+
+            yield return new HeaderOption("Buildings");
+            yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse).",
+                "crafting cooking chests materials ingredients fridge", hostOnly: true, icon: "chestcraft", available: () => this.IsPatched(CraftFromChests));
+            yield return new ActionsOption("farm.build", "Finish construction", Do("Finish now", () => FarmActions.Notify(FarmActions.FinishConstruction(quiet: false)), "axchop"))
+            {
+                Description = "Buildings under construction or upgrade, and your farmhouse upgrade, are completed right away.",
+                Keywords = "robin build upgrade house construction instant",
+                HostOnly = true,
+                Icon = "hammer",
+            };
+            yield return Toggle(InstantBuild, "Instant construction", "Anything Robin builds or upgrades is finished as soon as you order it (farmhouse upgrades finish once you step outside).",
+                "robin build upgrade instant", hostOnly: true, icon: "logo_cottage");
+        }
+    }
+}

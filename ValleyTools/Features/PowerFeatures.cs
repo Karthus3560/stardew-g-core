@@ -1,0 +1,512 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.GameData.Crops;
+using StardewValley.Monsters;
+using StardewValley.TerrainFeatures;
+using StardewValley.Tools;
+using ValleyTools.Framework;
+using static ValleyTools.Framework.ActionsOption;
+using SObject = StardewValley.Object;
+
+namespace ValleyTools.Features
+{
+    /// <summary>The "super powers": tool, reach/aura, combat and movement.</summary>
+    internal static class PowerFeatures
+    {
+        private static readonly string[] AreaNames = { "Normal", "3 x 3", "5 x 5", "7 x 7", "9 x 9" };
+        private static CheatSettings S => ModEntry.Instance.Config.Cheats;
+
+        private static int lastSweepTick = -100;
+        private static bool noClipApplied;
+
+        /************ every tick ************/
+
+        public static void Update(uint ticks)
+        {
+            var s = S;
+            var player = Game1.player;
+            var location = Game1.currentLocation;
+            if (player == null || location == null)
+                return;
+
+            // infinite water
+            if (s.InfiniteWater && player.CurrentTool is WateringCan can && can.WaterLeft < can.waterCanMax)
+                can.WaterLeft = can.waterCanMax;
+
+            // no-clip
+            if (s.NoClip)
+            {
+                player.ignoreCollisions = true;
+                noClipApplied = true;
+            }
+            else if (noClipApplied)
+            {
+                player.ignoreCollisions = false;
+                noClipApplied = false;
+            }
+
+            // watering aura (twice a second)
+            if (s.WaterAura > 0 && ticks % 30 == 0)
+            {
+                foreach (var tile in Circle(player.Tile, s.WaterAura))
+                {
+                    var dirt = location.GetHoeDirtAtTile(tile);
+                    if (dirt != null && dirt.state.Value == 0)
+                        dirt.state.Value = 1;
+                }
+            }
+
+            // growth aura (every 2 seconds, one day of growth for watered crops)
+            if (s.GrowthAura > 0 && ticks % 120 == 0)
+            {
+                bool grew = false;
+                foreach (var tile in Circle(player.Tile, s.GrowthAura))
+                {
+                    var dirt = location.GetHoeDirtAtTile(tile);
+                    if (dirt?.crop == null || dirt.crop.dead.Value || dirt.readyForHarvest())
+                        continue;
+                    dirt.crop.newDay(dirt.isWatered() ? 1 : 0);
+                    grew = true;
+                    if (Game1.random.NextDouble() < 0.35)
+                        location.temporarySprites.Add(new TemporaryAnimatedSprite(10, tile * 64f, Color.LimeGreen * 0.8f, 6, false, 60f) { scale = 0.6f });
+                }
+                if (grew)
+                    Game1.playSound("leafrustle");
+            }
+        }
+
+        public static IEnumerable<Vector2> Circle(Vector2 center, int radius)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                for (int dy = -radius; dy <= radius; dy++)
+                {
+                    if (dx * dx + dy * dy <= radius * radius + radius)
+                        yield return new Vector2(center.X + dx, center.Y + dy);
+                }
+            }
+        }
+
+        /************ tools ************/
+
+        /// <summary>Extra hoe tiles must be empty dirt (or dig spots) so a big hoe never breaks placed things or saplings.</summary>
+        public static bool SafeForHoe(GameLocation location, Vector2 tile)
+        {
+            if (location.objects.TryGetValue(tile, out var obj))
+                return obj.QualifiedItemId is "(O)590" or "(O)SeedSpot";
+            if (location.terrainFeatures.TryGetValue(tile, out var feature))
+                return feature is HoeDirt;
+            return !location.resourceClumps.Any(c => c.occupiesTile((int)tile.X, (int)tile.Y));
+        }
+
+        public static void ScytheSweep(MeleeWeapon tool, GameLocation location, Farmer who)
+        {
+            var s = S;
+            if (!tool.isScythe() || who == null || !who.IsLocalPlayer || location == null)
+                return;
+            if (s.ScytheRadius <= 0 && !s.ScytheHarvestAll)
+                return;
+            if (Game1.ticks - lastSweepTick < 15)
+                return; // DoDamage runs several times per swing
+            lastSweepTick = Game1.ticks;
+
+            int radius = Math.Max(1, s.ScytheRadius);
+            foreach (var tile in Circle(who.Tile, radius))
+            {
+                if (location.terrainFeatures.TryGetValue(tile, out var feature))
+                {
+                    if (feature is HoeDirt dirt && dirt.crop != null && s.ScytheHarvestAll && dirt.readyForHarvest() && dirt.crop.GetHarvestMethod() != HarvestMethod.Scythe)
+                    {
+                        if (dirt.crop.harvest((int)tile.X, (int)tile.Y, dirt, null, isForcedScytheHarvest: true))
+                            dirt.destroyCrop(showAnimation: true);
+                    }
+                    else if ((feature is Grass or HoeDirt) && feature.performToolAction(tool, 0, tile))
+                        location.terrainFeatures.Remove(tile);
+                }
+
+                if (location.objects.TryGetValue(tile, out var obj))
+                {
+                    if (obj.IsWeeds())
+                    {
+                        if (obj.performToolAction(tool))
+                            location.objects.Remove(tile);
+                    }
+                    else if (s.ScytheHarvestAll && obj.IsSpawnedObject && obj.isForage())
+                    {
+                        obj.Quality = location.GetHarvestSpawnedObjectQuality(who, true, tile);
+                        Game1.createItemDebris(obj, tile * 64f + new Vector2(32, 32), -1, location);
+                        location.OnHarvestedForage(who, obj);
+                        location.objects.Remove(tile);
+                    }
+                }
+            }
+        }
+
+        public static void ChainChop(Tree origin, Tool tool, Vector2 originTile)
+        {
+            var location = origin.Location ?? Game1.currentLocation;
+            var visited = new HashSet<Vector2> { originTile };
+            var queue = new Queue<Vector2>();
+            queue.Enqueue(originTile);
+            var targets = new List<(Tree Tree, Vector2 Tile)>();
+
+            while (queue.Count > 0 && targets.Count < 40)
+            {
+                var current = queue.Dequeue();
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    for (int dy = -2; dy <= 2; dy++)
+                    {
+                        var tile = new Vector2(current.X + dx, current.Y + dy);
+                        if (!visited.Add(tile))
+                            continue;
+                        if (location.terrainFeatures.TryGetValue(tile, out var feature) && feature is Tree tree
+                            && !tree.stump.Value && !tree.tapped.Value && tree.growthStage.Value >= 5 && tree.health.Value > 0 && !tree.falling.Value)
+                        {
+                            targets.Add((tree, tile));
+                            queue.Enqueue(tile);
+                        }
+                    }
+                }
+            }
+
+            foreach (var (tree, tile) in targets)
+            {
+                tree.health.Value = 1f;
+                tree.performToolAction(tool, 0, tile);
+            }
+        }
+
+        /// <summary>Pick the right tool from the hotbar for what's under the cursor.</summary>
+        public static void AutoTool(Vector2 tile)
+        {
+            var player = Game1.player;
+            if (player.UsingTool || player.CurrentItem is not (Tool or null))
+                return;
+            var want = NeededTool(player.currentLocation, tile, player);
+            if (want == null || (player.CurrentItem != null && want(player.CurrentItem)))
+                return;
+            for (int i = 0; i < Math.Min(12, player.Items.Count); i++)
+            {
+                if (player.Items[i] != null && want(player.Items[i]))
+                {
+                    player.CurrentToolIndex = i;
+                    return;
+                }
+            }
+        }
+
+        private static Func<Item, bool>? NeededTool(GameLocation loc, Vector2 tile, Farmer player)
+        {
+            static bool IsScythe(Item i) => i is MeleeWeapon w && w.isScythe();
+            static bool IsWeapon(Item i) => i is MeleeWeapon w && !w.isScythe();
+
+            if (loc.characters.Any(c => c is Monster m && !m.IsInvisible && Vector2.Distance(m.Tile, player.Tile) < 3f))
+                return IsWeapon;
+
+            if (loc.objects.TryGetValue(tile, out var obj))
+            {
+                if (obj.IsBreakableStone())
+                    return i => i is Pickaxe;
+                if (obj.IsTwig())
+                    return i => i is Axe;
+                if (obj.IsWeeds())
+                    return IsScythe;
+                if (obj.QualifiedItemId is "(O)590" or "(O)SeedSpot")
+                    return i => i is Hoe;
+                return null;
+            }
+
+            foreach (var clump in loc.resourceClumps)
+            {
+                if (clump.occupiesTile((int)tile.X, (int)tile.Y))
+                    return clump is GiantCrop || clump.parentSheetIndex.Value is 600 or 602 ? i => i is Axe : i => i is Pickaxe;
+            }
+
+            if (loc.terrainFeatures.TryGetValue(tile, out var feature))
+            {
+                switch (feature)
+                {
+                    case Tree:
+                    case FruitTree:
+                        return i => i is Axe;
+                    case Grass:
+                        return IsScythe;
+                    case HoeDirt dirt when dirt.crop != null:
+                        if (dirt.crop.dead.Value || (dirt.readyForHarvest() && dirt.crop.GetHarvestMethod() == HarvestMethod.Scythe))
+                            return IsScythe;
+                        if (dirt.needsWatering() && !dirt.isWatered())
+                            return i => i is WateringCan;
+                        return null;
+                }
+            }
+            return null;
+        }
+
+        /************ reach & senses ************/
+
+        /// <summary>Use the action button on a far tile. Returns true if something happened.</summary>
+        public static bool Reach(Vector2 tile)
+        {
+            var player = Game1.player;
+            float distance = Vector2.Distance(player.Tile, tile);
+            if (distance <= 1.5f || distance > S.ReachTiles + 1.5f)
+                return false;
+            return player.currentLocation.checkAction(new xTile.Dimensions.Location((int)tile.X, (int)tile.Y), Game1.viewport, player);
+        }
+
+        public static void DrawForageSense(SpriteBatch b)
+        {
+            var location = Game1.currentLocation;
+            if (location == null)
+                return;
+            var view = new Rectangle(0, 0, Game1.viewport.Width, Game1.viewport.Height);
+            float pulse = 0.65f + 0.35f * (float)Math.Sin(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 250.0);
+
+            foreach (var pair in location.objects.Pairs)
+            {
+                SObject obj = pair.Value;
+                bool dig = obj.QualifiedItemId is "(O)590" or "(O)SeedSpot";
+                bool forage = obj.IsSpawnedObject && obj.isForage();
+                if (!dig && !forage)
+                    continue;
+
+                Color color = (dig ? new Color(255, 150, 40) : new Color(120, 230, 90)) * pulse;
+                Vector2 screen = Game1.GlobalToLocal(Game1.viewport, pair.Key * 64f + new Vector2(32, 32));
+                if (view.Contains((int)screen.X, (int)screen.Y))
+                {
+                    var box = new Rectangle((int)screen.X - 34, (int)screen.Y - 34, 68, 68);
+                    Outline(b, box, color, 4);
+                    continue;
+                }
+
+                // off screen: arrow on the edge pointing at it
+                var center = new Vector2(view.Width / 2f, view.Height / 2f);
+                var dir = screen - center;
+                if (dir == Vector2.Zero)
+                    continue;
+                float margin = 48f;
+                float scale = Math.Min((center.X - margin) / Math.Abs(dir.X == 0 ? 0.001f : dir.X), (center.Y - margin) / Math.Abs(dir.Y == 0 ? 0.001f : dir.Y));
+                var at = center + dir * scale;
+                float angle = (float)Math.Atan2(dir.Y, dir.X);
+                b.Draw(Game1.mouseCursors, at, Ui.ArrowRight, color, angle, new Vector2(6f, 5.5f), 3f, SpriteEffects.None, 1f);
+            }
+        }
+
+        private static void Outline(SpriteBatch b, Rectangle r, Color c, int t)
+        {
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, r.Width, t), c);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Bottom - t, r.Width, t), c);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, t, r.Height), c);
+            b.Draw(Game1.staminaRect, new Rectangle(r.Right - t, r.Y, t, r.Height), c);
+        }
+
+        /************ combat ************/
+
+        public static void Shockwave()
+        {
+            var player = Game1.player;
+            var location = player.currentLocation;
+            int hit = 0;
+            foreach (var monster in location.characters.OfType<Monster>().ToList())
+            {
+                if (monster.IsInvisible || Vector2.Distance(monster.Tile, player.Tile) > 16f)
+                    continue;
+                location.temporarySprites.Add(new TemporaryAnimatedSprite(362, 30f, 6, 1, monster.Position, false, false));
+                location.damageMonster(monster.GetBoundingBox(), 9999, 9999, false, player, false);
+                hit++;
+            }
+            Game1.flashAlpha = 0.6f;
+            Game1.playSound("explosion");
+            location.temporarySprites.Add(new TemporaryAnimatedSprite(362, 40f, 6, 1, player.Position + new Vector2(0, -32), false, false) { scale = 2f });
+            Game1.showGlobalMessage(hit == 0 ? "Shockwave! (no monsters nearby)" : $"Shockwave hit {hit} monster{(hit == 1 ? "" : "s")}!");
+        }
+
+        /************ movement ************/
+
+        private static bool Blocked(GameLocation location, Farmer player, Vector2 offset)
+        {
+            var box = player.GetBoundingBox();
+            box.Offset((int)offset.X, (int)offset.Y);
+            if (!location.isTileOnMap(new Vector2(box.Center.X / 64, box.Center.Y / 64)))
+                return true;
+            if (player.ignoreCollisions)
+                return false;
+            return location.isCollidingPosition(box, Game1.viewport, true, 0, false, player, false, false, false, true);
+        }
+
+        public static void Dash(int tiles)
+        {
+            var player = Game1.player;
+            var location = player.currentLocation;
+            var dir = player.FacingDirection switch
+            {
+                0 => new Vector2(0, -1),
+                1 => new Vector2(1, 0),
+                2 => new Vector2(0, 1),
+                _ => new Vector2(-1, 0),
+            };
+            Vector2 best = Vector2.Zero;
+            for (int i = 1; i <= tiles; i++)
+            {
+                var offset = dir * 64f * i;
+                if (Blocked(location, player, offset))
+                    break;
+                best = offset;
+            }
+            if (best == Vector2.Zero)
+                return;
+            location.temporarySprites.Add(new TemporaryAnimatedSprite(362, 25f, 6, 1, player.Position + new Vector2(0, -32), false, false));
+            player.Position += best;
+            Game1.playSound("dwop");
+        }
+
+        public static void TeleportToCursor(Vector2 tile)
+        {
+            var player = Game1.player;
+            var location = player.currentLocation;
+            var offset = tile * 64f - player.Position;
+            if (Blocked(location, player, offset))
+            {
+                Game1.playSound("cancel");
+                return;
+            }
+            location.temporarySprites.Add(new TemporaryAnimatedSprite(362, 25f, 6, 1, player.Position + new Vector2(0, -32), false, false));
+            player.Position = tile * 64f;
+            Game1.playSound("wand");
+        }
+
+        public static void WhistleHorse()
+        {
+            string? error = Utility.GetHorseWarpErrorMessage(Utility.GetHorseWarpRestrictionsForFarmer(Game1.player));
+            if (error != null)
+            {
+                Game1.showRedMessage(error);
+                return;
+            }
+            Game1.playSound("horse_flute");
+            Game1.player.team.requestHorseWarpEvent.Fire(Game1.player.UniqueMultiplayerID);
+        }
+
+        /************ pages ************/
+
+        public static IEnumerable<MenuOption> BuildTools(ModEntry mod)
+        {
+            yield return new HeaderOption("Area tools");
+            yield return new ChoiceOption("tools.hoe", "Hoe area", AreaNames, () => S.HoeArea, v => S.HoeArea = v)
+            { Description = "Every hoe swing tills a square around the target, no charging needed. It skips chests, machines, paths and saplings.", Keywords = "till dig big" };
+            yield return new ChoiceOption("tools.water", "Watering can area", AreaNames, () => S.WaterArea, v => S.WaterArea = v)
+            { Description = "Every watering can swing waters a square around the target.", Keywords = "water big" };
+            yield return new ToggleOption("tools.infwater", "Infinite water", () => S.InfiniteWater, v => S.InfiniteWater = v)
+            { Description = "Your watering can never runs dry." };
+
+            yield return new HeaderOption("Scythe");
+            yield return new SliderOption("tools.scythe", "Scythe sweep", 0, 15, () => S.ScytheRadius, v => S.ScytheRadius = v, v => v == 0 ? "Normal" : $"{v} tile radius")
+            { Description = "Each scythe swing cuts grass and weeds and harvests scythe crops in a circle around you.", Keywords = "grass weeds harvest radius" };
+            yield return new ToggleOption("tools.scytheall", "Scythe harvests everything", () => S.ScytheHarvestAll, v => S.ScytheHarvestAll = v)
+            { Description = "The scythe also harvests hand-picked crops and picks up forage in its sweep.", Keywords = "harvest forage crops" };
+
+            yield return new HeaderOption("Destruction");
+            yield return new ToggleOption("tools.onehit", "One-hit destroy", () => S.OneHitDestroy, v => S.OneHitDestroy = v)
+            { Description = "Trees, stumps, logs, boulders, meteorites, rocks and giant crops break in one hit with any tool level.", Keywords = "one hit break rock tree boulder stump" };
+            yield return new ToggleOption("tools.tier", "Ignore tool level", () => S.IgnoreToolTier, v => S.IgnoreToolTier = v)
+            { Description = "Large stumps, logs and boulders accept any axe or pickaxe, like an iridium one.", Keywords = "iridium upgrade strength" };
+            yield return new ToggleOption("tools.chain", "Chain chop", () => S.ChainChop, v => S.ChainChop = v)
+            { Description = "Chopping a grown tree fells every tree connected to it (up to 40). Tapped trees are skipped.", Keywords = "timber forest axe" };
+
+            yield return new HeaderOption("Convenience");
+            yield return new ToggleOption("tools.auto", "Auto tool", () => S.AutoTool, v => S.AutoTool = v)
+            { Description = "When you use a tool, it switches to the right one in your hotbar: pickaxe for rocks, axe for trees, scythe for grass and weeds, can for dry crops, weapon near monsters.", Keywords = "switch swap" };
+        }
+
+        public static IEnumerable<MenuOption> BuildReach(ModEntry mod)
+        {
+            yield return new HeaderOption("Reach");
+            yield return new SliderOption("reach.magnet", "Item magnet", 0, 21, () => mod.Config.Cheats.MagnetTiles, v => mod.Config.Cheats.MagnetTiles = v,
+                v => v == 0 ? "Normal" : v == 21 ? "Whole map" : $"+{v} tiles")
+            { Description = "Dropped items fly to you from this far away. At the end of the slider: the whole map.", Keywords = "magnet pickup radius" };
+            yield return new SliderOption("reach.reach", "Long reach", 0, 15, () => S.ReachTiles, v => S.ReachTiles = v, v => v == 0 ? "Normal" : $"{v} tiles")
+            { Description = "Right-click (action) things far away: pick forage, open chests, pet animals, talk to people.", Keywords = "interact distance" };
+
+            yield return new HeaderOption("Auras");
+            yield return new SliderOption("reach.wateraura", "Watering aura", 0, 10, () => S.WaterAura, v => S.WaterAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
+            { Description = "Tilled soil around you gets watered as you walk.", Keywords = "water crops" };
+            yield return new SliderOption("reach.growaura", "Growth aura", 0, 10, () => S.GrowthAura, v => S.GrowthAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
+            { Description = "Crops around you grow one day every 2 seconds while you stand near them.", Keywords = "grow crops fast" };
+
+            yield return new HeaderOption("Senses");
+            yield return new ToggleOption("reach.forage", "Forage sense", () => S.ForageSense, v => S.ForageSense = v)
+            { Description = "Highlights forage (green) and artifact or seed spots (orange). Arrows on the screen edge point to ones you can't see.", Keywords = "artifact dig spot find" };
+        }
+
+        public static IEnumerable<MenuOption> BuildCombat(ModEntry mod)
+        {
+            yield return new HeaderOption("Damage");
+            yield return new ToggleOption("combat.onehit", "One-hit kill", () => S.OneHitKill, v => S.OneHitKill = v)
+            { Description = "Every hit you land kills the monster.", Keywords = "kill instakill", Available = () => Patches.IsActive(Patches.Damage) };
+            yield return new SliderOption("combat.mult", "Damage multiplier", 1, 20, () => S.DamageMultiplier, v => S.DamageMultiplier = v, v => v == 1 ? "Normal" : $"x{v}")
+            { Description = "Multiplies the damage of your weapons, slingshot and bombs.", Keywords = "attack power", Available = () => Patches.IsActive(Patches.Damage) };
+            yield return new SliderOption("combat.crit", "Crit chance bonus", 0, 20, () => S.CritChanceBonus / 5, v => S.CritChanceBonus = v * 5, v => v == 0 ? "Normal" : $"+{v * 5}%")
+            { Description = "Adds to your critical hit chance.", Keywords = "critical", Available = () => Patches.IsActive(Patches.Damage) };
+            yield return new SliderOption("combat.critpow", "Crit power", 4, 20, () => S.CritPowerQuarters, v => S.CritPowerQuarters = v, v => v == 4 ? "Normal" : $"x{v / 4f:0.##}")
+            { Description = "Multiplies the damage of critical hits.", Keywords = "critical", Available = () => Patches.IsActive(Patches.Damage) };
+
+            yield return new HeaderOption("Defence");
+            yield return new ToggleOption("combat.untouchable", "Untouchable", () => S.Untouchable, v => S.Untouchable = v)
+            { Description = "Monsters can't hurt you or knock you back at all (stronger than infinite health).", Keywords = "god invincible knockback", Available = () => Patches.IsActive(Patches.Hurt) };
+
+            yield return new HeaderOption("Specials");
+            yield return new ToggleOption("combat.shockwave", "Shockwave", () => S.Shockwave, v => S.Shockwave = v)
+            {
+                DynamicLabel = () => $"Shockwave ({mod.Config.ShockwaveKey})",
+                Description = "Press the shockwave key to blast every monster within 16 tiles. Change the key in Settings.",
+                Keywords = "blast nuke aoe",
+            };
+            yield return new ActionsOption("combat.blast", "Blast now", Do("Shockwave!", () =>
+            {
+                Game1.exitActiveMenu();
+                Shockwave();
+            }, "smallSelect"))
+            { Description = "Close the menu and fire a shockwave right now." };
+
+            foreach (var row in CombatWorkshop.Build())
+                yield return row;
+        }
+
+        public static IEnumerable<MenuOption> BuildMovement(ModEntry mod)
+        {
+            yield return new HeaderOption("Walking");
+            yield return new SliderOption("move.speed", "Move speed", 4, 16, () => S.SpeedQuarters, v => S.SpeedQuarters = v, v => $"x{v / 4f:0.##}")
+            { Description = "Walk and run faster (same setting as on the Player page).", Keywords = "fast run" };
+            yield return new ToggleOption("move.noclip", "No-clip", () => S.NoClip, v => S.NoClip = v)
+            { Description = "Walk through walls, water, fences and furniture. You can still use doors and map exits.", Keywords = "ghost walls collision" };
+
+            yield return new HeaderOption("Jumps");
+            yield return new SliderOption("move.dash", "Dash", 0, 10, () => S.DashTiles, v => S.DashTiles = v, v => v == 0 ? "Off" : $"{v} tiles")
+            {
+                DynamicLabel = () => $"Dash ({mod.Config.DashKey})",
+                Description = "Press the dash key to blink forward up to this many tiles. It stops at walls unless no-clip is on.",
+                Keywords = "blink jump",
+            };
+            yield return new ToggleOption("move.cursor", "Teleport to cursor", () => S.CursorTeleport, v => S.CursorTeleport = v)
+            {
+                DynamicLabel = () => $"Teleport to cursor ({mod.Config.CursorTeleportKey})",
+                Description = "Press the key to jump to the tile under your mouse cursor.",
+                Keywords = "click warp blink",
+            };
+
+            yield return new HeaderOption("Horse");
+            yield return new ToggleOption("move.horse", "Horse whistle", () => S.HorseWhistle, v => S.HorseWhistle = v)
+            {
+                DynamicLabel = () => $"Horse whistle ({mod.Config.HorseKey})",
+                Description = "Press the key to call your horse to you, like the horse flute but free.",
+                Keywords = "flute summon mount",
+            };
+        }
+    }
+}

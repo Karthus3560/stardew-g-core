@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Buildings;
+using StardewValley.TerrainFeatures;
+using ValleyTools.Framework;
+using static ValleyTools.Framework.ActionsOption;
+
+namespace ValleyTools.Features
+{
+    /// <summary>Specials page: the mod's signature powers. The Harmony side (golden touch, bullet time,
+    /// seed burst) lives in SpecialsPatches.cs.</summary>
+    internal sealed partial class SpecialsModule : FeatureModule
+    {
+        public override string Id => "specials";
+        public override string Name => "Specials";
+        public override string Icon => "crown";
+
+        private const string GoldenKey = "specials.golden";
+        private const string BulletKey = "specials.bullettime";
+        private const string BulletStrengthKey = "specials.bulletstrength";
+        private const string BurstKey = "specials.seedburst";
+        private const string PhotoKey = "specials.photo";
+        private const string LuckKey = "specials.luckyday";
+        private const string NightKey = "specials.nightvision";
+
+        private static SpecialsModule self = null!;
+
+        public SpecialsModule()
+        {
+            self = this;
+        }
+
+        /************ hooks ************/
+
+        public override void Update(uint ticks)
+        {
+            this.FlushGoldenBonuses();
+            this.UpdatePhotoMode();
+            SpecialsZoom.Update();
+            if (ticks % 15 == 0)
+                this.UpdateLuck();
+        }
+
+        public override void DayStarted()
+        {
+            golden.Clear();
+            this.luckBefore = null; // a fresh roll
+            this.UpdateLuck();
+            if (On(PhotoKey) || this.photoActive)
+            {
+                Set(PhotoKey, false);
+                this.StopPhoto(restoreFreeze: true);
+            }
+        }
+
+        /************ rain dance ************/
+
+        private enum Sky { Clear, Rain, Storm }
+
+        private static bool IsWinterHere() => Game1.currentLocation?.GetSeason() == Season.Winter;
+
+        private static void RainDance(Sky sky)
+        {
+            var location = Game1.currentLocation;
+            if (location == null || Game1.netWorldState?.Value == null)
+                return;
+
+            string context = location.GetLocationContextId();
+            var weather = Game1.netWorldState.Value.GetWeatherForLocation(context);
+            bool snow = sky == Sky.Rain && IsWinterHere();
+            bool rain = sky != Sky.Clear && !snow;
+            bool storm = sky == Sky.Storm;
+
+            // the net weather is what the game draws and what farmhands receive
+            weather.IsGreenRain = false;
+            weather.IsDebrisWeather = false;
+            weather.IsRaining = rain;
+            weather.IsLightning = storm;
+            weather.IsSnowing = snow;
+            weather.Weather = storm ? Game1.weather_lightning : rain ? Game1.weather_rain : snow ? Game1.weather_snow : Game1.weather_sunny;
+
+            // the valley's own statics are copied back into the net state every ten minutes, so keep them in step
+            if (context == "Default")
+            {
+                Game1.isRaining = rain;
+                Game1.isLightning = storm;
+                Game1.isSnowing = snow;
+                Game1.isDebrisWeather = false;
+                Game1.isGreenRain = false;
+            }
+
+            if (rain)
+                WaterContext(context);
+
+            Game1.updateWeatherIcon();
+            if (location.IsOutdoors)
+                Game1.changeMusicTrack(rain ? "rain" : "none", track_interruptable: true);
+
+            Game1.showGlobalMessage(sky switch
+            {
+                Sky.Clear => "The sky clears up.",
+                Sky.Storm => "Thunder rolls in!",
+                _ => snow ? "Snow starts to fall." : "Rain starts to fall.",
+            });
+        }
+
+        /// <summary>Water what rain waters at day start: tilled soil and pet bowls outdoors in this weather context.</summary>
+        private static void WaterContext(string context)
+        {
+            Utility.ForEachLocation(location =>
+            {
+                if (!location.IsOutdoors || location.GetLocationContextId() != context)
+                    return true;
+                foreach (var building in location.buildings)
+                {
+                    if (building is PetBowl bowl)
+                        bowl.watered.Value = true;
+                }
+                foreach (var feature in location.terrainFeatures.Values)
+                {
+                    if (feature is HoeDirt dirt && dirt.state.Value != HoeDirt.invisible)
+                        dirt.state.Value = HoeDirt.watered;
+                }
+                return true;
+            });
+        }
+
+        /************ lucky day ************/
+
+        /// <summary>The spirit altar's "very happy spirits" value: above any natural roll (max 0.1), shown as the best TV fortune.</summary>
+        private const double LuckyValue = 0.12;
+        /// <summary>Today's natural roll while lucky day holds the luck at the top, so switching off gives it back.</summary>
+        private double? luckBefore;
+
+        private void UpdateLuck()
+        {
+            if (!Game1.IsMasterGame || Game1.player?.team == null)
+                return;
+            var shared = Game1.player.team.sharedDailyLuck; // what Farmer.DailyLuck, the TV and luck rolls read
+            if (On(LuckKey))
+            {
+                if (shared.Value != LuckyValue)
+                {
+                    this.luckBefore ??= shared.Value;
+                    shared.Value = LuckyValue;
+                }
+            }
+            else if (this.luckBefore.HasValue)
+            {
+                if (shared.Value == LuckyValue)
+                    shared.Value = this.luckBefore.Value;
+                this.luckBefore = null;
+            }
+        }
+
+        /************ back to morning ************/
+
+        private static void BackToMorning()
+        {
+            Game1.timeOfDay = 600;
+            Game1.gameTimeInterval = 0;
+            if (Game1.IsMasterGame)
+                Game1.netWorldState.Value.UpdateFromGame1(); // send the new time to farmhands now
+            Game1.showGlobalMessage("The clock rolls back to 6:00 AM.");
+        }
+
+        /************ photo mode ************/
+
+        private bool photoActive;
+        private bool photoSavedHud = true;
+        private GameLocation? photoLocation;
+
+        private void UpdatePhotoMode()
+        {
+            if (!this.photoActive)
+            {
+                // the toggle is usually flipped inside the menu: start once the player is back in the world
+                if (On(PhotoKey) && Context.IsPlayerFree && !Game1.eventUp)
+                    this.StartPhoto();
+                return;
+            }
+
+            if (!On(PhotoKey))
+            {
+                this.StopPhoto(restoreFreeze: true);
+                return;
+            }
+
+            if (Game1.activeClickableMenu != null || !Context.IsPlayerFree || Game1.eventUp || Game1.newDay
+                || Game1.currentLocation != this.photoLocation || Game1.timeOfDay >= 2600)
+            {
+                Set(PhotoKey, false);
+                // an event or warp may have frozen the camera itself; leave it to them
+                this.StopPhoto(restoreFreeze: !Game1.eventUp && Game1.currentLocation == this.photoLocation);
+                return;
+            }
+
+            Game1.viewportFreeze = true;
+            Game1.displayHUD = false;
+            if (Game1.player.isMoving())
+                Game1.player.Halt();
+
+            var (dx, dy) = this.ReadCameraInput();
+            if (dx != 0 || dy != 0)
+                Game1.panScreen(dx, dy);
+        }
+
+        private void StartPhoto()
+        {
+            this.photoActive = true;
+            this.photoLocation = Game1.currentLocation;
+            this.photoSavedHud = Game1.displayHUD;
+            Game1.viewportFreeze = true;
+            Game1.displayHUD = false;
+            Game1.player.Halt();
+        }
+
+        private void StopPhoto(bool restoreFreeze)
+        {
+            if (!this.photoActive)
+                return;
+            this.photoActive = false;
+            this.photoLocation = null;
+            Game1.displayHUD = this.photoSavedHud;
+            if (restoreFreeze)
+            {
+                Game1.viewportFreeze = false;
+                Game1.forceSnapOnNextViewportUpdate = true;
+            }
+        }
+
+        /// <summary>Camera movement this tick. Reads the raw devices (the game only sees suppressed buttons) and keeps the player still.</summary>
+        private (int dx, int dy) ReadCameraInput()
+        {
+            const float speed = 14f;
+            float x = 0, y = 0;
+
+            var keyboard = Keyboard.GetState();
+            var opt = Game1.options;
+            bool Held(InputButton[] buttons, Keys arrow)
+            {
+                bool down = keyboard.IsKeyDown(arrow);
+                this.SuppressKey(arrow, down);
+                foreach (var b in buttons)
+                {
+                    if (b.key == Keys.None)
+                        continue;
+                    bool d = keyboard.IsKeyDown(b.key);
+                    this.SuppressKey(b.key, d);
+                    down |= d;
+                }
+                return down;
+            }
+
+            if (Held(opt.moveUpButton, Keys.Up)) y -= 1;
+            if (Held(opt.moveDownButton, Keys.Down)) y += 1;
+            if (Held(opt.moveLeftButton, Keys.Left)) x -= 1;
+            if (Held(opt.moveRightButton, Keys.Right)) x += 1;
+            if (x != 0 && y != 0)
+            {
+                x *= 0.7071f;
+                y *= 0.7071f;
+            }
+            x *= speed;
+            y *= speed;
+
+            var pad = GamePad.GetState(PlayerIndex.One);
+            if (pad.IsConnected)
+            {
+                Vector2 stick = pad.ThumbSticks.Left;
+                if (stick.LengthSquared() > 0.04f)
+                {
+                    x += stick.X * speed * 1.3f;
+                    y -= stick.Y * speed * 1.3f;
+                }
+                if (pad.DPad.Up == ButtonState.Pressed) y -= speed;
+                if (pad.DPad.Down == ButtonState.Pressed) y += speed;
+                if (pad.DPad.Left == ButtonState.Pressed) x -= speed;
+                if (pad.DPad.Right == ButtonState.Pressed) x += speed;
+                foreach (var b in PadMoveButtons)
+                {
+                    if (Mod.Helper.Input.IsDown(b))
+                        Mod.Helper.Input.Suppress(b);
+                }
+            }
+
+            // no tool swings or interactions while framing a shot
+            foreach (var b in opt.useToolButton)
+                this.SuppressKey(b.key, keyboard.IsKeyDown(b.key));
+            foreach (var b in opt.actionButton)
+                this.SuppressKey(b.key, keyboard.IsKeyDown(b.key));
+            if (Mod.Helper.Input.IsDown(SButton.MouseLeft))
+                Mod.Helper.Input.Suppress(SButton.MouseLeft);
+            if (Mod.Helper.Input.IsDown(SButton.MouseRight))
+                Mod.Helper.Input.Suppress(SButton.MouseRight);
+
+            return ((int)Math.Round(x), (int)Math.Round(y));
+        }
+
+        private static readonly SButton[] PadMoveButtons =
+        {
+            SButton.LeftThumbstickUp, SButton.LeftThumbstickDown, SButton.LeftThumbstickLeft, SButton.LeftThumbstickRight,
+            SButton.DPadUp, SButton.DPadDown, SButton.DPadLeft, SButton.DPadRight,
+        };
+
+        private void SuppressKey(Keys key, bool down)
+        {
+            if (down && key != Keys.None)
+                Mod.Helper.Input.Suppress(key.ToSButton());
+        }
+
+        /************ menu ************/
+
+        public override IEnumerable<MenuOption> Build()
+        {
+            yield return new HeaderOption("Sky & clock");
+            yield return new ActionsOption("specials.raindance", "Rain dance",
+                new Act(() => IsWinterHere() ? "Snow" : "Rain", () => RainDance(Sky.Rain)),
+                Do("Storm", () => RainDance(Sky.Storm)),
+                Do("Clear", () => RainDance(Sky.Clear)))
+            {
+                HostOnly = true,
+                Icon = "raindance",
+                Description = "Change the weather right now where you are. Rain waters every outdoor crop in this area, like a real rainy day. Winter gets snow.",
+                Keywords = "weather rain storm snow water crops sky",
+            };
+            yield return new ActionsOption("specials.morning", "Back to morning", Do("Rewind to 6 AM", BackToMorning))
+            {
+                HostOnly = true,
+                Icon = "rewind",
+                Description = "Only the clock goes back: anything you did today (harvests, gifts, shop stock) stays done.",
+                Keywords = "time clock rewind reset day",
+            };
+
+            yield return Toggle(LuckKey, "Lucky day",
+                "Daily luck stays at the very top every day, for everyone on the farm. The fortune teller on TV agrees.",
+                "luck fortune tv spirits lucky", hostOnly: true, icon: "luckyday");
+
+            yield return new HeaderOption("Powers");
+            yield return Slider(GoldenKey, "Golden touch", 0, 20, 0, v => v == 0 ? "Off" : $"{v * 5}%",
+                "Chance that a crop you pick, forage you gather or item you pick up comes out doubled.",
+                "double duplicate luck harvest forage", icon: "goldtouch", available: () => self.IsPatched(GoldenKey));
+            yield return Toggle(BulletKey, "Bullet time",
+                $"Monsters within {BulletRadius} tiles of you move and attack in slow motion. You stay at full speed.",
+                "slow monsters combat matrix", hostOnly: true, icon: "bullettime", available: () => self.IsPatched(BulletKey));
+            yield return Slider(BulletStrengthKey, "Bullet time strength", 1, 9, 5, v => $"{v * 10}% slower",
+                "How much the monsters near you are slowed down.",
+                "slow monsters", hostOnly: true, icon: "bullettime", available: () => self.IsPatched(BulletKey));
+            yield return Slider(BurstKey, "Seed burst", 0, 4, 0, v => v == 0 ? "Off" : $"{v * 2 + 1}x{v * 2 + 1}",
+                "Planting one seed also plants it in the empty tilled soil around it. Uses a seed per tile and stops when you run out.",
+                "plant sow area seeds farm", icon: "seedburst", available: () => self.IsPatched(BurstKey));
+            yield return Toggle(PhotoKey, "Photo mode",
+                "Hide the HUD and fly the camera with WASD, arrows or the left stick while you stay put. Turns off when a menu opens or the day ends.",
+                "camera screenshot hud hide free cam", icon: "camera");
+            yield return Toggle(NightKey, "Night vision",
+                "No darkness anywhere: mines, caves, nights and dark rooms are drawn fully lit. Only on your screen.",
+                "light dark mines cave night bright see", icon: "nightvision", available: () => self.IsPatched(NightKey));
+
+            foreach (var option in SpecialsZoom.Build())
+                yield return option;
+        }
+    }
+}

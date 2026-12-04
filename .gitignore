@@ -1,0 +1,7 @@
+bin/
+obj/
+release/
+*.user
+.vs/
+config.json
+__pycache__/

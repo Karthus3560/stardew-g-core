@@ -1,0 +1,540 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewValley;
+
+namespace ValleyTools.Framework
+{
+    /// <summary>One row in the menu. Rows lay themselves out inside the bounds the menu gives them each frame.</summary>
+    internal abstract class MenuOption
+    {
+        protected MenuOption(string id, string label)
+        {
+            this.Id = id;
+            this.Label = label;
+        }
+
+        /// <summary>Stable id used for favourites (e.g. "player.energy").</summary>
+        public string Id { get; }
+        public string Label { get; }
+        public Func<string>? DynamicLabel { get; init; }
+        public string Description { get; init; } = "";
+        /// <summary>Extra search words.</summary>
+        public string Keywords { get; init; } = "";
+        /// <summary>World-changing: only the host may use it in multiplayer.</summary>
+        public bool HostOnly { get; init; }
+        /// <summary>Optional extra availability check (e.g. a Harmony patch that failed).</summary>
+        public Func<bool>? Available { get; init; }
+        public string PageId { get; set; } = "";
+        /// <summary>Icon name from assets/ shown at the start of the row (see <see cref="RowIcons"/>).</summary>
+        public string? Icon { get; set; }
+        /// <summary>Icon size in pixels (rows are 72 high).</summary>
+        public int IconSize { get; init; } = 48;
+        /// <summary>Draws in place of the label text (area right of the icon, up to the controls). Search still uses <see cref="Label"/>.</summary>
+        public Action<SpriteBatch, Rectangle, bool>? CustomLabel { get; init; }
+
+        public Rectangle Bounds { get; set; }
+        public virtual int Height => 72;
+
+        /// <summary>Space reserved at the row start for its icon.</summary>
+        protected const int LabelX = 76;
+        public virtual bool Favouritable => true;
+        public virtual bool Focusable => true;
+
+        /// <summary>Where the control column starts.</summary>
+        protected int ControlX => this.Bounds.X + Math.Clamp((int)(this.Bounds.Width * 0.47f), 280, Math.Max(280, this.Bounds.Width - 340));
+        protected int ControlRight => this.Bounds.Right - 56;
+
+        public string DisplayLabel => Tr.T(this.DynamicLabel?.Invoke() ?? this.Label);
+
+        public bool Enabled => (!this.HostOnly || Ui.IsHost) && (this.Available?.Invoke() ?? true);
+
+        public string DisabledReason => this.HostOnly && !Ui.IsHost ? "host only" : "unavailable";
+
+        public bool Matches(string query)
+            => this.DisplayLabel.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || this.Label.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || this.Keywords.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+        public void Draw(SpriteBatch b, Point mouse)
+        {
+            bool enabled = this.Enabled;
+            this.DrawLabel(b, enabled);
+            this.DrawControl(b, mouse, enabled);
+        }
+
+        protected virtual void DrawLabel(SpriteBatch b, bool enabled)
+        {
+            string label = this.DisplayLabel;
+            if (!enabled)
+                label += $" ({this.DisabledReason})";
+            this.DrawIconAndLabel(b, label, this.ControlX - 16, enabled);
+        }
+
+        /// <summary>Draw the row icon and a label that never runs past <paramref name="right"/>.</summary>
+        protected void DrawIconAndLabel(SpriteBatch b, string label, int right, bool enabled)
+        {
+            if (this.Icon != null)
+                Ui.IconAt(b, this.Icon, this.Bounds.X + 14 + (48 - this.IconSize) / 2, this.Bounds.Center.Y - this.IconSize / 2, this.IconSize, enabled ? null : Color.Gray * 0.7f);
+            if (this.CustomLabel != null)
+            {
+                int left = this.Bounds.X + Math.Max(LabelX, 14 + this.IconSize + 14);
+                this.CustomLabel(b, new Rectangle(left, this.Bounds.Y, Math.Max(0, right - left), this.Bounds.Height), enabled);
+                return;
+            }
+            Ui.Label(b, label, this.Bounds, LabelX, right - this.Bounds.X - LabelX, enabled ? Game1.textColor : Ui.Disabled);
+        }
+
+        protected abstract void DrawControl(SpriteBatch b, Point mouse, bool enabled);
+
+        public virtual void OnClick(int x, int y) { }
+        public virtual void OnHeld(int x, int y) { }
+        public virtual void OnRelease() { }
+        /// <summary>Gamepad left/right.</summary>
+        public virtual void OnAdjust(int direction) { }
+        /// <summary>Used by the favourites strip. Return false if the row needs its page.</summary>
+        public virtual bool QuickActivate() => false;
+        /// <summary>For the favourites strip: true/false for toggles, null otherwise.</summary>
+        public virtual bool? ChipState => null;
+        /// <summary>Point the gamepad cursor should jump to when this row gets focus.</summary>
+        public virtual Point FocusPoint => new(this.ControlX + 20, this.Bounds.Center.Y);
+
+        protected Rectangle Centered(int x, int width, int height) => new(x, this.Bounds.Center.Y - height / 2, width, height);
+    }
+
+    /// <summary>A section title. Not interactive.</summary>
+    internal sealed class HeaderOption : MenuOption
+    {
+        public HeaderOption(string label) : base("header." + label, label) { }
+        public override int Height => 68;
+        public override bool Favouritable => false;
+        public override bool Focusable => false;
+
+        protected override void DrawLabel(SpriteBatch b, bool enabled)
+        {
+            string label = Tr.T(this.Label);
+            int textWidth = StardewValley.BellsAndWhistles.SpriteText.getWidthOfString(label);
+            StardewValley.BellsAndWhistles.SpriteText.drawString(b, label, this.Bounds.X + 12, this.Bounds.Y + 16);
+            int lineX = this.Bounds.X + 32 + textWidth;
+            if (lineX < this.Bounds.Right - 16)
+                Ui.Fill(b, new Rectangle(lineX, this.Bounds.Center.Y + 6, this.Bounds.Right - lineX - 12, 4), new Color(180, 120, 60) * 0.6f);
+        }
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
+    }
+
+    /// <summary>A small text line (hints, notes).</summary>
+    internal sealed class NoteOption : MenuOption
+    {
+        public NoteOption(string id, string text) : base(id, text) { }
+        public override int Height => 44;
+        public override bool Favouritable => false;
+        public override bool Focusable => false;
+        protected override void DrawLabel(SpriteBatch b, bool enabled)
+            => Ui.TextMid(b, Ui.Fit(this.DisplayLabel, this.Bounds.Width - 40), this.Bounds, 20, Ui.Disabled);
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
+    }
+
+    internal sealed class ToggleOption : MenuOption
+    {
+        private readonly Func<bool> get;
+        private readonly Action<bool> set;
+
+        public ToggleOption(string id, string label, Func<bool> get, Action<bool> set) : base(id, label)
+        {
+            this.get = get;
+            this.set = set;
+        }
+
+        private Rectangle Box => this.Centered(this.ControlX, 36, 36);
+        public override bool? ChipState => this.get();
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            var box = this.Box;
+            Ui.Sprite(b, this.get() ? Ui.CheckOn : Ui.CheckOff, box.X, box.Y, 4f, enabled ? Color.White : Color.Gray * 0.6f);
+            string state = this.get() ? "On" : "Off";
+            string? key = HotkeyLabel?.Invoke(this.Id);
+            if (key != null)
+                state += $"   [{key}]";
+            state = Ui.Fit(state, this.ControlRight - box.Right - 16);
+            Ui.TextMid(b, state, this.Bounds, box.Right + 16 - this.Bounds.X, enabled ? Game1.textColor : Ui.Disabled);
+        }
+
+        /// <summary>Returns the hotkey bound to a toggle id, if any.</summary>
+        public static Func<string, string?>? HotkeyLabel { get; set; }
+
+        public void Toggle()
+        {
+            this.set(!this.get());
+            Game1.playSound("drumkit6");
+        }
+
+        public override void OnClick(int x, int y) => this.Toggle();
+        public override void OnAdjust(int direction) => this.Toggle();
+        public override bool QuickActivate()
+        {
+            this.Toggle();
+            return true;
+        }
+        public override Point FocusPoint => this.Box.Center;
+    }
+
+    /// <summary>An integer slider. Use an index for non-linear scales.</summary>
+    internal sealed class SliderOption : MenuOption
+    {
+        private readonly int min;
+        private readonly int max;
+        private readonly Func<int> get;
+        private readonly Action<int> set;
+        private readonly Func<int, string> format;
+        private bool dragging;
+
+        public SliderOption(string id, string label, int min, int max, Func<int> get, Action<int> set, Func<int, string>? format = null) : base(id, label)
+        {
+            this.min = min;
+            this.max = max;
+            this.get = get;
+            this.set = set;
+            this.format = format ?? (v => v.ToString());
+        }
+
+        /// <summary>Called once when the user lets go of the knob (for expensive apply steps).</summary>
+        public Action? OnCommit { get; init; }
+
+        private Rectangle Track => this.Centered(this.ControlX, Math.Max(120, Math.Min(320, this.ControlRight - this.ControlX - 130)), 24);
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            var track = this.Track;
+            var tint = enabled ? Color.White : Color.Gray * 0.6f;
+            Microsoft.Xna.Framework.Rectangle src = Ui.SliderTrack;
+            StardewValley.Menus.IClickableMenu.drawTextureBox(b, Game1.mouseCursors, src, track.X, track.Y, track.Width, track.Height, tint, 4f, false, -1f);
+            float t = this.max == this.min ? 0 : (this.get() - this.min) / (float)(this.max - this.min);
+            int knobX = track.X + (int)(t * (track.Width - 40));
+            Ui.Sprite(b, Ui.SliderKnob, knobX, track.Y, 4f, tint);
+            Ui.TextMid(b, Ui.Fit(this.format(this.get()), this.ControlRight - track.Right - 16), this.Bounds, track.Right + 16 - this.Bounds.X, enabled ? Game1.textColor : Ui.Disabled);
+        }
+
+        private void SetFromX(int x)
+        {
+            var track = this.Track;
+            float t = (x - track.X - 20) / (float)Math.Max(1, track.Width - 40);
+            int value = this.min + (int)Math.Round(Math.Clamp(t, 0f, 1f) * (this.max - this.min));
+            if (value != this.get())
+            {
+                this.set(value);
+                Game1.playSound("shiny4");
+            }
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            var track = this.Track;
+            if (x >= track.X - 8 && x <= track.Right + 8)
+            {
+                this.dragging = true;
+                this.SetFromX(x);
+            }
+        }
+
+        public override void OnHeld(int x, int y)
+        {
+            if (this.dragging)
+                this.SetFromX(x);
+        }
+
+        public override void OnRelease()
+        {
+            if (this.dragging)
+                this.OnCommit?.Invoke();
+            this.dragging = false;
+        }
+
+        public override void OnAdjust(int direction)
+        {
+            int value = Math.Clamp(this.get() + direction, this.min, this.max);
+            if (value != this.get())
+            {
+                this.set(value);
+                Game1.playSound("shiny4");
+                this.OnCommit?.Invoke();
+            }
+        }
+
+        public override Point FocusPoint => this.Track.Center;
+    }
+
+    /// <summary>A value with - and + buttons.</summary>
+    internal sealed class StepperOption : MenuOption
+    {
+        private readonly Func<string> value;
+        private readonly Action<int> step;
+
+        public StepperOption(string id, string label, Func<string> value, Action<int> step) : base(id, label)
+        {
+            this.value = value;
+            this.step = step;
+        }
+
+        private Rectangle Minus => this.Centered(this.ControlX, 28, 32);
+        private Rectangle Plus => this.Centered(this.ControlX + 28 + 130, 28, 32);
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            var tint = enabled ? Color.White : Color.Gray * 0.6f;
+            Ui.Sprite(b, Ui.MinusBtn, this.Minus.X, this.Minus.Y, 4f, tint);
+            Ui.Sprite(b, Ui.PlusBtn, this.Plus.X, this.Plus.Y, 4f, tint);
+            string text = this.value();
+            var size = Ui.Measure(text);
+            int cx = this.Minus.Right + (this.Plus.X - this.Minus.Right) / 2;
+            Ui.TextMid(b, text, this.Bounds, cx - (int)(size.X / 2) - this.Bounds.X, enabled ? Game1.textColor : Ui.Disabled);
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            if (this.Minus.Contains(x, y))
+                this.OnAdjust(-1);
+            else if (this.Plus.Contains(x, y))
+                this.OnAdjust(1);
+        }
+
+        public override void OnAdjust(int direction)
+        {
+            this.step(direction);
+            Game1.playSound("smallSelect");
+        }
+
+        public override Point FocusPoint => this.Plus.Center;
+    }
+
+    /// <summary>Pick one of several named values with arrows.</summary>
+    internal sealed class ChoiceOption : MenuOption
+    {
+        private readonly string[] choices;
+        private readonly Func<int> get;
+        private readonly Action<int> set;
+
+        public ChoiceOption(string id, string label, string[] choices, Func<int> get, Action<int> set) : base(id, label)
+        {
+            this.choices = choices;
+            this.get = get;
+            this.set = set;
+        }
+
+        private Rectangle Left => this.Centered(this.ControlX, 36, 33);
+        /// <summary>The right arrow sits at the end of the control column, so long choices have room.</summary>
+        private Rectangle Right => this.Centered(Math.Max(this.ControlX + 36 + 180, this.ControlRight - 36), 36, 33);
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            var tint = enabled ? Color.White : Color.Gray * 0.6f;
+            Ui.Sprite(b, Ui.ArrowLeft, this.Left.X, this.Left.Y, 3f, tint);
+            Ui.Sprite(b, Ui.ArrowRight, this.Right.X, this.Right.Y, 3f, tint);
+            int i = this.get();
+            string text = i >= 0 && i < this.choices.Length ? this.choices[i] : "?";
+            text = Ui.Fit(text, this.Right.X - this.Left.Right - 16);
+            var size = Ui.Measure(text);
+            int cx = this.Left.Right + (this.Right.X - this.Left.Right) / 2;
+            Ui.TextMid(b, text, this.Bounds, cx - (int)(size.X / 2) - this.Bounds.X, enabled ? Game1.textColor : Ui.Disabled);
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            if (this.Left.Contains(x, y))
+                this.OnAdjust(-1);
+            else if (this.Right.Contains(x, y))
+                this.OnAdjust(1);
+        }
+
+        public override void OnAdjust(int direction)
+        {
+            int n = this.choices.Length;
+            int current = Math.Max(0, this.get());
+            this.set(((current + direction) % n + n) % n);
+            Game1.playSound("drumkit6");
+        }
+
+        public override Point FocusPoint => this.Right.Center;
+    }
+
+    /// <summary>A tall row that draws a picture (e.g. a layout preview). Not interactive.</summary>
+    internal sealed class PictureOption : MenuOption
+    {
+        private readonly int height;
+        private readonly Action<SpriteBatch, Rectangle> draw;
+
+        public PictureOption(string id, int height, Action<SpriteBatch, Rectangle> draw) : base(id, "")
+        {
+            this.height = height;
+            this.draw = draw;
+        }
+
+        public override int Height => this.height;
+        public override bool Favouritable => false;
+        public override bool Focusable => false;
+
+        protected override void DrawLabel(SpriteBatch b, bool enabled)
+        {
+            var area = new Rectangle(this.Bounds.X + LabelX, this.Bounds.Y + 6, Math.Max(0, this.ControlRight - this.Bounds.X - LabelX), this.Bounds.Height - 12);
+            try
+            {
+                this.draw(b, area);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Instance.LogOnce("picture-" + this.Id, $"Couldn't draw {this.Id}: {ex.Message}");
+            }
+        }
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
+    }
+
+    /// <summary>A row of buttons.</summary>
+    internal sealed class ActionsOption : MenuOption
+    {
+        public sealed record Act(Func<string> Text, Action Run, Func<bool>? Enabled = null, string Sound = "smallSelect");
+
+        private readonly List<Act> actions;
+        private readonly List<Rectangle> rects = new();
+        private int focused;
+
+        public ActionsOption(string id, string label, params Act[] actions) : base(id, label)
+        {
+            this.actions = new List<Act>(actions);
+        }
+
+        public static Act Do(string text, Action run, string sound = "smallSelect") => new(() => text, run, null, sound);
+
+        private void Layout()
+        {
+            this.rects.Clear();
+            const int gap = 8;
+            int available = this.ControlRight - this.ControlX;
+            var widths = new List<int>();
+            foreach (var act in this.actions)
+                widths.Add(act.Text() is { Length: > 0 } text ? Ui.ButtonWidth(text) : 0); // empty text hides the button
+            int total = -gap;
+            foreach (int w in widths)
+                total += w + gap;
+            if (total > available && widths.Count > 0)
+            {
+                // squeeze evenly; Ui.Button fits the text
+                int each = Math.Max(48, (available - gap * (widths.Count - 1)) / widths.Count);
+                for (int i = 0; i < widths.Count; i++)
+                    widths[i] = each;
+            }
+            int x = this.ControlX;
+            foreach (int w in widths)
+            {
+                if (w == 0)
+                {
+                    this.rects.Add(Rectangle.Empty);
+                    continue;
+                }
+                this.rects.Add(this.Centered(x, w, 48));
+                x += w + gap;
+            }
+        }
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            this.Layout();
+            for (int i = 0; i < this.actions.Count; i++)
+            {
+                if (this.rects[i].IsEmpty)
+                    continue;
+                bool on = enabled && (this.actions[i].Enabled?.Invoke() ?? true);
+                Ui.Button(b, this.rects[i], this.actions[i].Text(), this.rects[i].Contains(mouse), on);
+            }
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            this.Layout();
+            for (int i = 0; i < this.rects.Count; i++)
+            {
+                if (this.rects[i].Contains(x, y))
+                {
+                    this.Run(i);
+                    return;
+                }
+            }
+        }
+
+        private void Run(int i)
+        {
+            var act = this.actions[i];
+            if (!(act.Enabled?.Invoke() ?? true))
+            {
+                Game1.playSound("cancel");
+                return;
+            }
+            this.focused = i;
+            Game1.playSound(act.Sound);
+            act.Run();
+        }
+
+        public override void OnAdjust(int direction)
+        {
+            this.focused = Math.Clamp(this.focused + direction, 0, this.actions.Count - 1);
+            this.Layout();
+            if (this.focused < this.rects.Count)
+                Game1.setMousePosition(this.rects[this.focused].Center, true);
+        }
+
+        public override bool QuickActivate()
+        {
+            if (this.actions.Count != 1)
+                return false;
+            this.Run(0);
+            return true;
+        }
+
+        public override Point FocusPoint
+        {
+            get
+            {
+                this.Layout();
+                return this.rects.Count > 0 ? this.rects[Math.Min(this.focused, this.rects.Count - 1)].Center : base.FocusPoint;
+            }
+        }
+    }
+
+    /// <summary>Rebind a key: click, then press a key/button.</summary>
+    internal sealed class KeybindOption : MenuOption
+    {
+        private readonly Func<string> current;
+        public KeybindOption(string id, string label, Func<string> current, Action<SButton?> set) : base(id, label)
+        {
+            this.current = current;
+            this.Set = set;
+        }
+
+        /// <summary>Apply a new button; null clears the binding (only when <see cref="AllowClear"/>).</summary>
+        public Action<SButton?> Set { get; }
+        public bool AllowClear { get; init; }
+        public bool Capturing { get; set; }
+        public Action? StartCapture { get; init; }
+        public override bool Favouritable => false;
+
+        private Rectangle Btn => this.Centered(this.ControlX, Math.Max(160, Ui.ButtonWidth(this.Text)), 48);
+        private string Text => this.Capturing ? "Press a key..." : this.current();
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+            => Ui.Button(b, this.Btn, this.Text, this.Btn.Contains(mouse), enabled, this.Capturing);
+
+        public override void OnClick(int x, int y)
+        {
+            if (this.Btn.Contains(x, y))
+            {
+                Game1.playSound("bigSelect");
+                this.StartCapture?.Invoke();
+            }
+        }
+
+        public override Point FocusPoint => this.Btn.Center;
+    }
+}
