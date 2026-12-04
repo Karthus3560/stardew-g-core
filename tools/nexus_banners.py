@@ -39,6 +39,20 @@ def main():
         y = TITLE_H + i * HDR_H
         key(img.crop((0, y + PAD, 1000, y + HDR_H - PAD))).save(out / f'h_{name}.png', optimize=True)
     shot.unlink()
+
+    # Nexus page header: the title banner at 1300x372
+    src = (ROOT / 'tools' / 'nexus_banners.html').read_text(encoding='utf-8')
+    hdr = (src.replace('width: 1000px', 'width: 1300px').replace('#title { height: 340px', '#title { height: 372px')
+              .replace('#title .card { position: absolute; left: 70px; right: 70px; top: 46px; height: 220px',
+                       '#title .card { position: absolute; left: 150px; right: 150px; top: 56px; height: 230px'))
+    tmp = ROOT / 'tools' / '_header.html'
+    tmp.write_text(hdr, encoding='utf-8')
+    hshot = out / '_hdr.png'
+    subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+                    '--window-size=1300,372', '--virtual-time-budget=8000', f'--screenshot={hshot}', tmp.as_uri()],
+                   check=True, capture_output=True)
+    Image.open(hshot).convert('RGB').crop((0, 0, 1300, 372)).save(out / 'header_1300x372.png', optimize=True)
+    hshot.unlink(); tmp.unlink()
     print('wrote', 1 + len(HEADERS), 'images to', out)
 
 

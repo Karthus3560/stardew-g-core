@@ -1,6 +1,6 @@
 # Stardew G-Core (Stardew Valley 1.6 · SMAPI)
 
-**Website:** https://karthus3560.github.io/stardew-g-core/ · **Download:** [latest release](https://github.com/Karthus3560/stardew-g-core/releases/latest) · Nexus Mods page coming soon.
+**Website:** https://karthus3560.github.io/stardew-g-core/ · **Download:** [latest release](https://github.com/Karthus3560/stardew-g-core/releases/latest) · [Nexus Mods](https://www.nexusmods.com/stardewvalley/mods/56393)
 
 ![Hire Help](media/04_hire_help.png)
 

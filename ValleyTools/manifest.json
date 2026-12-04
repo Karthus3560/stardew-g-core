@@ -7,6 +7,7 @@
   "EntryDll": "StardewGCore.dll",
   "MinimumApiVersion": "4.0.0",
   "UpdateKeys": [
+    "Nexus:56393",
     "GitHub:Karthus3560/stardew-g-core"
   ]
 }

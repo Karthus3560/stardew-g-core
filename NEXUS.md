@@ -2,7 +2,7 @@
 
 **Full page description (BBCode):** `docs/nexus/description.bbcode`, preview at https://karthus3560.github.io/stardew-g-core/nexus/preview.html. Images are served from GitHub Pages (`docs/nexus/`, made by `tools/nexus_banners.py`).
 
-**Updates:** `manifest.json` has `GitHub:Karthus3560/stardew-g-core`, so SMAPI already reports new GitHub releases. Once the Nexus page exists, add `Nexus:<mod id>` to `UpdateKeys` too.
+**Nexus page:** https://www.nexusmods.com/stardewvalley/mods/56393 (mod ID 56393). `UpdateKeys`: `Nexus:56393` and `GitHub:Karthus3560/stardew-g-core`.
 
 **Name:** Stardew G-Core
 **Category:** Cheats
