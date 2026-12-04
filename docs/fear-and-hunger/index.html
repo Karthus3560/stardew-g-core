@@ -7,13 +7,13 @@
 <meta name="description" content="Hunger, thirst and sanity for Stardew Valley. A cozy valley... mostly.">
 <link rel="icon" href="icon.png">
 <style>
-:root { --d: 0; }
+:root { --d: 0; --fg: hsl(30, 40%, 18%); }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0; font-family: Georgia, "Times New Roman", serif; line-height: 1.65;
-  color: hsl(30, calc(40% - var(--d) * 30%), calc(18% + var(--d) * 62%));
-  background: hsl(calc(42 - var(--d) * 70), calc(70% - var(--d) * 45%), calc(92% - var(--d) * 89%));
+  color: var(--fg);
+  background: hsl(calc(42 - var(--d) * 70), calc(70% - var(--d) * 45%), max(3%, calc(92% - var(--d) * 150%)));
   transition: background .2s linear;
   overflow-x: hidden;
 }
@@ -164,6 +164,7 @@ footer { text-align: center; font-size: .85rem; opacity: .6; padding: 20px; }
   function update() {
     const f = frac(), d = Math.pow(Math.max(0, f - .12) / .88, 1.3);
     root.style.setProperty('--d', d.toFixed(3));
+    root.style.setProperty('--fg', d < .3 ? 'hsl(30,40%,18%)' : 'hsl(20,' + Math.round(20 - d * 10) + '%,' + Math.round(70 + d * 10) + '%)');
     bar.style.width = Math.max(4, 100 - f * 110) + '%';
     document.querySelectorAll('.whisper').forEach(w => w.classList.toggle('on', f >= +w.dataset.at));
     eyes.classList.toggle('on', f > .7 && f < .97);
