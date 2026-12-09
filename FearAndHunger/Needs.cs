@@ -30,6 +30,21 @@ namespace FearAndHunger
 
         private static ModConfig C => ModEntry.Instance.Config;
 
+        /// <summary>Drain multipliers other mods set through the API (clothing perks and the like), by source name.</summary>
+        private static readonly Dictionary<string, (float h, float t, float s)> Modifiers = new(StringComparer.OrdinalIgnoreCase);
+
+        public static void SetModifier(string source, float hunger, float thirst, float sanity)
+        {
+            if (hunger == 1f && thirst == 1f && sanity == 1f)
+                Modifiers.Remove(source);
+            else
+                Modifiers[source] = (Math.Clamp(hunger, 0.1f, 3f), Math.Clamp(thirst, 0.1f, 3f), Math.Clamp(sanity, 0.1f, 3f));
+        }
+
+        private static float HungerMult => Modifiers.Values.Aggregate(1f, (a, m) => a * m.h);
+        private static float ThirstMult => Modifiers.Values.Aggregate(1f, (a, m) => a * m.t);
+        private static float SanityMult => Modifiers.Values.Aggregate(1f, (a, m) => a * m.s);
+
         public static void Load()
         {
             Hunger = Read("Hunger");
@@ -71,9 +86,9 @@ namespace FearAndHunger
             float h0 = Hunger, t0 = Thirst, s0 = Sanity;
 
             if (C.Thirst)
-                AddThirst(-0.7f * rate * (loc is Desert || Game1.currentSeason == "summer" ? 1.25f : 1f));
+                AddThirst(-0.7f * rate * (loc is Desert || Game1.currentSeason == "summer" ? 1.25f : 1f) * ThirstMult);
             if (C.Hunger)
-                AddHunger(-0.5f * rate);
+                AddHunger(-0.5f * rate * HungerMult);
 
             if (C.Sanity)
             {
@@ -92,7 +107,7 @@ namespace FearAndHunger
                     drain += 0.3f;
                 if (p.health < p.maxHealth / 4)
                     drain += 0.2f;
-                drain *= rate;
+                drain *= rate * SanityMult;
 
                 // rest
                 float calm = 0;

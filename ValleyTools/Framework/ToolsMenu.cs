@@ -502,7 +502,7 @@ namespace ValleyTools.Framework
                     this.ToggleFavourite(row);
                     return;
                 }
-                if (!row.Focusable)
+                if (!row.Focusable && row is not CustomOption)
                     return;
                 if (!row.Enabled)
                 {
@@ -693,6 +693,11 @@ namespace ValleyTools.Framework
             }
             foreach (var row in this.rows)
             {
+                if (row is CustomOption custom && row.Bounds != Rectangle.Empty && row.Bounds.Contains(x, y))
+                {
+                    this.hoverText = custom.HoverText(x, y);
+                    return;
+                }
                 if (row.Bounds != Rectangle.Empty && row.Bounds.Contains(x, y) && row.Description.Length > 0)
                 {
                     this.hoverText = row.Enabled ? Tr.T(row.Description) : $"{Tr.T(row.Description)}\n({row.DisabledReason})";

@@ -392,6 +392,71 @@ namespace ValleyTools.Framework
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
     }
 
+    /// <summary>A block an add-on draws itself, across the whole row.</summary>
+    internal sealed class CustomOption : MenuOption
+    {
+        private readonly int height;
+        private readonly Action<SpriteBatch, Rectangle, Point> draw;
+        private readonly Action<int, int>? click;
+        private readonly Func<int, int, string?>? hover;
+        private bool failed;
+
+        public CustomOption(string id, int height, Action<SpriteBatch, Rectangle, Point> draw, Action<int, int>? click, Func<int, int, string?>? hover) : base(id, "")
+        {
+            this.height = height;
+            this.draw = draw;
+            this.click = click;
+            this.hover = hover;
+        }
+
+        public override int Height => this.height;
+        public override bool Favouritable => false;
+        public override bool Focusable => false;
+
+        private Rectangle Area => new(this.Bounds.X + 12, this.Bounds.Y, Math.Max(0, this.Bounds.Width - 24), this.Bounds.Height);
+
+        protected override void DrawLabel(SpriteBatch b, bool enabled) { }
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            if (this.failed)
+                return;
+            try
+            {
+                this.draw(b, this.Area, mouse);
+            }
+            catch (Exception ex)
+            {
+                this.failed = true;
+                ModEntry.Instance.LogOnce("custom-" + this.Id, $"Couldn't draw {this.Id}: {ex}");
+            }
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            try
+            {
+                this.click?.Invoke(x, y);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Instance.LogOnce("customclick-" + this.Id, $"{this.Id} click failed: {ex}");
+            }
+        }
+
+        public string? HoverText(int x, int y)
+        {
+            try
+            {
+                return this.hover?.Invoke(x, y);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
     /// <summary>A row of buttons.</summary>
     internal sealed class ActionsOption : MenuOption
     {

@@ -1,0 +1,15 @@
+{
+  "Name": "Outfit Perks",
+  "Author": "K4rthus",
+  "Version": "1.0.0",
+  "Description": "Pants, skirts and shorts each give a perk while you wear them, and more when you add the matching shirt or hat.",
+  "UniqueID": "K4rthus.OutfitPerks",
+  "EntryDll": "OutfitPerks.dll",
+  "MinimumApiVersion": "4.0.0",
+  "Dependencies": [
+    { "UniqueID": "K4rthus.StardewGCore", "IsRequired": false },
+    { "UniqueID": "K4rthus.FearAndHunger", "IsRequired": false },
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ],
+  "UpdateKeys": []
+}

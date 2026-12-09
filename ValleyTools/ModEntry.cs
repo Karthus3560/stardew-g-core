@@ -156,6 +156,8 @@ namespace ValleyTools
                 new("teleport", "Teleport", "teleport", () => TeleportFeatures.Build(this)) { Preview = new TeleportPreview() },
             }
             .Concat(this.Modules.Where(m => m is not AddonsModule || Framework.Addons.AnyGameRows).Select(m => new MenuPage(m.Id, m.Name, m.Icon, m.Build) { Side = !m.TopTab }))
+            .Concat(Framework.Addons.List.Where(a => a.PageName != null && a.GameRows.Count > 0).Select(a =>
+                new MenuPage("addon." + a.Mod.UniqueID, a.PageName!, a.PageIcon.Length > 0 ? a.PageIcon : Framework.Addons.IconKey(a, null, -1) ?? "toolbox", () => AddonsModule.Rows(a)) { Side = true }))
             .Append(new MenuPage("settings", "Settings", "settings", this.BuildSettings))
             .ToList();
         }

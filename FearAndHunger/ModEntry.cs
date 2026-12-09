@@ -250,6 +250,8 @@ namespace FearAndHunger
             }));
         }
 
+        public override object GetApi() => new FearAndHungerApi();
+
         private string Status()
             => $"Hunger {Needs.Hunger:0}%  ·  Thirst {Needs.Thirst:0}%  ·  Sanity {Needs.Sanity:0}%";
 

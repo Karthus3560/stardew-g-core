@@ -40,7 +40,7 @@ namespace ValleyTools.Framework
                     var item = ItemRegistry.GetData(name["item:".Length..]);
                     if (item == null)
                         return false;
-                    Fit(b, item.GetTexture(), item.GetSourceRect(), box, tint);
+                    Fit(b, item.GetTexture(), item.GetSourceRect(), box, Multiply(tint, ClothingColour(item.QualifiedItemId)));
                     return true;
                 }
                 if (Items.TryGetValue(name, out string? id) && StardewModdingAPI.Context.IsGameLaunched)
@@ -61,6 +61,23 @@ namespace ValleyTools.Framework
             }
             return false;
         }
+
+        /// <summary>Pants are stored grey and dyed when drawn: use the colour the game gives a new pair.</summary>
+        private static Color ClothingColour(string qualifiedId)
+        {
+            if (!qualifiedId.StartsWith("(P)", StringComparison.Ordinal))
+                return Color.White;
+            if (!PantsColours.TryGetValue(qualifiedId, out var colour))
+            {
+                colour = Color.White;
+                if (DataLoader.Pants(Game1.content).TryGetValue(qualifiedId[3..], out var data))
+                    colour = Utility.StringToColor(data.DefaultColor) ?? Color.White;
+                PantsColours[qualifiedId] = colour;
+            }
+            return colour;
+        }
+
+        private static readonly Dictionary<string, Color> PantsColours = new();
 
         private static Color Multiply(Color a, Color b) => new(a.R * b.R / 255, a.G * b.G / 255, a.B * b.B / 255, a.A * b.A / 255);
 

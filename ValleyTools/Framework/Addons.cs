@@ -28,9 +28,21 @@ namespace ValleyTools.Framework
         void AddGameToggle(IManifest mod, string label, string hint, Func<bool> get, Action<bool> set, Func<Texture2D?>? icon);
         /// <summary>A row of buttons; <paramref name="onClick"/> gets the index of the button pressed.</summary>
         void AddGameButtons(IManifest mod, string label, string hint, string[] buttons, Action<int> onClick, Func<Texture2D?>? icon);
+        /// <summary>A block you draw yourself (a grid, a picture), <paramref name="height"/> pixels tall and as wide as the page.
+        /// <paramref name="draw"/> gets the block's area and the mouse position; <paramref name="click"/> gets the click position;
+        /// <paramref name="hover"/> returns the tooltip for a position, or null.</summary>
+        /// <summary>Give this add-on its own tab in the F7 menu, named <paramref name="name"/>, instead of a section on the Add-ons tab.
+        /// <paramref name="icon"/> is an item ("item:(P)0", any qualified item id) or empty for the add-on's icon.</summary>
+        void AddGamePage(IManifest mod, string name, string icon);
+        /// <summary>A list of blocks you draw yourself whose length can change: <paramref name="count"/> is asked each time the
+        /// page is built, and each callback gets the block's index. Call <see cref="RefreshGameMenu"/> after the count changes.</summary>
+        void AddGameCustomList(IManifest mod, Func<int> count, int height, Action<int, SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point> draw, Action<int, int, int>? click, Func<int, int, int, string?>? hover);
+        /// <summary>Rebuild the open F7 menu (keeps the scroll position). Does nothing when it isn't open.</summary>
+        void RefreshGameMenu();
+        void AddGameCustom(IManifest mod, int height, Action<SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point> draw, Action<int, int>? click, Func<int, int, string?>? hover);
     }
 
-    internal enum AddonRowKind { Toggle, Choice, Button, Buttons, Section, Text }
+    internal enum AddonRowKind { Toggle, Choice, Button, Buttons, Section, Text, Custom, CustomList }
 
     internal sealed class AddonRow
     {
@@ -45,6 +57,14 @@ namespace ValleyTools.Framework
         public Action? Click { get; init; }
         public Func<string>? Text { get; init; }
         public Func<Texture2D?>? Icon { get; init; }
+        public int Height { get; init; }
+        public Action<SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point>? Draw { get; init; }
+        public Action<int, int>? ClickAt { get; init; }
+        public Func<int, int, string?>? HoverAt { get; init; }
+        public Func<int>? Count { get; init; }
+        public Action<int, SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point>? DrawItem { get; init; }
+        public Action<int, int, int>? ClickItem { get; init; }
+        public Func<int, int, int, string?>? HoverItem { get; init; }
     }
 
     internal sealed class Addon
@@ -57,6 +77,9 @@ namespace ValleyTools.Framework
         public Action? OnSave { get; set; }
         public List<AddonRow> TitleRows { get; } = new();
         public List<AddonRow> GameRows { get; } = new();
+        /// <summary>Set when the add-on wants its own tab: the tab's name and icon.</summary>
+        public string? PageName { get; set; }
+        public string PageIcon { get; set; } = "";
     }
 
     /// <summary>Every add-on that registered with G-Core.</summary>
@@ -65,7 +88,7 @@ namespace ValleyTools.Framework
         private static readonly Dictionary<string, Addon> All = new(StringComparer.OrdinalIgnoreCase);
 
         public static IEnumerable<Addon> List => All.Values.OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase);
-        public static bool AnyGameRows => All.Values.Any(a => a.GameRows.Count > 0);
+        public static bool AnyGameRows => All.Values.Any(a => a.GameRows.Count > 0 && a.PageName == null);
 
         public static Addon Get(IManifest mod, bool create = false)
         {
@@ -143,6 +166,21 @@ namespace ValleyTools.Framework
 
         public void AddGameToggle(IManifest mod, string label, string hint, Func<bool> get, Action<bool> set, Func<Texture2D?>? icon)
             => Addons.Get(mod).GameRows.Add(new AddonRow { Kind = AddonRowKind.Toggle, Label = label, Hint = hint, GetBool = get, SetBool = set, Icon = icon });
+
+        public void AddGameCustomList(IManifest mod, Func<int> count, int height, Action<int, SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point> draw, Action<int, int, int>? click, Func<int, int, int, string?>? hover)
+            => Addons.Get(mod).GameRows.Add(new AddonRow { Kind = AddonRowKind.CustomList, Count = count, Height = Math.Clamp(height, 24, 600), DrawItem = draw, ClickItem = click, HoverItem = hover });
+
+        public void RefreshGameMenu() => ModEntry.Instance.RebuildMenu();
+
+        public void AddGamePage(IManifest mod, string name, string icon)
+        {
+            var addon = Addons.Get(mod, create: true);
+            addon.PageName = string.IsNullOrWhiteSpace(name) ? (addon.Name.Length > 0 ? addon.Name : mod.Name) : name;
+            addon.PageIcon = icon ?? "";
+        }
+
+        public void AddGameCustom(IManifest mod, int height, Action<SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point> draw, Action<int, int>? click, Func<int, int, string?>? hover)
+            => Addons.Get(mod).GameRows.Add(new AddonRow { Kind = AddonRowKind.Custom, Height = Math.Clamp(height, 24, 600), Draw = draw, ClickAt = click, HoverAt = hover });
 
         public void AddGameButtons(IManifest mod, string label, string hint, string[] buttons, Action<int> onClick, Func<Texture2D?>? icon)
             => Addons.Get(mod).GameRows.Add(new AddonRow { Kind = AddonRowKind.Buttons, Label = label, Hint = hint, Choices = buttons, SetInt = onClick, Icon = icon });

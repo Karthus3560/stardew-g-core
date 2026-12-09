@@ -1,7 +1,7 @@
 {
   "Name": "Stardew G-Core",
   "Author": "K4rthus",
-  "Version": "1.1.1",
+  "Version": "1.2.0",
   "Description": "An all-in-one in-game toolbox (F7): cheats, farming and fishing helpers, a Junimo crew that builds and runs your farm, hire villagers to work with you, teleports, progress checklists and more.",
   "UniqueID": "K4rthus.StardewGCore",
   "EntryDll": "StardewGCore.dll",
