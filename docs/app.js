@@ -476,7 +476,7 @@ const CUSTOM = {
         <li><span>Run the game through SMAPI and press <kbd>F7</kbd> in game.</span></li>
       </ol>
       <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.1</a>
-        <a class="btn big ghost" href="https://www.nexusmods.com/stardewvalley/mods/56393">${img('star')}Nexus Mods</a>
+        <a class="btn big ghost" href="https://www.nexusmods.com/stardewvalley/mods/56699">${img('star')}Nexus Mods</a>
         <a class="btn big ghost" href="${REPO}">${img('scroll')}Source code</a></div>
       ${section('Requirements')}
       ${row(['info', 'Stardew Valley 1.6.15', 'Tested with SMAPI 4.5.2.', null])}

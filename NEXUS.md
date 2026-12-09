@@ -2,7 +2,7 @@
 
 **Full page description (BBCode):** `docs/nexus/description.bbcode`, preview at https://karthus3560.github.io/stardew-g-core/nexus/preview.html. Images are served from GitHub Pages (`docs/nexus/`, made by `tools/nexus_banners.py`).
 
-**Nexus page:** https://www.nexusmods.com/stardewvalley/mods/56393 (mod ID 56393). `UpdateKeys`: `Nexus:56393` and `GitHub:Karthus3560/stardew-g-core`.
+**Nexus page:** https://www.nexusmods.com/stardewvalley/mods/56699 (mod ID 56699). `UpdateKeys`: `Nexus:56699` and `GitHub:Karthus3560/stardew-g-core`.
 
 **Name:** Stardew G-Core
 **Category:** Cheats
@@ -17,7 +17,7 @@ Stardew G-Core is a cheat and helper menu that looks like it belongs in the game
 - **Hire Help:** hire up to 3 villagers by the hour or for the day. Willy fishes, Clint mines, Abigail fights, Robin chops trees, Harvey patches you up. Strangers introduce themselves on the first job, everyone talks in their own voice, and they level up (1–10) the more they work for you.
 - **Teleport** anywhere with a live map preview, waypoints, and early unlocks.
 - **What Am I Missing?** shows the fish, crops, items and events you can still get this season.
-- **Title screen Settings:** skip the intro, quiet title screen, faster loading, and quick links to your Mods folder, Saves folder and log.
+- **Title screen Settings:** skip the intro, quiet title screen, and faster loading.
 
 **Requirements:** SMAPI 4.0+, Stardew Valley 1.6.15. Optional: Generic Mod Config Menu.
 
