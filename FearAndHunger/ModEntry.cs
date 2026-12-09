@@ -57,8 +57,8 @@ namespace FearAndHunger
                 Shadows.DrawScreen(e.SpriteBatch);
                 Hud.Draw(e.SpriteBatch);
             };
-            ev.Display.RenderedActiveMenu += (_, e) => { if (this.Active) FoodTip.Draw(e.SpriteBatch, FoodTip.HoveredInMenu()); };
-            ev.Display.RenderedHud += (_, e) => { if (this.Active && Game1.activeClickableMenu == null) FoodTip.Draw(e.SpriteBatch, FoodTip.HoveredInToolbar()); };
+            ev.Display.RenderedActiveMenu += (_, e) => { if (this.Active && this.Config.FoodTips) FoodTip.Draw(e.SpriteBatch, FoodTip.HoveredInMenu()); };
+            ev.Display.RenderedHud += (_, e) => { if (this.Active && this.Config.FoodTips && Game1.activeClickableMenu == null) FoodTip.Draw(e.SpriteBatch, FoodTip.HoveredInToolbar()); };
             ev.Content.AssetRequested += Bottles.OnAssetRequested;
             ev.Content.AssetRequested += this.OnAudioRequested;
 
@@ -286,6 +286,7 @@ namespace FearAndHunger
             api.AddTitleToggle(m, "Comfort from others", "Being near people (more with your partner), talking to them, and your pets and animals restore sanity.", () => c.Comfort, v => c.Comfort = v, I("sleep"));
             api.AddTitleToggle(m, "Villagers notice", "Villagers react when you look unwell or when something attacks you.", () => c.VillagerReactions, v => c.VillagerReactions = v, I("sleep"));
             api.AddTitleToggle(m, "Start with a water bottle", "Get a full bottle the first time you load a farm with the mod.", () => c.StartWithBottle, v => c.StartWithBottle = v, I("bottle_clean"));
+            api.AddTitleToggle(m, "Food tooltips", "Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods.", () => c.FoodTips, v => c.FoodTips = v, I("hunger"));
 
             // in-game test page (F7 > Add-ons)
             api.AddGameSection(m, "Fear and Hunger: try everything");
@@ -329,6 +330,7 @@ namespace FearAndHunger
             api.AddBoolOption(m, () => this.Config.Comfort, v => this.Config.Comfort = v, () => "Comfort from others");
             api.AddBoolOption(m, () => this.Config.VillagerReactions, v => this.Config.VillagerReactions = v, () => "Villagers notice");
             api.AddBoolOption(m, () => this.Config.StartWithBottle, v => this.Config.StartWithBottle = v, () => "Start with a water bottle");
+            api.AddBoolOption(m, () => this.Config.FoodTips, v => this.Config.FoodTips = v, () => "Food tooltips", () => "Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods.");
         }
     }
 }

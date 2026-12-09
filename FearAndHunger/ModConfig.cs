@@ -22,6 +22,8 @@ namespace FearAndHunger
         public bool Comfort { get; set; } = true;
         public bool VillagerReactions { get; set; } = true;
         public bool StartWithBottle { get; set; } = true;
+        /// <summary>Show what a food or drink restores when you hover it.</summary>
+        public bool FoodTips { get; set; } = true;
 
         public float Rate => this.Difficulty switch { 0 => 0.65f, 2 => 1.4f, _ => 1f };
     }
