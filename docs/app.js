@@ -194,9 +194,6 @@ const PAGES = [
       ['set_skip', 'Skip the intro and logos', 'Go straight to the title buttons.', true],
       ['set_music', 'Quiet title screen', 'No title music.', false],
       ['set_loading', 'Loading speed', 'x2, x4 or x8.', 'x4', 'exp'],
-      ['set_mods', 'Open the Mods folder', 'A shortcut from the title screen.', 'Open'],
-      ['set_saves', 'Open the Saves folder', 'A shortcut from the title screen.', 'Open'],
-      ['set_log', 'Open the SMAPI log', 'Handy for bug reports.', 'Open'],
     ]],
     ['Everywhere else', [
       ['settings', 'Generic Mod Config Menu', 'If installed, the keys, menu options and title-screen options show up there too.', null],
@@ -427,7 +424,7 @@ const CUSTOM = {
           <p style="font-size:21px;margin-top:0">Stardew G-Core is a cheat and helper menu that looks like it belongs in the game. Press <kbd>F7</kbd>, or click the button next to the pause menu.</p>
           <div class="stat"><span>${tops.length} pages</span><span>${countOptions()}+ options</span><span>156 original icons</span></div>
           <p style="font-size:18px">Stardew Valley 1.6.15 · SMAPI 4.0+ · Generic Mod Config Menu optional</p>
-          <a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.0</a>
+          <a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.1</a>
         </div>
       </div>
       ${section('Highlights')}
@@ -437,7 +434,7 @@ const CUSTOM = {
         ${card('teleport', 'Teleport', 'Every location with a live map preview, your own waypoints, and early unlocks.', 'teleport')}
         ${card('missing', 'What Am I Missing?', 'The fish, crops, forage, birthdays and bundle items you can still get this season.', 'missing')}
         ${card('star', 'Cheats on every page', 'Energy, health, speed, time, weather, tools, combat, items and more. Search everything, pin favourites, save presets, give any toggle a hotkey.', 'player')}
-        ${card('set_skip', 'Title screen Settings', 'Skip the intro, a quiet title screen, faster loading, and shortcuts to your Mods folder, Saves and log.', 'settings')}
+        ${card('set_skip', 'Title screen Settings', 'Skip the intro, a quiet title screen, and faster loading.', 'settings')}
       </div>
       ${section('Every page')}
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">
@@ -478,7 +475,7 @@ const CUSTOM = {
         <li><span><a href="${REPO}/releases/latest">Download Stardew G-Core</a> and unzip it into <code>Stardew Valley/Mods</code>.</span></li>
         <li><span>Run the game through SMAPI and press <kbd>F7</kbd> in game.</span></li>
       </ol>
-      <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.0</a>
+      <div class="hero-buttons"><a class="btn big" href="${REPO}/releases/latest">${img('backpack')}Download 1.1.1</a>
         <a class="btn big ghost" href="https://www.nexusmods.com/stardewvalley/mods/56393">${img('star')}Nexus Mods</a>
         <a class="btn big ghost" href="${REPO}">${img('scroll')}Source code</a></div>
       ${section('Requirements')}
@@ -503,7 +500,7 @@ const CUSTOM = {
       ${row(['progress', '25 pages', 'Player, Time & Weather, Tool powers, Reach & aura, Combat, Movement, Teleport, World, Progress, Info, Junimos, Hire Help, Shops, What Am I Missing?, Farm, Friends, Animals, Fishing, Mines, Monsters, Items, Cooking, Bundles, Specials and Settings.', null])}
       ${row(['junimo', 'Junimo crew', '1–10 Junimos that follow you and farm, forage and fish; a starter-farm builder with layouts, a map picker and your own layout files.', null])}
       ${row(['hire', 'Hire Help', 'Up to 3 villagers (modded too) by the hour or day; seven jobs, a weapon, their own lines, and helper levels 1–10.', null])}
-      ${row(['set_skip', 'Title screen Settings', 'Skip the intro, quiet title, faster loading (experimental), and shortcuts to the Mods folder, Saves folder and SMAPI log.', null])}
+      ${row(['set_skip', 'Title screen Settings', 'Skip the intro, quiet title, and faster loading (experimental).', null])}
       ${row(['settings', 'Everything else', 'Generic Mod Config Menu support, a first-start tip, and translation support (i18n/default.json).', null])}`;
   },
   translate() {

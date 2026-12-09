@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Diagnostics;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -252,12 +251,6 @@ namespace ValleyTools.Framework
                     }),
                 new Row(Kind.Choice, "set_loading", "timespeed", "Loading speed", "Loads saves faster. If a save loads oddly, use Normal.",
                     () => SpeedNames[Math.Clamp(Opt.FastLoading, 0, 3)], dir => Opt.FastLoading = (Opt.FastLoading + dir + 4) % 4),
-                new Row(Kind.Button, "set_mods", "toolbox", "Mods folder", "Add or remove mods here, then restart the game.",
-                    () => "Open", _ => this.OpenFolder(ModsFolder())),
-                new Row(Kind.Button, "set_saves", "chest", "Saves folder", "Back up or copy your farms.",
-                    () => "Open", _ => this.OpenFolder(Constants.SavesPath)),
-                new Row(Kind.Button, "set_log", "scroll", "SMAPI log", "The file to share when something goes wrong.",
-                    () => "Open", _ => this.OpenFolder(Path.Combine(Constants.DataPath, "ErrorLogs"), "SMAPI-latest.txt")),
             };
             foreach (var a in Addons.List.Where(a => a.TitleRows.Count > 0))
             {
@@ -276,25 +269,6 @@ namespace ValleyTools.Framework
         {
             this.xPositionOnScreen = Game1.uiViewport.Width / 2 - this.width / 2;
             this.yPositionOnScreen = Math.Max(48, Game1.uiViewport.Height / 2 - this.height / 2 - 24);
-        }
-
-        private static string ModsFolder() =>
-            Path.GetDirectoryName(Path.GetFullPath(ModEntry.Instance.Helper.DirectoryPath).TrimEnd('\\', '/'))!;
-
-        private void OpenFolder(string folder, string? select = null)
-        {
-            try
-            {
-                string file = select != null ? Path.Combine(folder, select) : "";
-                string args = select != null && File.Exists(file) ? $"/select,\"{file}\"" : $"\"{folder}\"";
-                Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
-                Game1.playSound("openBox");
-            }
-            catch (Exception ex)
-            {
-                this.monitor.Log($"Couldn't open {folder}: {ex.Message}", LogLevel.Warn);
-                Game1.playSound("cancel");
-            }
         }
 
         public override bool readyToClose() => true;
