@@ -11,5 +11,5 @@
     { "UniqueID": "K4rthus.FearAndHunger", "IsRequired": false },
     { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
   ],
-  "UpdateKeys": []
+  "UpdateKeys": [ "Nexus:56718" ]
 }
