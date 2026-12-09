@@ -21,6 +21,7 @@ namespace FearAndHunger
 
         public override void Entry(IModHelper helper)
         {
+            Tr.Init(helper);
             Instance = this;
             this.Config = helper.ReadConfig<ModConfig>();
 
@@ -61,6 +62,7 @@ namespace FearAndHunger
             ev.Display.RenderedHud += (_, e) => { if (this.Active && this.Config.FoodTips && Game1.activeClickableMenu == null) FoodTip.Draw(e.SpriteBatch, FoodTip.HoveredInToolbar()); };
             ev.Content.AssetRequested += Bottles.OnAssetRequested;
             ev.Content.AssetRequested += this.OnAudioRequested;
+            ev.Content.LocaleChanged += (_, _) => helper.GameContent.InvalidateCache("Data/Objects");   // the bottles' names and descriptions
 
             var harmony = new Harmony(this.ModManifest.UniqueID);
             harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.doneEating)),
@@ -77,7 +79,7 @@ namespace FearAndHunger
                     return;
                 }
                 this.SetNeed(a[0], v);
-                this.Monitor.Log(this.Status(), LogLevel.Info);
+                this.Monitor.Log(this.Status(english: true), LogLevel.Info);
             });
             helper.ConsoleCommands.Add("fh_spawn", "Test the shadows. Usage: fh_spawn <peek|shade|gore|voice|villager|clear>", (_, a) =>
             {
@@ -180,7 +182,7 @@ namespace FearAndHunger
                 Shadows.Clear();
                 p.health = Math.Max(p.health, (int)(p.maxHealth * 0.75f));
                 Needs.Sanity = Math.Max(Needs.Sanity, 50);
-                Game1.addHUDMessage(new HUDMessage("You're alive. Your mind feels a little clearer.", HUDMessage.newQuest_type));
+                Game1.addHUDMessage(new HUDMessage(Tr.T("You're alive. Your mind feels a little clearer."), HUDMessage.newQuest_type));
             }
         }
 
@@ -234,7 +236,7 @@ namespace FearAndHunger
                 case "voice": Shadows.Voice(); break;
                 case "villager":
                     if (!Shadows.VillagersNotice(true))
-                        Game1.showRedMessage("No villager nearby.");
+                        Game1.showRedMessage(Tr.T("No villager nearby."));
                     break;
                 case "clear": Shadows.Clear(); break;
             }
@@ -252,8 +254,14 @@ namespace FearAndHunger
 
         public override object GetApi() => new FearAndHungerApi();
 
-        private string Status()
-            => $"Hunger {Needs.Hunger:0}%  ·  Thirst {Needs.Thirst:0}%  ·  Sanity {Needs.Sanity:0}%";
+        /// <summary>The three bars as one line, for the F7 test page (translated) or the console (English).</summary>
+        private string Status(bool english = false)
+        {
+            string h = Needs.Hunger.ToString("0"), t = Needs.Thirst.ToString("0"), s = Needs.Sanity.ToString("0");
+            return english
+                ? $"Hunger {h}%  ·  Thirst {t}%  ·  Sanity {s}%"
+                : Tr.T("Hunger {{hunger}}%  ·  Thirst {{thirst}}%  ·  Sanity {{sanity}}%", new { hunger = h, thirst = t, sanity = s });
+        }
 
         /************ settings ************/
 
@@ -266,41 +274,53 @@ namespace FearAndHunger
                 this.RegisterGCore(gcore);
         }
 
+        /// <summary>The difficulty values saved in config.json (index 0-2); never translated.</summary>
         private static readonly string[] Difficulties = { "Gentle", "Normal", "Harsh" };
 
+        /// <summary>The difficulty names as the player reads them, in the same order as <see cref="Difficulties"/>.</summary>
+        private static string[] DifficultyNames() => new[] { Tr.T("Gentle"), Tr.T("Normal"), Tr.T("Harsh") };
+
+        private static string DifficultyName(string value)
+        {
+            int i = Array.IndexOf(Difficulties, value);
+            return i < 0 ? value : DifficultyNames()[i];
+        }
+
+        /// <summary>G-Core keeps these texts as given, so they're translated once, in the language the game started in.</summary>
         private void RegisterGCore(IStardewGCoreApi api)
         {
             var m = this.ModManifest;
             var c = this.Config;
             Func<Texture2D?> I(string n) => () => this.Icon(n);
-            api.RegisterAddon(m, "Fear and Hunger", "Hunger, thirst, sanity and the shadows. Turn it on and tune it.", I("logo"), () => this.Helper.WriteConfig(this.Config));
-            api.AddTitleButton(m, "How it works", "Every number: what drains hunger, thirst and sanity, what brings them back, and what the monsters do.", "Read", Guide.Open, I("test"));
-            api.AddTitleToggle(m, "Enable Fear and Hunger", "Turn the whole mod on or off.", () => c.Enabled, v => c.Enabled = v, I("logo"));
-            api.AddTitleChoice(m, "Difficulty", "How fast hunger, thirst and sanity drain.", Difficulties, () => c.Difficulty, v => c.Difficulty = v, I("test"));
-            api.AddTitleToggle(m, "Hunger", "Food fills it. Poisonous food doesn't.", () => c.Hunger, v => c.Hunger = v, I("hunger"));
-            api.AddTitleToggle(m, "Thirst", "Drains faster than hunger. Water, drinks, soups and fruit fill it.", () => c.Thirst, v => c.Thirst = v, I("thirst"));
-            api.AddTitleToggle(m, "Sanity", "Drops slowly, faster at night, in the mines and when hungry, thirsty or hurt. Rest, food, clean water, people and pets restore it. Off = no monsters at all.", () => c.Sanity, v => c.Sanity = v, I("sanity"));
-            api.AddTitleToggle(m, "Monsters rise and watch", "Under 80% sanity the God of Flesh appears to warn you. Under 35% the big monsters rise, scream and vanish. The world darkens, you blink, and they move when you do.", () => c.Hallucinations, v => c.Hallucinations = v, I("monster_icon"));
-            api.AddTitleToggle(m, "Monsters hunt you", "At 30% sanity or less they climb out and creep after you. You can hit them, but they don't die: they get angrier and faster.", () => c.ShadowAttacks, v => c.ShadowAttacks = v, I("monster_icon"));
-            api.AddTitleToggle(m, "Fear slows you", "Under 40% sanity you move slower, down to half speed at 0%.", () => c.FearSlows, v => c.FearSlows = v, I("sanity"));
-            api.AddTitleToggle(m, "Voices and warnings", "Warnings in the chat from 70% sanity, voices and threats lower down, taunts when you hit them.", () => c.Messages, v => c.Messages = v, I("sanity"));
-            api.AddTitleToggle(m, "Dread music", "Below 90% sanity the valley's music slows and darkens; below 55% a low horror drone joins it.", () => c.Music, v => c.Music = v, I("sanity"));
-            api.AddTitleToggle(m, "Comfort from others", "Being near people (more with your partner), talking to them, and your pets and animals restore sanity.", () => c.Comfort, v => c.Comfort = v, I("sleep"));
-            api.AddTitleToggle(m, "Villagers notice", "Villagers react when you look unwell or when something attacks you.", () => c.VillagerReactions, v => c.VillagerReactions = v, I("sleep"));
-            api.AddTitleToggle(m, "Start with a water bottle", "Get a full bottle the first time you load a farm with the mod.", () => c.StartWithBottle, v => c.StartWithBottle = v, I("bottle_clean"));
-            api.AddTitleToggle(m, "Food tooltips", "Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods.", () => c.FoodTips, v => c.FoodTips = v, I("hunger"));
+            string[] pct4 = { "100%", "50%", "20%", "0%" };
+            api.RegisterAddon(m, Tr.T("Fear and Hunger"), Tr.T("Hunger, thirst, sanity and the shadows. Turn it on and tune it."), I("logo"), () => this.Helper.WriteConfig(this.Config));
+            api.AddTitleButton(m, Tr.T("How it works"), Tr.T("Every number: what drains hunger, thirst and sanity, what brings them back, and what the monsters do."), Tr.T("Read"), Guide.Open, I("test"));
+            api.AddTitleToggle(m, Tr.T("Enable Fear and Hunger"), Tr.T("Turn the whole mod on or off."), () => c.Enabled, v => c.Enabled = v, I("logo"));
+            api.AddTitleChoice(m, Tr.T("Difficulty"), Tr.T("How fast hunger, thirst and sanity drain."), DifficultyNames(), () => c.Difficulty, v => c.Difficulty = v, I("test"));
+            api.AddTitleToggle(m, Tr.T("Hunger"), Tr.T("Food fills it. Poisonous food doesn't."), () => c.Hunger, v => c.Hunger = v, I("hunger"));
+            api.AddTitleToggle(m, Tr.T("Thirst"), Tr.T("Drains faster than hunger. Water, drinks, soups and fruit fill it."), () => c.Thirst, v => c.Thirst = v, I("thirst"));
+            api.AddTitleToggle(m, Tr.T("Sanity"), Tr.T("Drops slowly, faster at night, in the mines and when hungry, thirsty or hurt. Rest, food, clean water, people and pets restore it. Off = no monsters at all."), () => c.Sanity, v => c.Sanity = v, I("sanity"));
+            api.AddTitleToggle(m, Tr.T("Monsters rise and watch"), Tr.T("Under 80% sanity the God of Flesh appears to warn you. Under 35% the big monsters rise, scream and vanish. The world darkens, you blink, and they move when you do."), () => c.Hallucinations, v => c.Hallucinations = v, I("monster_icon"));
+            api.AddTitleToggle(m, Tr.T("Monsters hunt you"), Tr.T("At 30% sanity or less they climb out and creep after you. You can hit them, but they don't die: they get angrier and faster."), () => c.ShadowAttacks, v => c.ShadowAttacks = v, I("monster_icon"));
+            api.AddTitleToggle(m, Tr.T("Fear slows you"), Tr.T("Under 40% sanity you move slower, down to half speed at 0%."), () => c.FearSlows, v => c.FearSlows = v, I("sanity"));
+            api.AddTitleToggle(m, Tr.T("Voices and warnings"), Tr.T("Warnings in the chat from 70% sanity, voices and threats lower down, taunts when you hit them."), () => c.Messages, v => c.Messages = v, I("sanity"));
+            api.AddTitleToggle(m, Tr.T("Dread music"), Tr.T("Below 90% sanity the valley's music slows and darkens; below 55% a low horror drone joins it."), () => c.Music, v => c.Music = v, I("sanity"));
+            api.AddTitleToggle(m, Tr.T("Comfort from others"), Tr.T("Being near people (more with your partner), talking to them, and your pets and animals restore sanity."), () => c.Comfort, v => c.Comfort = v, I("sleep"));
+            api.AddTitleToggle(m, Tr.T("Villagers notice"), Tr.T("Villagers react when you look unwell or when something attacks you."), () => c.VillagerReactions, v => c.VillagerReactions = v, I("sleep"));
+            api.AddTitleToggle(m, Tr.T("Start with a water bottle"), Tr.T("Get a full bottle the first time you load a farm with the mod."), () => c.StartWithBottle, v => c.StartWithBottle = v, I("bottle_clean"));
+            api.AddTitleToggle(m, Tr.T("Food tooltips"), Tr.T("Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods."), () => c.FoodTips, v => c.FoodTips = v, I("hunger"));
 
             // in-game test page (F7 > Add-ons)
-            api.AddGameSection(m, "Fear and Hunger: try everything");
-            api.AddGameText(m, () => this.Config.Enabled ? this.Status() : "Fear and Hunger is turned off (title screen > Settings).");
-            api.AddGameButtons(m, "How it works", "Every number: what drains and what restores each bar, and what the monsters do.", new[] { "Read the guide" }, _ => Guide.Open(), I("test"));
-            api.AddGameButtons(m, "Hunger", "Set your hunger.", new[] { "100%", "50%", "20%", "0%" }, i => Needs.Hunger = new[] { 100, 50, 20, 0 }[i], I("hunger"));
-            api.AddGameButtons(m, "Thirst", "Set your thirst.", new[] { "100%", "50%", "20%", "0%" }, i => Needs.Thirst = new[] { 100, 50, 20, 0 }[i], I("thirst"));
-            api.AddGameButtons(m, "Sanity", "Under 80: the prophet warns you. Under 35: they rise and scream. 30 or less: they hunt you. Lower: darker, slower, more of them.", new[] { "100%", "75%", "50%", "34%", "20%", "0%" }, i => Needs.Sanity = new[] { 100, 75, 50, 34, 20, 0 }[i], I("sanity"));
-            api.AddGameButtons(m, "Monsters", "Make one happen right now. Hit a hunter with a weapon to make it angry.", new[] { "Rise", "Hunter", "Prophet", "Voice", "Clear" }, i => this.Test(new[] { "peek", "shade", "gore", "voice", "clear" }[i]), I("monster_icon"));
-            api.AddGameButtons(m, "Villagers", "The nearest villager notices you acting strange.", new[] { "React" }, _ => this.Test("villager"), I("sleep"));
-            api.AddGameButtons(m, "Bottles", "Get a bottle. Fill one at a well or sink (clean) or any outside water (dirty).", new[] { "Empty", "Clean", "Dirty" }, i => this.GiveTestBottle(new[] { "empty", "clean", "dirty" }[i]), I("bottle_empty"));
-            api.AddGameButtons(m, "Time", "Run the drain as if time passed.", new[] { "+1 hour", "Sleep" }, i =>
+            api.AddGameSection(m, Tr.T("Fear and Hunger: try everything"));
+            api.AddGameText(m, () => this.Config.Enabled ? this.Status() : Tr.T("Fear and Hunger is turned off (title screen > Settings)."));
+            api.AddGameButtons(m, Tr.T("How it works"), Tr.T("Every number: what drains and what restores each bar, and what the monsters do."), new[] { Tr.T("Read the guide") }, _ => Guide.Open(), I("test"));
+            api.AddGameButtons(m, Tr.T("Hunger"), Tr.T("Set your hunger."), pct4, i => Needs.Hunger = new[] { 100, 50, 20, 0 }[i], I("hunger"));
+            api.AddGameButtons(m, Tr.T("Thirst"), Tr.T("Set your thirst."), pct4, i => Needs.Thirst = new[] { 100, 50, 20, 0 }[i], I("thirst"));
+            api.AddGameButtons(m, Tr.T("Sanity"), Tr.T("Under 80: the prophet warns you. Under 35: they rise and scream. 30 or less: they hunt you. Lower: darker, slower, more of them."), new[] { "100%", "75%", "50%", "34%", "20%", "0%" }, i => Needs.Sanity = new[] { 100, 75, 50, 34, 20, 0 }[i], I("sanity"));
+            api.AddGameButtons(m, Tr.T("Monsters"), Tr.T("Make one happen right now. Hit a hunter with a weapon to make it angry."), new[] { Tr.T("Rise"), Tr.T("Hunter"), Tr.T("Prophet"), Tr.T("Voice"), Tr.T("Clear") }, i => this.Test(new[] { "peek", "shade", "gore", "voice", "clear" }[i]), I("monster_icon"));
+            api.AddGameButtons(m, Tr.T("Villagers"), Tr.T("The nearest villager notices you acting strange."), new[] { Tr.T("React") }, _ => this.Test("villager"), I("sleep"));
+            api.AddGameButtons(m, Tr.T("Bottles"), Tr.T("Get a bottle. Fill one at a well or sink (clean) or any outside water (dirty)."), new[] { Tr.T("Empty"), Tr.T("Clean"), Tr.T("Dirty") }, i => this.GiveTestBottle(new[] { "empty", "clean", "dirty" }[i]), I("bottle_empty"));
+            api.AddGameButtons(m, Tr.T("Time"), Tr.T("Run the drain as if time passed."), new[] { Tr.T("+1 hour"), Tr.T("Sleep") }, i =>
             {
                 if (i == 0)
                     for (int n = 0; n < 6; n++)
@@ -316,23 +336,23 @@ namespace FearAndHunger
             if (api == null)
                 return;
             var m = this.ModManifest;
-            var c = this.Config;
             api.Register(m, () => this.Config = new ModConfig(), () => this.Helper.WriteConfig(this.Config), titleScreenOnly: true);
-            api.AddSectionTitle(m, () => "Fear and Hunger");
-            api.AddBoolOption(m, () => this.Config.Enabled, v => this.Config.Enabled = v, () => "Enable Fear and Hunger");
-            api.AddTextOption(m, () => Difficulties[Math.Clamp(this.Config.Difficulty, 0, 2)], v => this.Config.Difficulty = Array.IndexOf(Difficulties, v), () => "Difficulty", () => "How fast hunger, thirst and sanity drain.", Difficulties);
-            api.AddBoolOption(m, () => this.Config.Hunger, v => this.Config.Hunger = v, () => "Hunger");
-            api.AddBoolOption(m, () => this.Config.Thirst, v => this.Config.Thirst = v, () => "Thirst");
-            api.AddBoolOption(m, () => this.Config.Sanity, v => this.Config.Sanity = v, () => "Sanity");
-            api.AddBoolOption(m, () => this.Config.Hallucinations, v => this.Config.Hallucinations = v, () => "Monsters rise and watch");
-            api.AddBoolOption(m, () => this.Config.ShadowAttacks, v => this.Config.ShadowAttacks = v, () => "Monsters hunt you");
-            api.AddBoolOption(m, () => this.Config.FearSlows, v => this.Config.FearSlows = v, () => "Fear slows you");
-            api.AddBoolOption(m, () => this.Config.Messages, v => this.Config.Messages = v, () => "Voices and warnings");
-            api.AddBoolOption(m, () => this.Config.Music, v => this.Config.Music = v, () => "Dread music");
-            api.AddBoolOption(m, () => this.Config.Comfort, v => this.Config.Comfort = v, () => "Comfort from others");
-            api.AddBoolOption(m, () => this.Config.VillagerReactions, v => this.Config.VillagerReactions = v, () => "Villagers notice");
-            api.AddBoolOption(m, () => this.Config.StartWithBottle, v => this.Config.StartWithBottle = v, () => "Start with a water bottle");
-            api.AddBoolOption(m, () => this.Config.FoodTips, v => this.Config.FoodTips = v, () => "Food tooltips", () => "Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods.");
+            api.AddSectionTitle(m, () => Tr.T("Fear and Hunger"));
+            api.AddBoolOption(m, () => this.Config.Enabled, v => this.Config.Enabled = v, () => Tr.T("Enable Fear and Hunger"));
+            // the stored values stay English ("Gentle"...); only what GMCM shows is translated
+            api.AddTextOption(m, () => Difficulties[Math.Clamp(this.Config.Difficulty, 0, 2)], v => this.Config.Difficulty = Math.Max(0, Array.IndexOf(Difficulties, v)), () => Tr.T("Difficulty"), () => Tr.T("How fast hunger, thirst and sanity drain."), Difficulties, DifficultyName);
+            api.AddBoolOption(m, () => this.Config.Hunger, v => this.Config.Hunger = v, () => Tr.T("Hunger"));
+            api.AddBoolOption(m, () => this.Config.Thirst, v => this.Config.Thirst = v, () => Tr.T("Thirst"));
+            api.AddBoolOption(m, () => this.Config.Sanity, v => this.Config.Sanity = v, () => Tr.T("Sanity"));
+            api.AddBoolOption(m, () => this.Config.Hallucinations, v => this.Config.Hallucinations = v, () => Tr.T("Monsters rise and watch"));
+            api.AddBoolOption(m, () => this.Config.ShadowAttacks, v => this.Config.ShadowAttacks = v, () => Tr.T("Monsters hunt you"));
+            api.AddBoolOption(m, () => this.Config.FearSlows, v => this.Config.FearSlows = v, () => Tr.T("Fear slows you"));
+            api.AddBoolOption(m, () => this.Config.Messages, v => this.Config.Messages = v, () => Tr.T("Voices and warnings"));
+            api.AddBoolOption(m, () => this.Config.Music, v => this.Config.Music = v, () => Tr.T("Dread music"));
+            api.AddBoolOption(m, () => this.Config.Comfort, v => this.Config.Comfort = v, () => Tr.T("Comfort from others"));
+            api.AddBoolOption(m, () => this.Config.VillagerReactions, v => this.Config.VillagerReactions = v, () => Tr.T("Villagers notice"));
+            api.AddBoolOption(m, () => this.Config.StartWithBottle, v => this.Config.StartWithBottle = v, () => Tr.T("Start with a water bottle"));
+            api.AddBoolOption(m, () => this.Config.FoodTips, v => this.Config.FoodTips = v, () => Tr.T("Food tooltips"), () => Tr.T("Show how much hunger, thirst and sanity an item restores when you hover it. Turn off if it clashes with other UI mods."));
         }
     }
 }

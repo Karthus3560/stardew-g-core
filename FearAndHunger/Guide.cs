@@ -25,89 +25,90 @@ namespace FearAndHunger
         private static Card B(string img, string big, string small) => new(img, big, small, -1);
         private static Card N(string img, string big, string small) => new(img, big, small, 0);
 
+        /// <summary>Built each time the guide opens, so the text is in the current language.</summary>
         private static Page[] Pages()
         {
             var c = ModEntry.Instance.Config;
-            string diff = c.Difficulty switch { 0 => "Gentle: drains are x0.65", 2 => "Harsh: drains are x1.4", _ => "Normal difficulty" };
+            string diff = c.Difficulty switch { 0 => Tr.T("Gentle: drains are x0.65"), 2 => Tr.T("Harsh: drains are x1.4"), _ => Tr.T("Normal difficulty") };
             return new[]
             {
-                new Page("Fear and Hunger", "logo", "Three bars sit next to your energy. Point at one to see its value.", new[]
+                new Page(Tr.T("Fear and Hunger"), "logo", Tr.T("Three bars sit next to your energy. Point at one to see its value."), new[]
                 {
-                    N("icon:hunger", "Hunger", "eat real meals"),
-                    N("icon:thirst", "Thirst", "carry clean water"),
-                    N("icon:sanity", "Sanity", "rest, eat, see people"),
-                    B("mon:crimson", "30%", "below this, they hunt you"),
+                    N("icon:hunger", Tr.T("Hunger"), Tr.T("eat real meals")),
+                    N("icon:thirst", Tr.T("Thirst"), Tr.T("carry clean water")),
+                    N("icon:sanity", Tr.T("Sanity"), Tr.T("rest, eat, see people")),
+                    B("mon:crimson", "30%", Tr.T("below this, they hunt you")),
                 }),
-                new Page("Hunger", "hunger", diff, new[]
+                new Page(Tr.T("Hunger"), "hunger", diff, new[]
                 {
-                    B("icon:test", "-3", "every hour"),
-                    B("icon:sleep", "-12", "overnight"),
-                    G("item:(O)194", "+30%", "of the food's energy"),
-                    G("item:(O)201", "+10", "big meals, extra"),
-                    G("coin", "price", "food with no energy"),
-                    B("icon:hunger", "0%", "-2 health every 10 min"),
+                    B("icon:test", "-3", Tr.T("every hour")),
+                    B("icon:sleep", "-12", Tr.T("overnight")),
+                    G("item:(O)194", "+30%", Tr.T("of the food's energy")),
+                    G("item:(O)201", "+10", Tr.T("big meals, extra")),
+                    G("coin", Tr.T("price"), Tr.T("food with no energy")),
+                    B("icon:hunger", "0%", Tr.T("-2 health every 10 min")),
                 }),
-                new Page("Thirst", "thirst", "Pierre sells the bottle for 2g.", new[]
+                new Page(Tr.T("Thirst"), "thirst", Tr.T("Pierre sells the bottle for 2g."), new[]
                 {
-                    G("icon:bottle_clean", "+22", "a sip of clean water"),
-                    B("icon:bottle_dirty", "-6", "sanity, dirty water"),
-                    N("icon:well", "clean", "well, sink, fountain"),
-                    N("icon:wave", "dirty", "river, lake, sea"),
-                    G("item:(O)395", "+25", "drinks"),
-                    G("item:(O)199", "+12", "soups"),
-                    G("item:(O)613", "+6", "fruit"),
-                    B("icon:test", "-4", "every hour"),
+                    G("icon:bottle_clean", "+22", Tr.T("a sip of clean water")),
+                    B("icon:bottle_dirty", "-6", Tr.T("sanity, dirty water")),
+                    N("icon:well", Tr.T("Clean"), Tr.T("well, sink, fountain")),
+                    N("icon:wave", Tr.T("Dirty"), Tr.T("river, lake, sea")),
+                    G("item:(O)395", "+25", Tr.T("drinks")),
+                    G("item:(O)199", "+12", Tr.T("soups")),
+                    G("item:(O)613", "+6", Tr.T("fruit")),
+                    B("icon:test", "-4", Tr.T("every hour")),
                 }),
-                new Page("What takes sanity", "sanity", "Per hour, unless it says otherwise.", new[]
+                new Page(Tr.T("What takes sanity"), "sanity", Tr.T("Per hour, unless it says otherwise."), new[]
                 {
-                    B("icon:test", "-0.9", "always"),
-                    B("icon:sleep", "-1.2", "after 8pm, more after 12"),
-                    B("item:(O)535", "-1.8", "mines and caves"),
-                    B("item:(O)681", "-0.6", "rain (storm -1.2)"),
-                    B("icon:hunger", "-1.5", "hunger under 20%"),
-                    B("icon:thirst", "-1.8", "thirst under 20%"),
-                    B("mon:shade", "-7", "a minute in their sight"),
-                    B("mon:crimson", "-5", "a bite, plus health"),
+                    B("icon:test", "-0.9", Tr.T("always")),
+                    B("icon:sleep", "-1.2", Tr.T("after 8pm, more after 12")),
+                    B("item:(O)535", "-1.8", Tr.T("mines and caves")),
+                    B("item:(O)681", "-0.6", Tr.T("rain (storm -1.2)")),
+                    B("icon:hunger", "-1.5", Tr.T("hunger under 20%")),
+                    B("icon:thirst", "-1.8", Tr.T("thirst under 20%")),
+                    B("mon:shade", "-7", Tr.T("a minute in their sight")),
+                    B("mon:crimson", "-5", Tr.T("a bite, plus health")),
                 }),
-                new Page("What gives it back", "sleep", "Rest, food, people and animals. Nothing else.", new[]
+                new Page(Tr.T("What gives it back"), "sleep", Tr.T("Rest, food, people and animals. Nothing else."), new[]
                 {
-                    G("icon:sleep", "+45", "sleep in your bed"),
-                    G("heart", "+4", "talk to someone (+7 partner)"),
-                    G("heart", "+2", "per hour near people"),
-                    G("item:(O)176", "+1.5", "pet a farm animal"),
-                    G("heart", "+5", "pet your cat or dog"),
-                    G("item:(O)220", "+9", "comfort food"),
-                    G("item:(O)614", "+8", "warm drinks"),
-                    G("item:(O)773", "+30", "Life Elixir"),
+                    G("icon:sleep", "+45", Tr.T("sleep in your bed")),
+                    G("heart", "+4", Tr.T("talk to someone (+7 partner)")),
+                    G("heart", "+2", Tr.T("per hour near people")),
+                    G("item:(O)176", "+1.5", Tr.T("pet a farm animal")),
+                    G("heart", "+5", Tr.T("pet your cat or dog")),
+                    G("item:(O)220", "+9", Tr.T("comfort food")),
+                    G("item:(O)614", "+8", Tr.T("warm drinks")),
+                    G("item:(O)773", "+30", Tr.T("Life Elixir")),
                 }),
-                new Page("As your mind slips", "sanity", "Sanity 0% won't kill you. Health 0% does: you wake at the clinic.", new[]
+                new Page(Tr.T("As your mind slips"), "sanity", Tr.T("Sanity 0% won't kill you. Health 0% does: you wake at the clinic."), new[]
                 {
-                    N("icon:test", "90%", "music slows, world darkens"),
-                    N("mon:gore", "80%", "the prophet warns you"),
-                    B("mon:crimson", "35%", "they rise, scream, vanish"),
-                    B("icon:sleep", "30%", "blink, and they move"),
-                    B("icon:sanity", "40%", "fear slows you"),
-                    B("mon:shade", "30%", "they hunt you"),
-                    B("mon:pale", "20%", "your heart pounds"),
-                    B("mon:crimson", "0%", "half speed, 4 hunters"),
+                    N("icon:test", "90%", Tr.T("music slows, world darkens")),
+                    N("mon:gore", "80%", Tr.T("the prophet warns you")),
+                    B("mon:crimson", "35%", Tr.T("they rise, scream, vanish")),
+                    B("icon:sleep", "30%", Tr.T("blink, and they move")),
+                    B("icon:sanity", "40%", Tr.T("fear slows you down")),
+                    B("mon:shade", "30%", Tr.T("they hunt you")),
+                    B("mon:pale", "20%", Tr.T("your heart pounds")),
+                    B("mon:crimson", "0%", Tr.T("half speed, 4 hunters")),
                 }),
-                new Page("The monsters", "monster_icon", "Walls, fences and trees stop them. They never die.", new[]
+                new Page(Tr.T("The monsters"), "monster_icon", Tr.T("Walls, fences and trees stop them. They never die."), new[]
                 {
-                    N("mon:crimson", "Crimson", "the common one"),
-                    N("mon:shade", "Shade", "fast, night, indoors"),
-                    N("mon:pale", "Pale", "slow, bites hardest"),
-                    G("mon:gore", "Prophet", "only warns you. Don't get close."),
-                    B("item:(W)0", "+20%", "speed each time you hit one"),
-                    G("icon:sanity", "45%+", "get above this and they leave"),
+                    N("mon:crimson", Tr.T("Crimson"), Tr.T("the common one")),
+                    N("mon:shade", Tr.T("Shade"), Tr.T("fast, night, indoors")),
+                    N("mon:pale", Tr.T("Pale"), Tr.T("slow, bites hardest")),
+                    G("mon:gore", Tr.T("Prophet"), Tr.T("only warns you. Don't get close.")),
+                    B("item:(W)0", "+20%", Tr.T("speed each time you hit one")),
+                    G("icon:sanity", "45%+", Tr.T("get above this and they leave")),
                 }),
-                new Page("Food from other mods", "test", "Any food from any mod works.", new[]
+                new Page(Tr.T("Food from other mods"), "test", Tr.T("Any food from any mod works."), new[]
                 {
-                    G("item:(O)194", "30%", "of its energy = hunger"),
-                    G("coin", "price", "pricier = more sanity"),
-                    G("item:(O)395", "+20-30", "anything marked a drink"),
-                    G("item:(O)199", "+12", "soups and sauces"),
-                    G("item:(O)223", "+2", "sweets and baked goods"),
-                    B("item:(O)420", "-6", "poisonous food"),
+                    G("item:(O)194", "30%", Tr.T("of its energy = hunger")),
+                    G("coin", Tr.T("price"), Tr.T("pricier = more sanity")),
+                    G("item:(O)395", "+20-30", Tr.T("anything marked a drink")),
+                    G("item:(O)199", "+12", Tr.T("soups and sauces")),
+                    G("item:(O)223", "+2", Tr.T("sweets and baked goods")),
+                    B("item:(O)420", "-6", Tr.T("poisonous food")),
                 }),
             };
         }
@@ -175,7 +176,7 @@ namespace FearAndHunger
             b.Draw(Game1.fadeToBlackRect, Game1.graphics.GraphicsDevice.Viewport.Bounds, Color.Black * 0.45f);
             drawTextureBox(b, x, y, this.width, this.height, Color.White);
             var p = this.pages[this.page];
-            SpriteText.drawStringWithScrollCenteredAt(b, "How it works", x + this.width / 2, y - 28);
+            SpriteText.drawStringWithScrollCenteredAt(b, Tr.T("How it works"), x + this.width / 2, y - 28);
 
             if (ModEntry.Instance.Icon(p.Icon) is { } icon)
                 b.Draw(icon, new Rectangle(x + 40, y + 36, 52, 52), Color.White);

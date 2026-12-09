@@ -38,6 +38,12 @@ namespace OutfitPerks
 
         public override void Entry(IModHelper helper)
         {
+            Tr.Init(helper);
+            Tr.Changed += () =>
+            {
+                this.sewing = null;
+                this.applied = ""; // rebuild the buff with the new language
+            };
             this.config = helper.ReadConfig<ModConfig>();
             helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
             helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
@@ -98,8 +104,8 @@ namespace OutfitPerks
                 if (gmcm != null)
                 {
                     gmcm.Register(this.ModManifest, () => this.config = new ModConfig(), () => this.Helper.WriteConfig(this.config));
-                    gmcm.AddBoolOption(this.ModManifest, () => this.config.Enabled, v => this.config.Enabled = v, () => "Outfit perks",
-                        () => "Pants, skirts and shorts give a perk while you wear them; a matching shirt and hat add more.");
+                    gmcm.AddBoolOption(this.ModManifest, () => this.config.Enabled, v => this.config.Enabled = v, () => Tr.T("Outfit perks"),
+                        () => Tr.T("Pants, skirts and shorts give a perk while you wear them; a matching shirt and hat add more."));
                 }
             }
             catch (Exception ex)
@@ -142,12 +148,14 @@ namespace OutfitPerks
         private string Status()
         {
             if (!this.config.Enabled)
-                return "Outfit perks are turned off.";
+                return Tr.T("Outfit perks are turned off.");
             var (outfit, pieces, pants) = Worn();
             if (outfit == null || pants == null)
-                return "You aren't wearing any pants. Click an outfit below to get it.";
-            string set = outfit.HasSet ? $" ({outfit.SetName} set {pieces + 1}/3)" : "";
-            return $"Wearing {pants.DisplayName}{set}: {outfit.Base.Plus(outfit.Piece, pieces).Text(this.Needs)}";
+                return Tr.T("You aren't wearing any pants. Click an outfit below to get it.");
+            string perks = outfit.Base.Plus(outfit.Piece, pieces).Text(this.Needs);
+            return outfit.HasSet
+                ? Tr.T("Wearing {{item}} ({{set}} set {{count}}/3): {{perks}}", new { item = pants.DisplayName, set = outfit.SetTitle, count = pieces + 1, perks })
+                : Tr.T("Wearing {{item}}: {{perks}}", new { item = pants.DisplayName, perks });
         }
 
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
@@ -173,7 +181,9 @@ namespace OutfitPerks
 
             var perk = outfit!.Base.Plus(outfit.Piece, pieces);
             string needs = this.Needs ? Perk.Of(perk.Parts(true).Where(p => Perk.IsNeed(p.Stat)).ToArray()).Text(true) : "";
-            string title = outfit.HasSet && pieces > 0 ? $"{outfit.SetName} set ({pieces + 1}/3)" : pants!.DisplayName;
+            string title = outfit.HasSet && pieces > 0
+                ? Tr.T("{{set}} set ({{count}}/3)", new { set = outfit.SetTitle, count = pieces + 1 })
+                : pants!.DisplayName;
             var (texture, index) = BuffIcon(pants!);
             player.buffs.Remove(BuffId);
             player.applyBuff(new Buff(
@@ -314,6 +324,8 @@ namespace OutfitPerks
             var font = Game1.smallFont;
             if (font.MeasureString(text).X <= width)
                 return text;
+            if (width < font.MeasureString("M...").X)
+                return "";
             while (text.Length > 1 && font.MeasureString(text + "...").X > width)
                 text = text[..^1];
             return text.TrimEnd() + "...";
@@ -362,20 +374,23 @@ namespace OutfitPerks
         {
             this.gcore = api;
             var m = this.ModManifest;
-            const string hint = "Pants, skirts and shorts give a perk while you wear them; a matching shirt and hat add more.";
-            api.RegisterAddon(m, "Outfit Perks", "Clothes that do something: every pair of pants has a perk, and a set with the right shirt and hat.",
+            // G-Core takes plain strings here, so these follow the language the game had at launch
+            string hint = Tr.T("Pants, skirts and shorts give a perk while you wear them; a matching shirt and hat add more.");
+            string buttonsHint = Tr.T("Show buttons on each card that give you the item or put it on. Turn off to only browse.");
+            // the add-on name is the mod's name and stays as is
+            api.RegisterAddon(m, "Outfit Perks", Tr.T("Clothes that do something: every pair of pants has a perk, and a set with the right shirt and hat."),
                 () => this.Icon("wardrobe"), () => this.Helper.WriteConfig(this.config));
-            api.AddTitleToggle(m, "Outfit perks", hint, () => this.config.Enabled, v => this.config.Enabled = v, () => this.Icon("wardrobe"));
-            api.AddTitleToggle(m, "Wardrobe: Get and Wear buttons", "Show buttons on each card that give you the item or put it on. Turn off to only browse.",
+            api.AddTitleToggle(m, Tr.T("Outfit perks"), hint, () => this.config.Enabled, v => this.config.Enabled = v, () => this.Icon("wardrobe"));
+            api.AddTitleToggle(m, Tr.T("Wardrobe: Get and Wear buttons"), buttonsHint,
                 () => this.config.Buttons, v => this.config.Buttons = v, null);
 
-            api.AddGamePage(m, "Wardrobe", "");
-            api.AddGameToggle(m, "Outfit perks", hint, () => this.config.Enabled, v =>
+            api.AddGamePage(m, Tr.T("Wardrobe"), "");
+            api.AddGameToggle(m, Tr.T("Outfit perks"), hint, () => this.config.Enabled, v =>
             {
                 this.config.Enabled = v;
                 this.Helper.WriteConfig(this.config);
             }, () => this.Icon("wardrobe"));
-            api.AddGameToggle(m, "Get and Wear buttons", "Show buttons on each card that give you the item or put it on. Turn off to only browse.",
+            api.AddGameToggle(m, Tr.T("Get and Wear buttons"), buttonsHint,
                 () => this.config.Buttons, v =>
                 {
                     this.config.Buttons = v;
@@ -407,11 +422,18 @@ namespace OutfitPerks
 
         /************ tabs ************/
 
-        private static readonly (Tab Tab, string Label, string Icon)[] Tabs =
+        private static readonly (Tab Tab, string Icon)[] Tabs =
         {
-            (Tab.Pants, "Pants", "(P)0"),
-            (Tab.Shirts, "Shirts", "(S)1000"),
-            (Tab.Hats, "Hats", "(H)4"),
+            (Tab.Pants, "(P)0"),
+            (Tab.Shirts, "(S)1000"),
+            (Tab.Hats, "(H)4"),
+        };
+
+        private string TabLabel(Tab t) => t switch
+        {
+            Tab.Shirts => Tr.T("Shirts ({{count}})", new { count = this.shirts.Count }),
+            Tab.Hats => Tr.T("Hats ({{count}})", new { count = this.hats.Count }),
+            _ => Tr.T("Pants ({{count}})", new { count = this.pants.Count }),
         };
 
         private Rectangle TabRect(Rectangle area, int i)
@@ -419,8 +441,6 @@ namespace OutfitPerks
             int w = Math.Min(230, (area.Width - 2 * Gap) / 3);
             return new Rectangle(area.X + i * (w + Gap), area.Y + 6, w, area.Height - 12);
         }
-
-        private int CountFor(Tab t) => t switch { Tab.Shirts => this.shirts.Count, Tab.Hats => this.hats.Count, _ => this.pants.Count };
 
         private void DrawTabs(SpriteBatch b, Rectangle area, Point mouse)
         {
@@ -433,7 +453,7 @@ namespace OutfitPerks
                 var tint = on ? Color.White : hover ? new Color(255, 235, 200) : new Color(205, 185, 160);
                 IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(432, 439, 9, 9), r.X, r.Y, r.Width, r.Height, tint, 4f, false);
                 DrawItem(b, Tabs[i].Icon, new Rectangle(r.X + 12, r.Y + (r.Height - 40) / 2, 40, 40), on ? 1f : 0.7f);
-                string text = $"{Tabs[i].Label} ({this.CountFor(Tabs[i].Tab)})";
+                string text = Fit(this.TabLabel(Tabs[i].Tab), r.Right - 12 - (r.X + 62));
                 var size = Game1.smallFont.MeasureString(text);
                 Utility.drawTextWithShadow(b, text, Game1.smallFont, new Vector2(r.X + 62, r.Y + (r.Height - size.Y) / 2 + 2), on ? Game1.textColor : Game1.textColor * 0.7f);
             }
@@ -461,9 +481,9 @@ namespace OutfitPerks
                 if (this.TabRect(this.tabsArea, i).Contains(x, y))
                     return Tabs[i].Tab switch
                     {
-                        Tab.Pants => "Every pair of pants, skirt and shorts, and the perk it gives.",
-                        Tab.Shirts => "Shirts that belong to a set. Wear one with its pants for the set bonus.",
-                        _ => "Hats that belong to a set. Wear one with its pants for the set bonus.",
+                        Tab.Pants => Tr.T("Every pair of pants, skirt and shorts, and the perk it gives."),
+                        Tab.Shirts => Tr.T("Shirts that belong to a set. Wear one with its pants for the set bonus."),
+                        _ => Tr.T("Hats that belong to a set. Wear one with its pants for the set bonus."),
                     };
             return null;
         }
@@ -481,8 +501,10 @@ namespace OutfitPerks
             if (!this.config.Buttons)
                 return Array.Empty<Rectangle>();
             int h = 40, y = card.Y + 16;
-            int wearW = (int)Game1.smallFont.MeasureString("Wear").X + 28;
-            int getW = (int)Game1.smallFont.MeasureString("Get").X + 28;
+            // sized to the (translated) label, but never wider than a fifth of the card each; longer labels are cut
+            int max = Math.Max(60, card.Width / 5);
+            int wearW = Math.Min(max, (int)Game1.smallFont.MeasureString(Tr.T("Wear")).X + 28);
+            int getW = Math.Min(max, (int)Game1.smallFont.MeasureString(Tr.T("Get")).X + 28);
             var wear = new Rectangle(card.Right - 16 - wearW, y, wearW, h);
             var get = new Rectangle(wear.X - 8 - getW, y, getW, h);
             return new[] { get, wear };
@@ -546,9 +568,10 @@ namespace OutfitPerks
                 // a small green "Wearing" after the name, when it fits
                 float nameW = Game1.smallFont.MeasureString(name).X;
                 const float small = 0.75f;
-                float tagW = Game1.smallFont.MeasureString("Wearing").X * small;
+                string wearing = Tr.T("Wearing");
+                float tagW = Game1.smallFont.MeasureString(wearing).X * small;
                 if (tx + nameW + 10 + tagW <= textRight)
-                    Utility.drawTextWithShadow(b, "Wearing", Game1.smallFont, new Vector2(tx + nameW + 10, card.Y + 25), new Color(30, 110, 30), small);
+                    Utility.drawTextWithShadow(b, wearing, Game1.smallFont, new Vector2(tx + nameW + 10, card.Y + 25), new Color(30, 110, 30), small);
             }
 
             // what it gives
@@ -579,7 +602,7 @@ namespace OutfitPerks
                 var r = buttons[i];
                 bool over = r.Contains(mouse);
                 IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(432, 439, 9, 9), r.X, r.Y, r.Width, r.Height, over ? Color.Wheat : Color.White, 4f, false);
-                string label = i == 0 ? "Get" : "Wear";
+                string label = Fit(i == 0 ? Tr.T("Get") : Tr.T("Wear"), r.Width - 12);
                 var size = Game1.smallFont.MeasureString(label);
                 Utility.drawTextWithShadow(b, label, Game1.smallFont, new Vector2(r.X + (r.Width - size.X) / 2, r.Y + (r.Height - size.Y) / 2 + 3), Game1.textColor);
             }
@@ -591,29 +614,42 @@ namespace OutfitPerks
             int sx = card.X + 20;
             if (outfit == null || !outfit.HasSet || pantsId == null)
             {
-                Utility.drawTextWithShadow(b, "No set", Game1.smallFont, new Vector2(sx, sy + 4), Game1.textColor * 0.5f);
+                Utility.drawTextWithShadow(b, Fit(Tr.T("No set"), card.Right - 18 - sx), Game1.smallFont, new Vector2(sx, sy + 4), Game1.textColor * 0.5f);
                 return;
             }
             var player = Game1.player;
+            int right = card.Right - 18;
             if (kind == "(P)")
             {
                 bool wearing = worn;
                 bool shirtOn = wearing && player.shirtItem.Value is { } s && outfit.Shirts.Contains(s.ItemId);
                 bool hatOn = wearing && player.hat.Value is { } h && outfit.Hats.Contains(h.ItemId);
-                string label = $"{outfit.SetName} set";
+                // the set name may be cut, but always leaves room for the shirt and hat pictures
+                string label = Fit(Tr.T("{{set}} set", new { set = outfit.SetTitle }), right - sx - 10 - 86);
                 Utility.drawTextWithShadow(b, label, Game1.smallFont, new Vector2(sx, sy + 4), new Color(110, 70, 30));
                 sx += (int)Game1.smallFont.MeasureString(label).X + 10;
                 DrawItem(b, "(S)" + (shirtOn ? player.shirtItem.Value.ItemId : outfit.Shirts[0]), new Rectangle(sx, sy, 36, 36), shirtOn ? 1f : 0.85f);
                 sx += 40;
                 DrawItem(b, "(H)" + (hatOn ? player.hat.Value.ItemId : outfit.Hats[0]), new Rectangle(sx, sy, 36, 36), hatOn ? 1f : 0.85f);
                 sx += 46;
-                Utility.drawTextWithShadow(b, "each", Game1.smallFont, new Vector2(sx, sy + 4), Game1.textColor * 0.7f);
-                sx += (int)Game1.smallFont.MeasureString("each").X + 8;
-                this.DrawChips(b, outfit.Piece!, sx, sy + 4, card.Right - 18 - sx, maxLines: 1);
+                // "each" and the chips only when at least the first chip fits after them
+                string each = Tr.T("each");
+                int eachW = (int)Game1.smallFont.MeasureString(each).X + 8;
+                var first = outfit.Piece!.Parts(this.Needs).FirstOrDefault();
+                int firstW = first.Value != 0 ? ChipWidth(first.Stat, first.Value) - 12 : 0;
+                if (sx + eachW + firstW <= right)
+                {
+                    Utility.drawTextWithShadow(b, each, Game1.smallFont, new Vector2(sx, sy + 4), Game1.textColor * 0.7f);
+                    sx += eachW;
+                    this.DrawChips(b, outfit.Piece!, sx, sy + 4, right - sx, maxLines: 1);
+                }
+                else if (sx + firstW <= right)
+                    this.DrawChips(b, outfit.Piece!, sx, sy + 4, right - sx, maxLines: 1);
             }
             else
             {
-                string label = $"{outfit.SetName} set, with";
+                // the label may be cut, but always leaves room for the pants picture
+                string label = Fit(Tr.T("{{set}} set, with", new { set = outfit.SetTitle }), right - sx - 10 - 44);
                 Utility.drawTextWithShadow(b, label, Game1.smallFont, new Vector2(sx, sy + 4), new Color(110, 70, 30));
                 sx += (int)Game1.smallFont.MeasureString(label).X + 10;
                 DrawItem(b, "(P)" + pantsId, new Rectangle(sx, sy, 36, 36));
@@ -639,7 +675,7 @@ namespace OutfitPerks
             if (Game1.player.addItemToInventoryBool(item))
                 Game1.playSound("coin");
             else
-                Game1.addHUDMessage(new HUDMessage("Your bag is full.", HUDMessage.error_type));
+                Game1.addHUDMessage(new HUDMessage(Tr.T("Your bag is full."), HUDMessage.error_type));
         }
 
         /// <summary>Put it on; what you wore goes to your bag (or the ground when the bag is full).</summary>
@@ -676,9 +712,9 @@ namespace OutfitPerks
                 return null;
             var buttons = this.Buttons(hit.Card);
             if (buttons.Length == 2 && buttons[0].Contains(x, y))
-                return "Put one in your bag.";
+                return Tr.T("Put one in your bag.");
             if (buttons.Length == 2 && buttons[1].Contains(x, y))
-                return "Put it on now. What you're wearing goes to your bag.";
+                return Tr.T("Put it on now. What you're wearing goes to your bag.");
 
             string qid = hit.Id;
             string kind = qid[..3];
@@ -686,24 +722,24 @@ namespace OutfitPerks
             if (kind == "(P)")
             {
                 var outfit = Outfits.For(qid[3..]);
-                lines.Add("While worn: " + outfit.Base.Text(this.Needs));
+                lines.Add(Tr.T("While worn: {{perks}}", new { perks = outfit.Base.Text(this.Needs) }));
                 if (outfit.HasSet)
                 {
                     lines.Add("");
-                    lines.Add($"{outfit.SetName} set: each matching piece adds {outfit.Piece!.Text(this.Needs)}.");
-                    lines.Add("Shirts: " + string.Join(", ", outfit.Shirts.Select(s => NameOf("(S)" + s)).Distinct()));
-                    lines.Add("Hats: " + string.Join(", ", outfit.Hats.Select(h => NameOf("(H)" + h)).Distinct()));
+                    lines.Add(Tr.T("{{set}} set: each matching piece adds {{perks}}.", new { set = outfit.SetTitle, perks = outfit.Piece!.Text(this.Needs) }));
+                    lines.Add(Tr.T("Shirts: {{list}}", new { list = string.Join(", ", outfit.Shirts.Select(s => NameOf("(S)" + s)).Distinct()) }));
+                    lines.Add(Tr.T("Hats: {{list}}", new { list = string.Join(", ", outfit.Hats.Select(h => NameOf("(H)" + h)).Distinct()) }));
                 }
             }
             else
             {
                 foreach (var (pantsId, outfit) in Outfits.SetsWith(qid[3..], hat: kind == "(H)"))
-                    lines.Add($"{outfit.SetName} set with {NameOf("(P)" + pantsId)}: {outfit.Piece!.Text(this.Needs)}");
+                    lines.Add(Tr.T("{{set}} set with {{pants}}: {{perks}}", new { set = outfit.SetTitle, pants = NameOf("(P)" + pantsId), perks = outfit.Piece!.Text(this.Needs) }));
             }
             if (this.SewingFor(qid) is { } recipe)
             {
                 lines.Add("");
-                lines.Add("Sew it at Emily's sewing machine: " + recipe);
+                lines.Add(Tr.T("Sew it at Emily's sewing machine: {{recipe}}", new { recipe }));
             }
             return string.Join("\n", lines);
         }
@@ -716,14 +752,35 @@ namespace OutfitPerks
                 this.sewing = new Dictionary<string, string>();
                 try
                 {
-                    var info = System.Globalization.CultureInfo.CurrentCulture.TextInfo;
+                    // "item_ginger" or "id_(o)248" tags name an object: show its name as the game has it in the player's language
+                    var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string objectId in Game1.objectData.Keys)
+                    {
+                        try
+                        {
+                            string? display = ItemRegistry.GetData("(O)" + objectId)?.DisplayName;
+                            if (string.IsNullOrWhiteSpace(display))
+                                continue;
+                            foreach (string tag in ItemContextTagManager.GetBaseContextTags("(O)" + objectId))
+                                if (tag.StartsWith("item_", StringComparison.Ordinal) || tag.StartsWith("id_", StringComparison.Ordinal))
+                                    names.TryAdd(tag, display);
+                        }
+                        catch
+                        {
+                            // skip a broken item
+                        }
+                    }
+                    var info = System.Globalization.CultureInfo.InvariantCulture.TextInfo;
                     string Tag(List<string>? tags)
                     {
                         string t = tags?.FirstOrDefault() ?? "?";
+                        if (names.TryGetValue(t, out string? display))
+                            return display;
                         foreach (string prefix in new[] { "item_", "category_", "id_" })
                             if (t.StartsWith(prefix, StringComparison.Ordinal))
                                 t = t[prefix.Length..];
-                        return info.ToTitleCase(t.Replace('_', ' '));
+                        // anything else (a category or another tag): the English words, which a translation file may cover
+                        return Tr.T(info.ToTitleCase(t.Replace('_', ' ')));
                     }
                     foreach (var recipe in DataLoader.TailoringRecipes(Game1.content))
                     {
@@ -776,14 +833,14 @@ namespace OutfitPerks
             if (id.StartsWith("(P)", StringComparison.Ordinal))
             {
                 var outfit = Outfits.For(item.ItemId);
-                lines.Add(("While worn:", outfit.Base));
+                lines.Add((Tr.T("While worn:"), outfit.Base));
                 if (outfit.HasSet)
-                    lines.Add(($"{outfit.SetName} set, each matching shirt or hat:", outfit.Piece!));
+                    lines.Add((Tr.T("{{set}} set, each matching shirt or hat:", new { set = outfit.SetTitle }), outfit.Piece!));
             }
             else if (id.StartsWith("(S)", StringComparison.Ordinal) || id.StartsWith("(H)", StringComparison.Ordinal))
             {
                 foreach (var (pantsId, outfit) in Outfits.SetsWith(item.ItemId, hat: id.StartsWith("(H)", StringComparison.Ordinal)).Take(2))
-                    lines.Add(($"{outfit.SetName} set, with {NameOf("(P)" + pantsId)}:", outfit.Piece!));
+                    lines.Add((Tr.T("{{set}} set, with {{pants}}:", new { set = outfit.SetTitle, pants = NameOf("(P)" + pantsId) }), outfit.Piece!));
             }
             if (lines.Count == 0)
                 return;

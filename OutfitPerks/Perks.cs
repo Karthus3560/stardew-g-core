@@ -43,18 +43,38 @@ namespace OutfitPerks
                     yield return ((Stat)i, this.values[i]);
         }
 
+        private static string Number(Stat stat, float value) => IsNeed(stat) ? value.ToString("0") : value.ToString("0.##");
+
+        /// <summary>The number on a chip next to the stat icon: "+1" or "-10%".</summary>
         public static string Format(Stat stat, float value)
-            => IsNeed(stat) ? $"-{value:0}%" : $"+{value:0.##}";
+            => IsNeed(stat) ? Tr.T("-{{value}}%", new { value = Number(stat, value) }) : "+" + Number(stat, value);
 
         public static string Name(Stat stat) => stat switch
         {
-            Stat.Energy => "Max Energy",
-            Stat.Magnet => "Magnetism",
+            Stat.Farming => Tr.T("Farming"),
+            Stat.Fishing => Tr.T("Fishing"),
+            Stat.Foraging => Tr.T("Foraging"),
+            Stat.Mining => Tr.T("Mining"),
+            Stat.Luck => Tr.T("Luck"),
+            Stat.Speed => Tr.T("Speed"),
+            Stat.Defense => Tr.T("Defense"),
+            Stat.Attack => Tr.T("Attack"),
+            Stat.Energy => Tr.T("Max Energy"),
+            Stat.Magnet => Tr.T("Magnetism"),
+            Stat.Hunger => Tr.T("Hunger"),
+            Stat.Thirst => Tr.T("Thirst"),
+            Stat.Fear => Tr.T("Fear"),
             _ => stat.ToString(),
         };
 
+        /// <summary>One stat as text: "+1 Farming" or "Hunger -10%".</summary>
+        public static string Describe(Stat stat, float value)
+            => IsNeed(stat)
+                ? Tr.T("{{stat}} -{{value}}%", new { stat = Name(stat), value = Number(stat, value) })
+                : Tr.T("+{{value}} {{stat}}", new { stat = Name(stat), value = Number(stat, value) });
+
         public string Text(bool withNeeds)
-            => string.Join(", ", this.Parts(withNeeds).Select(p => IsNeed(p.Stat) ? $"{Name(p.Stat)} {Format(p.Stat, p.Value)}" : $"{Format(p.Stat, p.Value)} {Name(p.Stat)}"));
+            => string.Join(", ", this.Parts(withNeeds).Select(p => Describe(p.Stat, p.Value)));
 
         public BuffEffects Effects()
         {
@@ -86,7 +106,10 @@ namespace OutfitPerks
         }
 
         public Perk Base { get; }
+        /// <summary>The English set name (an id: never shown as is).</summary>
         public string? SetName { get; }
+        /// <summary>The set name in the player's language.</summary>
+        public string SetTitle => this.SetName != null ? Tr.T(this.SetName) : "";
         /// <summary>Added once for a matching shirt and once for a matching hat.</summary>
         public Perk? Piece { get; }
         public string[] Shirts { get; }
@@ -117,58 +140,58 @@ namespace OutfitPerks
         private static readonly Dictionary<string, Outfit> Known = new()
         {
             // Farmer Pants + overalls, work shirts + Straw Hat, Cowboy Hat
-            ["0"] = new(Perk.Of(F(1), H(10)), "Farmer", Perk.Of(F(1), H(5)),
+            ["0"] = new(Perk.Of(F(1), H(10)), Tr.N("Farmer"), Perk.Of(F(1), H(5)),
                 new[] { "1000", "1007", "1216", "1217", "1266", "1268", "1292", "1205", "1029" }, new[] { "4", "0" }),
             // Shorts + Sports Shirt, Track Jacket, Tunnelers Jersey + Sports Cap, Cool Cap, Trucker Hat
-            ["1"] = new(Perk.Of(Sp(0.5f), T(10)), "Sporty", Perk.Of(Sp(0.25f), E(20)),
+            ["1"] = new(Perk.Of(Sp(0.5f), T(10)), Tr.N("Sporty"), Perk.Of(Sp(0.25f), E(20)),
                 new[] { "1209", "1164", "1180" }, new[] { "SportsCap", "20", "16" }),
             // Dress + Oasis Gown, Fancy Red Blouse, Purple Blouse, Bridal Shirt + Tiara, Bridal Veil, Plum Chapeau
-            ["2"] = new(Perk.Of(L(1), Fe(10)), "Elegant", Perk.Of(L(1), Fe(5)),
+            ["2"] = new(Perk.Of(L(1), Fe(10)), Tr.N("Elegant"), Perk.Of(L(1), Fe(5)),
                 new[] { "1171", "1035", "1197", "1265" }, new[] { "26", "69", "7" }),
             // Skirt + Leafy Top, Green Tunic, Lime Green Tunic, Morel Shirt + Forager's Hat, Daisy, Mushroom Cap
-            ["3"] = new(Perk.Of(Fo(1), H(5), T(5)), "Forager", Perk.Of(Fo(1), H(5)),
+            ["3"] = new(Perk.Of(Fo(1), H(5), T(5)), Tr.N("Forager"), Perk.Of(Fo(1), H(5)),
                 new[] { "1187", "1034", "1042", "1257" }, new[] { "90", "29", "42" }),
             // Pleated Skirt + Letterman Jacket, Shirt And Tie, Neat Bow Shirt, Cardigan + bows, Pageboy Cap
-            ["4"] = new(Perk.Of(E(30), Fe(5)), "Scholar", Perk.Of(E(20), Fe(5)),
+            ["4"] = new(Perk.Of(E(30), Fe(5)), Tr.N("Scholar"), Perk.Of(E(20), Fe(5)),
                 new[] { "1137", "1123", "1087", "1173", "1218" }, new[] { "12", "14", "AbigailsBow", "PageboyCap" }),
             // Dinosaur Pants + Caveman Shirt, Relic Shirt, Antiquity Shirt + Dinosaur Hat, Hair Bone
-            ["5"] = new(Perk.Of(D(3), Fe(15)), "Dinosaur", Perk.Of(D(2), A(1)),
+            ["5"] = new(Perk.Of(D(3), Fe(15)), Tr.N("Dinosaur"), Perk.Of(D(2), A(1)),
                 new[] { "1156", "1244", "1227" }, new[] { "43", "49" }),
             // Grass Skirt + Bikini Top, Island Bikini, Tropical Sunrise Shirt + Tropiclip, Totem Mask
-            ["6"] = new(Perk.Of(Fo(2), H(15)), "Island", Perk.Of(Fo(1), T(5)),
+            ["6"] = new(Perk.Of(Fo(2), H(15)), Tr.N("Island"), Perk.Of(Fo(1), T(5)),
                 new[] { "1134", "1297", "1296" }, new[] { "13", "44" }),
             // Luau Skirt + Vacation Shirt, Sunset Shirt, Ocean Shirt, Shirt O' The Sea + Watermelon Band, Sunglasses, Sombrero
-            ["7"] = new(Perk.Of(Fi(1), T(15)), "Beach", Perk.Of(Fi(1), T(5)),
+            ["7"] = new(Perk.Of(Fi(1), T(15)), Tr.N("Beach"), Perk.Of(Fi(1), T(5)),
                 new[] { "1204", "1212", "1193", "1214" }, new[] { "30", "88", "3" }),
             // Genie Pants + Arcane Shirt, Emily's Magic Shirt, Toga Shirt + turbans, Arcane Hat
-            ["8"] = new(Perk.Of(L(2), Fe(20)), "Genie", Perk.Of(L(1), Mg(32)),
+            ["8"] = new(Perk.Of(L(2), Fe(20)), Tr.N("Genie"), Perk.Of(L(1), Mg(32)),
                 new[] { "1215", "1127", "1199" }, new[] { "64", "65", "72", "74", "60" }),
             // Tight Pants + breastplates, gis, Studded Vest + helmets
-            ["9"] = new(Perk.Of(A(2), H(5)), "Fighter", Perk.Of(A(2), D(1)),
+            ["9"] = new(Perk.Of(A(2), H(5)), Tr.N("Fighter"), Perk.Of(A(2), D(1)),
                 new[] { "1148", "1149", "1150", "1151", "1165", "1166", "1169" }, new[] { "50", "51", "93", "75" }),
             // Baggy Pants + Excavator Shirt, Blacksmith Apron, Dirt Shirt, Oil Stained Shirt + Hard Hat, Dwarf Helm, pans
-            ["10"] = new(Perk.Of(Mg(64), H(10)), "Miner", Perk.Of(Mi(1), T(5)),
+            ["10"] = new(Perk.Of(Mg(64), H(10)), Tr.N("Miner"), Perk.Of(Mi(1), T(5)),
                 new[] { "1208", "1172", "1275", "1256" }, new[] { "27", "46", "71", "SteelPanHat", "GoldPanHat", "IridiumPanHat" }),
             // Simple Dress + Chef Coat, Sauce-Stained Shirt, Mint Blouse + Chef Hat, Blue Bonnet, Spotted Headscarf
-            ["11"] = new(Perk.Of(F(1), Fo(1), Fe(5)), "Homestead", Perk.Of(E(20), H(5)),
+            ["11"] = new(Perk.Of(F(1), Fo(1), Fe(5)), Tr.N("Homestead"), Perk.Of(E(20), H(5)),
                 new[] { "1213", "1236", "1002" }, new[] { "61", "6", "52" }),
             // Relaxed Fit Pants + hoodies, Turtleneck, flannels, Goodnight Shirt + beanies, Earmuffs
-            ["12"] = new(Perk.Of(E(50), Fe(10)), "Cozy", Perk.Of(E(20), Fe(10)),
+            ["12"] = new(Perk.Of(E(50), Fe(10)), Tr.N("Cozy"), Perk.Of(E(20), Fe(10)),
                 new[] { "1160", "1161", "1162", "1178", "1154", "1251", "1253", "1255", "1188" }, new[] { "53", "54", "11" }),
             // Relaxed Fit Shorts + Fishing Vest, fish shirts + Fishing Hat, Sou'wester, Bucket Hat, Sailor's Cap
-            ["13"] = new(Perk.Of(Fi(2), T(20)), "Angler", Perk.Of(Fi(1), L(1)),
+            ["13"] = new(Perk.Of(Fi(2), T(20)), Tr.N("Angler"), Perk.Of(Fi(1), L(1)),
                 new[] { "1157", "1158", "1250", "1286", "1276" }, new[] { "55", "28", "BucketHat", "17" }),
             // Polka Dot Shorts + Polka Dot Shirt, White Dot Shirt, Jester Shirt, Tie Dye Shirt + Polka Bow, Party Hats, Jester Hat
-            ["14"] = new(Perk.Of(L(1), Sp(0.25f), Fe(15)), "Party", Perk.Of(Sp(0.25f), Fe(5)),
+            ["14"] = new(Perk.Of(L(1), Sp(0.25f), Fe(15)), Tr.N("Party"), Perk.Of(Sp(0.25f), Fe(5)),
                 new[] { "1272", "1273", "1192", "1143" }, new[] { "22", "57", "58", "59", "JesterHat" }),
             // Trimmed Lucky Purple Shorts + Mayoral Suspenders + Governor's Hat, Leprechaun Hat, Lucky Bow
-            ["15"] = new(Perk.Of(L(3), Fe(25)), "Mayor", Perk.Of(L(1), Fe(5)),
+            ["15"] = new(Perk.Of(L(3), Fe(25)), Tr.N("Mayor"), Perk.Of(L(1), Fe(5)),
                 new[] { "1017" }, new[] { "GovernorsHat", "LeprechuanHat", "21" }),
             // Prismatic Pants + Prismatic Shirts, Magic Sprinkle Shirt + Star Helmet, Infinity Crown, Living Hat
-            ["998"] = new(Perk.Of(F(1), Fi(1), Fo(1), Mi(1), H(10), T(10), Fe(10)), "Prismatic", Perk.Of(L(1), E(20)),
+            ["998"] = new(Perk.Of(F(1), Fi(1), Fo(1), Mi(1), H(10), T(10), Fe(10)), Tr.N("Prismatic"), Perk.Of(L(1), E(20)),
                 PrismaticShirts, new[] { "87", "InfinityCrown", "40" }),
             // Prismatic Genie Pants + the same shirts + Magic Turban, Infinity Crown
-            ["999"] = new(Perk.Of(L(2), Sp(1), H(15), T(15), Fe(15)), "Prismatic Genie", Perk.Of(L(1), Mg(32)),
+            ["999"] = new(Perk.Of(L(2), Sp(1), H(15), T(15), Fe(15)), Tr.N("Prismatic Genie"), Perk.Of(L(1), Mg(32)),
                 PrismaticShirts, new[] { "74", "InfinityCrown" }),
         };
 

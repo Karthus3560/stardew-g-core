@@ -50,7 +50,7 @@ namespace FearAndHunger
             float cx = x + 16;
             foreach (string part in text.Split("   "))
             {
-                var color = part.Contains('-') ? new Color(170, 30, 30) : new Color(30, 110, 40);
+                var color = part.Contains(" -") ? new Color(170, 30, 30) : new Color(30, 110, 40);
                 b.DrawString(font, part, new Vector2(cx, y + 12), color);
                 cx += font.MeasureString(part + "   ").X;
             }

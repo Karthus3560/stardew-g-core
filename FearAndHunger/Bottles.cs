@@ -30,12 +30,14 @@ namespace FearAndHunger
                 e.Edit(asset =>
                 {
                     var data = asset.AsDictionary<string, ObjectData>().Data;
-                    data[Empty] = Item("Water Bottle", "An empty bottle. Fill it at a well, a sink or any water (outside water isn't clean).", 0, -300, false, 1);
+                    // Name stays English (it's the internal name); DisplayName and Description are translated.
+                    // ModEntry reloads Data/Objects when the language changes, so these follow it.
+                    data[Empty] = Item("Water Bottle", Tr.T("Water Bottle"), Tr.T("An empty bottle. Fill it at a well, a sink or any water (outside water isn't clean)."), 0, -300, false, 1);
                     for (int sips = 3; sips >= 1; sips--)
                     {
-                        string left = sips == 3 ? "Full" : $"{sips}/3 left";
-                        data[Clean(sips)] = Item("Clean Water", $"Fresh, clean water. ({left})", 4 - sips, 1, true, 5);
-                        data[Dirty(sips)] = Item("Dirty Water", $"Murky water from outside. It quenches thirst, but it does something to your mind. ({left})", 7 - sips, 1, true, 1);
+                        string left = sips == 3 ? Tr.T("Full") : Tr.T("{{sips}}/3 left", new { sips });
+                        data[Clean(sips)] = Item("Clean Water", Tr.T("Clean Water"), Tr.T("Fresh, clean water. ({{left}})", new { left }), 4 - sips, 1, true, 5);
+                        data[Dirty(sips)] = Item("Dirty Water", Tr.T("Dirty Water"), Tr.T("Murky water from outside. It quenches thirst, but it does something to your mind. ({{left}})", new { left }), 7 - sips, 1, true, 1);
                     }
                 });
             else if (e.NameWithoutLocale.IsEquivalentTo("Data/Shops"))
@@ -47,10 +49,10 @@ namespace FearAndHunger
                 });
         }
 
-        private static ObjectData Item(string name, string desc, int sprite, int edibility, bool drink, int price) => new()
+        private static ObjectData Item(string name, string displayName, string desc, int sprite, int edibility, bool drink, int price) => new()
         {
             Name = name,
-            DisplayName = name,
+            DisplayName = displayName,
             Description = desc,
             Type = "Basic",
             Category = 0,
@@ -113,15 +115,15 @@ namespace FearAndHunger
                     if (rain)
                         return false; // let them drink it
 
-                    Game1.showRedMessage("It's already full.");
+                    Game1.showRedMessage(Tr.T("It's already full."));
                     return true;
                 }
                 who.Items[who.CurrentToolIndex] = Make(id, held.Stack);
                 Game1.playSound("slosh");
-                string msg = fountain ? "Filled at the fountain. Clean water."
-                    : rain ? "You caught some rain. Clean water."
-                    : clean ? "Filled with clean water."
-                    : "Filled with outside water. It doesn't look clean...";
+                string msg = fountain ? Tr.T("Filled at the fountain. Clean water.")
+                    : rain ? Tr.T("You caught some rain. Clean water.")
+                    : clean ? Tr.T("Filled with clean water.")
+                    : Tr.T("Filled with outside water. It doesn't look clean...");
                 Game1.addHUDMessage(new HUDMessage(msg, HUDMessage.newQuest_type));
                 return true;
             }
@@ -153,7 +155,7 @@ namespace FearAndHunger
                 return;
             Needs.SetFlag("GotBottle");
             Give(Make(Clean(3)));
-            Game1.addHUDMessage(new HUDMessage("You have a water bottle. Clean water: a well, a sink, the town fountain, or rain.", HUDMessage.newQuest_type));
+            Game1.addHUDMessage(new HUDMessage(Tr.T("You have a water bottle. Clean water: a well, a sink, the town fountain, or rain."), HUDMessage.newQuest_type));
         }
     }
 }

@@ -313,16 +313,16 @@ namespace FearAndHunger
                 Game1.playSound("fh_sting");
         }
 
-        private static readonly string[] ProphetCalm = { "I am only a warning, child.", "Mind yourself, child.", "Eat. Sleep. Stay among people.", "Something stirs under your farm.", "Don't wander alone at night." };
-        private static readonly string[] ProphetUneasy = { "They're waking up beneath you.", "Rest, child. Before they come.", "Go home. Talk to someone.", "I can smell your fear.", "You are slipping, kid." };
-        private static readonly string[] ProphetLate = { "I told you, kid.", "I warned you.", "They are already here.", "Too late to run. Go to sleep.", "Did you listen? No.", "I told you. I TOLD you." };
+        private static readonly string[] ProphetCalm = { Tr.N("I am only a warning, child."), Tr.N("Mind yourself, child."), Tr.N("Eat. Sleep. Stay among people."), Tr.N("Something stirs under your farm."), Tr.N("Don't wander alone at night.") };
+        private static readonly string[] ProphetUneasy = { Tr.N("They're waking up beneath you."), Tr.N("Rest, child. Before they come."), Tr.N("Go home. Talk to someone."), Tr.N("I can smell your fear."), Tr.N("You are slipping, kid.") };
+        private static readonly string[] ProphetLate = { Tr.N("I told you, kid."), Tr.N("I warned you."), Tr.N("They are already here."), Tr.N("Too late to run. Go to sleep."), Tr.N("Did you listen? No."), Tr.N("I told you. I TOLD you.") };
 
         private static string ProphetLine()
         {
             float s = Needs.Sanity;
-            if (C.Hunger && Needs.Hunger < 25 && R.NextDouble() < 0.5) return "Eat, child. Your body is failing you.";
-            if (C.Thirst && Needs.Thirst < 25 && R.NextDouble() < 0.5) return "Drink. Clean water, child.";
-            if (Game1.timeOfDay >= 2200 && R.NextDouble() < 0.5) return "Go to sleep, kid.";
+            if (C.Hunger && Needs.Hunger < 25 && R.NextDouble() < 0.5) return Tr.N("Eat, child. Your body is failing you.");
+            if (C.Thirst && Needs.Thirst < 25 && R.NextDouble() < 0.5) return Tr.N("Drink. Clean water, child.");
+            if (Game1.timeOfDay >= 2200 && R.NextDouble() < 0.5) return Tr.N("Go to sleep, kid.");
             return R.Choose(s < 30 ? ProphetLate : s < 60 ? ProphetUneasy : ProphetCalm);
         }
 
@@ -529,10 +529,11 @@ namespace FearAndHunger
             NearbyNpcsGasp();
         }
 
-        /// <summary>Says something in a bloody bubble above its head (instead of the chat).</summary>
+        /// <summary>Says something in a bloody bubble above its head (instead of the chat). The lines are English
+        /// (marked with Tr.N); the one picked is translated here, then "@" becomes the player's name.</summary>
         private static void SayLine(Mon m, string[] lines)
         {
-            m.Speech = R.Choose(lines).Replace("@", Game1.player.Name);
+            m.Speech = Tr.T(R.Choose(lines)).Replace("@", Game1.player.Name);
             m.SpeechT = 3.2f;
         }
 
@@ -560,7 +561,7 @@ namespace FearAndHunger
                     {
                         if (m.Prophet)
                         {
-                            if (m.State != "vanish") { SayLine(m, new[] { "You can't cut a warning, kid." }); Go(m, "vanish"); Game1.playSound("fh_laugh"); }
+                            if (m.State != "vanish") { SayLine(m, new[] { Tr.N("You can't cut a warning, kid.") }); Go(m, "vanish"); Game1.playSound("fh_laugh"); }
                         }
                         else
                             Struck(m, facing);
@@ -571,9 +572,9 @@ namespace FearAndHunger
 
         private static readonly string[][] Taunts =
         {
-            new[] { "that tickles", "you think you can hurt us, kid?", "again. do it again.", "we felt that. we liked it." },
-            new[] { "you think you can kill us, kid?", "you can't get rid of us", "we were here before your farm", "every swing makes us hungrier" },
-            new[] { "YOU THINK YOU CAN GET RID OF US?", "WE DON'T DIE, @", "WE WILL WEAR YOUR SKIN", "RUN. RUN. RUN." },
+            new[] { Tr.N("that tickles"), Tr.N("you think you can hurt us, kid?"), Tr.N("again. do it again."), Tr.N("we felt that. we liked it.") },
+            new[] { Tr.N("you think you can kill us, kid?"), Tr.N("you can't get rid of us"), Tr.N("we were here before your farm"), Tr.N("every swing makes us hungrier") },
+            new[] { Tr.N("YOU THINK YOU CAN GET RID OF US?"), Tr.N("WE DON'T DIE, @"), Tr.N("WE WILL WEAR YOUR SKIN"), Tr.N("RUN. RUN. RUN.") },
         };
 
         private static void Struck(Mon m, Vector2 dir)
@@ -611,37 +612,37 @@ namespace FearAndHunger
         private static readonly (string who, Color color, string[] lines)[] Tiers =
         {
             // 70..50: a warning, still on your side
-            ("a voice", new Color(160, 160, 190), new[]
+            (Tr.N("a voice"), new Color(160, 160, 190), new[]
             {
-                "don't let yourself get scared.", "stay calm, child.", "eat something warm. talk to someone.",
-                "something is watching the farm.", "stay in the light.", "don't stay out after dark.",
-                "go home and rest, child.", "you haven't spoken to anyone in a while.", "drink clean water.",
+                Tr.N("don't let yourself get scared."), Tr.N("stay calm, child."), Tr.N("eat something warm. talk to someone."),
+                Tr.N("something is watching the farm."), Tr.N("stay in the light."), Tr.N("don't stay out after dark."),
+                Tr.N("go home and rest, child."), Tr.N("you haven't spoken to anyone in a while."), Tr.N("drink clean water."),
             }),
             // 50..25: something else is talking now
-            ("???", new Color(190, 120, 200), new[]
+            (Tr.N("???"), new Color(190, 120, 200), new[]
             {
-                "it's getting closer", "did you hear that?", "they know your name", "don't look at the ground",
-                "@... come here", "the ground is soft here", "who's that behind you?", "you're not alone out here",
-                "they only come when you're tired", "listen. under your feet.",
+                Tr.N("it's getting closer"), Tr.N("did you hear that?"), Tr.N("they know your name"), Tr.N("don't look at the ground"),
+                Tr.N("@... come here"), Tr.N("the ground is soft here"), Tr.N("who's that behind you?"), Tr.N("you're not alone out here"),
+                Tr.N("they only come when you're tired"), Tr.N("listen. under your feet."),
             }),
             // under 25: threats
-            ("???", new Color(228, 82, 74), new[]
+            (Tr.N("???"), new Color(228, 82, 74), new[]
             {
-                "we see you", "you can't stay awake forever", "your bottle is empty", "they can't hear you",
-                "one more step", "don't look behind you", "we are hungry too", "the lights go out soon", "closer",
-                "why did you leave me here", "it's cold down here", "they're under the floor", "@", "@... @...",
-                "count the shadows", "we were farmers once", "don't sleep",
+                Tr.N("we see you"), Tr.N("you can't stay awake forever"), Tr.N("your bottle is empty"), Tr.N("they can't hear you"),
+                Tr.N("one more step"), Tr.N("don't look behind you"), Tr.N("we are hungry too"), Tr.N("the lights go out soon"), Tr.N("closer"),
+                Tr.N("why did you leave me here"), Tr.N("it's cold down here"), Tr.N("they're under the floor"), Tr.N("@"), Tr.N("@... @..."),
+                Tr.N("count the shadows"), Tr.N("we were farmers once"), Tr.N("don't sleep"),
             }),
         };
 
-        private static readonly string[] Others = { "a child", "Mother", "Grandpa", "someone", "it" };
+        private static readonly string[] Others = { Tr.N("a child"), Tr.N("Mother"), Tr.N("Grandpa"), Tr.N("someone"), Tr.N("it") };
 
         public static void Voice()
         {
             float s = Needs.Sanity;
             var tier = Tiers[s >= 50 ? 0 : s >= 25 ? 1 : 2];
-            string who = s < 25 && R.NextDouble() < 0.4 ? R.Choose(Others) : tier.who;
-            string line = R.Choose(tier.lines).Replace("@", Game1.player.Name);
+            string who = Tr.T(s < 25 && R.NextDouble() < 0.4 ? R.Choose(Others) : tier.who);
+            string line = Tr.T(R.Choose(tier.lines)).Replace("@", Game1.player.Name);
             Game1.chatBox?.addMessage($"{who}: {line}", tier.color);
             if (s < 50)
                 Game1.playSound(R.Choose("fh_ghost", "fh_whisper", "fh_voices"));
@@ -651,9 +652,9 @@ namespace FearAndHunger
 
         private static readonly Dictionary<string, string[]> NpcLines = new()
         {
-            ["sky"] = new[] { "The sky just went dark...", "What's going on?!", "Is it an eclipse?", "Everyone, get inside!", "The lights... they keep flickering." },
-            ["you"] = new[] { "Are you okay, @?", "@, you're white as a ghost.", "Who are you running from?!", "@, there's nothing there!", "You look pale, @. Get some rest.", "Drink some water, @. Please.", "Come sit with me a while, @." },
-            ["sound"] = new[] { "Did you see that?!", "What was that?!", "Did something just... move?", "I heard something.", "What's happening?!", "@, what are you swinging at?!" },
+            ["sky"] = new[] { Tr.N("The sky just went dark..."), Tr.N("What's going on?!"), Tr.N("Is it an eclipse?"), Tr.N("Everyone, get inside!"), Tr.N("The lights... they keep flickering.") },
+            ["you"] = new[] { Tr.N("Are you okay, @?"), Tr.N("@, you're white as a ghost."), Tr.N("Who are you running from?!"), Tr.N("@, there's nothing there!"), Tr.N("You look pale, @. Get some rest."), Tr.N("Drink some water, @. Please."), Tr.N("Come sit with me a while, @.") },
+            ["sound"] = new[] { Tr.N("Did you see that?!"), Tr.N("What was that?!"), Tr.N("Did something just... move?"), Tr.N("I heard something."), Tr.N("What's happening?!"), Tr.N("@, what are you swinging at?!") },
         };
 
         private static bool CanTalk(NPC n) => n is not Monster && n.IsVillager && n.CanSocialize && !n.IsInvisible;
@@ -663,7 +664,7 @@ namespace FearAndHunger
             if (NpcCooldown.TryGetValue(npc.Name, out float until) && until > Game1.currentGameTime.TotalGameTime.TotalSeconds)
                 return false;
             NpcCooldown[npc.Name] = (float)Game1.currentGameTime.TotalGameTime.TotalSeconds + 18;
-            npc.showTextAboveHead(R.Choose(NpcLines[kind]).Replace("@", Game1.player.Name));
+            npc.showTextAboveHead(Tr.T(R.Choose(NpcLines[kind])).Replace("@", Game1.player.Name));
             npc.faceTowardFarmerForPeriod(3000, 4, false, Game1.player);
             if (R.NextDouble() < 0.5)
                 npc.doEmote(R.NextDouble() < 0.5 ? 8 : 28);

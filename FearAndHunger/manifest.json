@@ -1,7 +1,7 @@
 {
   "Name": "Fear and Hunger",
   "Author": "K4rthus",
-  "Version": "1.0.2",
+  "Version": "1.0.3",
   "Description": "Survive the valley: hunger, thirst and sanity bars, a water bottle to fill, and shadows that come for you when your mind slips.",
   "UniqueID": "K4rthus.FearAndHunger",
   "EntryDll": "FearAndHunger.dll",

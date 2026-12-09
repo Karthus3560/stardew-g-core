@@ -132,14 +132,14 @@ namespace FearAndHunger
                 p.health = Math.Max(0, p.health - 3);
             }
 
-            Warn(h0, Hunger, C.Hunger, "You're getting hungry.", "You're starving! Eat something.");
-            Warn(t0, Thirst, C.Thirst, "You're thirsty.", "You're parched! Find water.");
+            Warn(h0, Hunger, C.Hunger, Tr.T("You're getting hungry."), Tr.T("You're starving! Eat something."));
+            Warn(t0, Thirst, C.Thirst, Tr.T("You're thirsty."), Tr.T("You're parched! Find water."));
             if (C.Sanity)
             {
-                SanityWarn(s0, 70, "Something feels... off. Eat, rest, see people.");
-                SanityWarn(s0, 50, "You feel watched.");
-                SanityWarn(s0, 30, "They're coming for you. Get home, eat, talk to someone.");
-                SanityWarn(s0, 10, "You can barely move for fear.");
+                SanityWarn(s0, 70, Tr.T("Something feels... off. Eat, rest, see people."));
+                SanityWarn(s0, 50, Tr.T("You feel watched."));
+                SanityWarn(s0, 30, Tr.T("They're coming for you. Get home, eat, talk to someone."));
+                SanityWarn(s0, 10, Tr.T("You can barely move for fear."));
             }
         }
 
@@ -216,7 +216,7 @@ namespace FearAndHunger
                 float lift = Close(p, pair.Value, pair.Key) ? 7 : 4;
                 AddSanity(lift);
                 if (Sanity < 95)
-                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox($"Talking to {NameOf(pair.Key)} calms you (+{lift:0} sanity)."));
+                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox(Tr.T("Talking to {{name}} calms you (+{{lift}} sanity).", new { name = NameOf(pair.Key), lift = lift.ToString("0") })));
             }
             var loc = p.currentLocation;
             if (loc == null)
@@ -226,7 +226,7 @@ namespace FearAndHunger
                 if (pet.lastPetDay.TryGetValue(p.UniqueMultiplayerID, out int day) && day == today && pettedToday.Add("pet:" + pet.petId.Value))
                 {
                     AddSanity(5);
-                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox($"{pet.displayName} makes you feel safe (+5 sanity)."));
+                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox(Tr.T("{{name}} makes you feel safe (+5 sanity).", new { name = pet.displayName })));
                 }
             foreach (var a in loc.animals.Values)
                 if (a.wasPet.Value && pettedToday.Add("animal:" + a.myID.Value) && pettedToday.Count(x => x.StartsWith("animal:")) <= 8)
@@ -291,7 +291,7 @@ namespace FearAndHunger
         public static (float h, float t, float s, string? note) Effect(SObject o)
         {
             if (Bottles.IsWater(o, out bool clean))
-                return (0, 22, clean ? 3 : -6, clean ? null : "That water tasted wrong...");
+                return (0, 22, clean ? 3 : -6, clean ? null : Tr.T("That water tasted wrong..."));
 
             bool poison = o.Edibility < 0;
             int energy = Math.Max(0, o.staminaRecoveredOnConsumption());
@@ -302,7 +302,7 @@ namespace FearAndHunger
             bool known = Special.TryGetValue(o.Name, out var bonus);
 
             if (poison && bonus.s >= 0)
-                return (0, drink ? 5 : 0, -6, "Your stomach turns. So does your mind.");
+                return (0, drink ? 5 : 0, -6, Tr.T("Your stomach turns. So does your mind."));
 
             float h = energy > 0
                 ? Math.Clamp(energy * (drink ? 0.08f : 0.3f), drink ? 0 : 2, 60)
@@ -330,7 +330,7 @@ namespace FearAndHunger
                 if (note != null)
                     Game1.addHUDMessage(new HUDMessage(note, HUDMessage.error_type));
                 else if (s >= 8)
-                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox($"{o.DisplayName} settles your nerves (+{s:0} sanity)."));
+                    Game1.addHUDMessage(HUDMessage.ForCornerTextbox(Tr.T("{{food}} settles your nerves (+{{sanity}} sanity).", new { food = o.DisplayName, sanity = s.ToString("0") })));
             }
         }
 
@@ -346,9 +346,9 @@ namespace FearAndHunger
                 if (on && Math.Abs(v) >= 0.5f)
                     parts.Add($"{name} {(v > 0 ? "+" : "")}{v:0}");
             }
-            Add(C.Hunger, "Hunger", h);
-            Add(C.Thirst, "Thirst", t);
-            Add(C.Sanity, "Sanity", s);
+            Add(C.Hunger, Tr.T("Hunger"), h);
+            Add(C.Thirst, Tr.T("Thirst"), t);
+            Add(C.Sanity, Tr.T("Sanity"), s);
             return parts.Count == 0 ? null : string.Join("   ", parts);
         }
     }

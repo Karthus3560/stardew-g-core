@@ -18,11 +18,11 @@ namespace FearAndHunger
             var c = ModEntry.Instance.Config;
             var bars = new List<(float value, Color color, string icon, string name)>();
             if (c.Hunger)
-                bars.Add((Needs.Hunger, new Color(230, 150, 50), "hunger", "Hunger"));
+                bars.Add((Needs.Hunger, new Color(230, 150, 50), "hunger", Tr.T("Hunger")));
             if (c.Thirst)
-                bars.Add((Needs.Thirst, new Color(70, 160, 240), "thirst", "Thirst"));
+                bars.Add((Needs.Thirst, new Color(70, 160, 240), "thirst", Tr.T("Thirst")));
             if (c.Sanity)
-                bars.Add((Needs.Sanity, new Color(170, 90, 220), "sanity", "Sanity"));
+                bars.Add((Needs.Sanity, new Color(170, 90, 220), "sanity", Tr.T("Sanity")));
             if (bars.Count == 0)
                 return;
 
@@ -54,7 +54,7 @@ namespace FearAndHunger
                     b.Draw(icon, new Rectangle((int)at.X + 6, (int)at.Y + 8, 36, 36), Color.White);
 
                 if (mx >= at.X && mx < at.X + 48 && my >= at.Y && my < at.Y + 224)
-                    hover = $"{bar.name} {(int)Math.Round(bar.value)}%";
+                    hover = Tr.T("{{name}} {{value}}%", new { name = bar.name, value = (int)Math.Round(bar.value) });
                 x -= 56;
             }
 
