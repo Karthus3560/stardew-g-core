@@ -55,6 +55,16 @@ namespace ValleyTools.Features
         private void DrawSprite(SpriteBatch b, bool enabled)
         {
             var box = new Rectangle(this.Bounds.X + 14, this.Bounds.Center.Y - 24, 48, 48);
+            if (this.kind.Icon != null)
+            {
+                Texture2D? icon = null;
+                try { icon = this.kind.Icon(); } catch { }
+                if (icon != null)
+                {
+                    b.Draw(icon, box, enabled ? Color.White : Color.Gray * 0.7f);
+                    return;
+                }
+            }
             var monster = this.Preview();
             Texture2D? texture = null;
             Rectangle source = Rectangle.Empty;

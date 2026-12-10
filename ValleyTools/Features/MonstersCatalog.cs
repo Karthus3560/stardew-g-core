@@ -15,6 +15,12 @@ namespace ValleyTools.Features
     /// <param name="IdKey">Row id suffix; defaults to the name (modded rows use their data key so ids stay stable).</param>
     internal sealed record MonsterKind(string Name, string Group, string DataKey, Func<Vector2, Monster> Create, bool MineOnly = false, string Keywords = "", string? IdKey = null)
     {
+        /// <summary>Row picture for monsters added by other mods (drawn whole).</summary>
+        public Func<Microsoft.Xna.Framework.Graphics.Texture2D?>? Icon { get; init; }
+
+        /// <summary>Added by another mod through the API; has no Data/Monsters entry of its own.</summary>
+        public bool External { get; init; }
+
         public string Id => "monsters.spawn." + (this.IdKey ?? this.Name.ToLowerInvariant().Replace(' ', '_'));
     }
 
@@ -29,6 +35,9 @@ namespace ValleyTools.Features
         public const string Fire = "Volcano & desert";
 
         public static readonly string[] Groups = { Slimes, Flyers, Cave, Crabs, Undead, Fire };
+
+        /// <summary>Monsters other mods added through <c>AddMonster</c>, in the order they were added.</summary>
+        public static readonly List<MonsterKind> Addon = new();
 
         public static readonly IReadOnlyList<MonsterKind> All = new List<MonsterKind>
         {
@@ -106,6 +115,8 @@ namespace ValleyTools.Features
         /// <summary>Whether the game's monster data has the entry this kind needs (mods can remove entries).</summary>
         public static bool HasData(MonsterKind kind)
         {
+            if (kind.External)
+                return true;
             try
             {
                 return DataLoader.Monsters(Game1.content).ContainsKey(kind.DataKey);

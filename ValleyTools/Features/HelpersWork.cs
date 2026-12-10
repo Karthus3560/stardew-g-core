@@ -112,6 +112,22 @@ namespace ValleyTools.Features
                 this.Think(h);
             }
             this.Act(h);
+            // a swing just started: an add-on character may animate it itself
+            if (h.Swing == SwingTicks && h.SwingItem != null)
+            {
+                h.OwnSwing = false;
+                if (HelperRoster.External.TryGetValue(npc.Name, out var external) && external.Swing != null)
+                {
+                    try
+                    {
+                        h.OwnSwing = external.Swing(npc, h.SwingItem);
+                    }
+                    catch (Exception ex)
+                    {
+                        ModEntry.Instance.LogOnce("hire-swing-" + npc.Name, $"Hire Help: {npc.Name}'s swing failed: {ex.Message}", LogLevel.Trace);
+                    }
+                }
+            }
         }
 
         /************ following you ************/
@@ -893,7 +909,7 @@ namespace ValleyTools.Features
             int facing = npc.FacingDirection;
 
             // a tool or weapon swing
-            if (h.Swing > 0 && h.SwingItem != null)
+            if (h.Swing > 0 && h.SwingItem != null && !h.OwnSwing)
             {
                 var data = ItemRegistry.GetDataOrErrorItem(h.SwingItem);
                 float t = 1f - h.Swing / (float)SwingTicks;

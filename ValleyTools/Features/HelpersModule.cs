@@ -65,6 +65,7 @@ namespace ValleyTools.Features
             public int ShownTicks;
             public HelperFish? Fish;
             public int Healed;
+            public bool OwnSwing; // an add-on character animating this swing itself
         }
 
         private readonly List<Hired> hires = new();
@@ -150,6 +151,12 @@ namespace ValleyTools.Features
             int who = WhoCanBeHired;
             foreach (var pair in Game1.characterData)
             {
+                // offered by another mod: always listed, even while they aren't in the world
+                if (HelperRoster.External.ContainsKey(pair.Key))
+                {
+                    list.Add(pair.Key);
+                    continue;
+                }
                 bool single = pair.Value.CanBeRomanced || pair.Key == "Krobus";
                 if (who < 2 && !single)
                     continue;
@@ -188,9 +195,26 @@ namespace ValleyTools.Features
                 return "it's too late, everyone's going to bed";
             if (Game1.eventUp || Game1.isFestival())
                 return "not during an event or festival";
-            var npc = Game1.getCharacterFromName(name);
-            if (npc?.currentLocation == null || npc.IsInvisible)
-                return "they're away today";
+            if (HelperRoster.External.TryGetValue(name, out var external))
+            {
+                string? reason = null;
+                try
+                {
+                    reason = external.Unavailable?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    ModEntry.Instance.LogOnce("hire-external-" + name, $"Hire Help: {name}'s mod failed to say if they can work: {ex.Message}", LogLevel.Trace);
+                }
+                if (reason != null)
+                    return reason;
+            }
+            else
+            {
+                var npc = Game1.getCharacterFromName(name);
+                if (npc?.currentLocation == null || npc.IsInvisible)
+                    return "they're away today";
+            }
             if (Game1.player.Money < Price(hours))
                 return "not enough money";
             return null;
@@ -206,6 +230,25 @@ namespace ValleyTools.Features
                 return;
             }
             var npc = Game1.getCharacterFromName(name);
+            if (HelperRoster.External.TryGetValue(name, out var external) && (npc?.currentLocation == null || npc.currentLocation != Game1.currentLocation))
+            {
+                // an add-on character: their mod brings them to you
+                try
+                {
+                    var spot = FreeTileNear(Game1.currentLocation, Game1.player.Tile, this.hires.Count) ?? Game1.player.Tile;
+                    npc = external.Summon(Game1.currentLocation, spot);
+                }
+                catch (Exception ex)
+                {
+                    Monitor.Log($"Hire Help: {name}'s mod couldn't bring them: {ex}", LogLevel.Warn);
+                    npc = null;
+                }
+            }
+            if (npc?.currentLocation == null)
+            {
+                Game1.showRedMessage($"Can't hire {name}: they're away today.");
+                return;
+            }
             bool stranger = !Game1.player.friendshipData.ContainsKey(name);
             int cost = Price(hours);
             Game1.player.Money -= cost;
@@ -230,7 +273,8 @@ namespace ValleyTools.Features
             h.Level = LevelOf(name);
             npc.speed = Speed(h);
             this.hires.Add(h);
-            this.BringAlong(h, force: true);
+            if (npc.currentLocation != Game1.currentLocation || Vector2.Distance(npc.Tile, Game1.player.Tile) > 4f)
+                this.BringAlong(h, force: true);
             Game1.showGlobalMessage($"{npc.displayName} works for you until {Game1.getTimeOfDayString(h.End)} ({cost}g).");
             if (Game1.activeClickableMenu is ToolsMenu)
                 Game1.exitActiveMenu();
@@ -293,7 +337,10 @@ namespace ValleyTools.Features
             npc.ignoreScheduleToday = true; // rest at home until tomorrow
             try
             {
-                Game1.warpCharacter(npc, npc.DefaultMap, npc.DefaultPosition / Game1.tileSize);
+                if (HelperRoster.External.TryGetValue(npc.Name, out var external))
+                    external.SendOff(npc); // an add-on character: their mod takes them away
+                else
+                    Game1.warpCharacter(npc, npc.DefaultMap, npc.DefaultPosition / Game1.tileSize);
             }
             catch (Exception ex)
             {

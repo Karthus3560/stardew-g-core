@@ -40,6 +40,20 @@ namespace ValleyTools.Framework
         /// <summary>Rebuild the open F7 menu (keeps the scroll position). Does nothing when it isn't open.</summary>
         void RefreshGameMenu();
         void AddGameCustom(IManifest mod, int height, Action<SpriteBatch, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Point> draw, Action<int, int>? click, Func<int, int, string?>? hover);
+
+        /// <summary>Add a monster to G-Core's monster spawner list (Monsters tab), under its own group header. <paramref name="create"/> builds it at a pixel position; <paramref name="icon"/> is drawn whole as the row picture.</summary>
+        void AddMonster(IManifest mod, string name, string group, Func<Microsoft.Xna.Framework.Vector2, StardewValley.Monsters.Monster> create, Func<Texture2D?>? icon);
+
+        /// <summary>Offer one of your mod's characters on the Hire Help list, even when it isn't in the world right now.
+        /// <paramref name="npcName"/> is its internal name (it needs a Data/Characters entry for its name and portrait).
+        /// <paramref name="jobs"/> is one or two of Fighter, Miner, Farmhand, Fisher, Forager, Medic, Lumberjack (comma-separated);
+        /// <paramref name="weapon"/> an internal weapon name from Data/Weapons. <paramref name="unavailable"/> returns why it can't be hired
+        /// right now, or null. <paramref name="summon"/> puts it in the given location at a tile and returns it (or null) when it's hired
+        /// and isn't already in the world; <paramref name="sendOff"/> takes it away again when the job ends (instead of walking home).
+        /// <paramref name="swing"/>, if set, is called when it swings a tool or weapon (with the item's qualified id): return true if
+        /// your character animates the swing itself, so G-Core doesn't draw the item in its hand.</summary>
+        void AddHireable(IManifest mod, string npcName, string about, string jobs, string weapon, Func<string?>? unavailable,
+            Func<StardewValley.GameLocation, Microsoft.Xna.Framework.Vector2, StardewValley.NPC?> summon, Action<StardewValley.NPC> sendOff, Func<StardewValley.NPC, string, bool>? swing);
     }
 
     internal enum AddonRowKind { Toggle, Choice, Button, Buttons, Section, Text, Custom, CustomList }
@@ -184,5 +198,13 @@ namespace ValleyTools.Framework
 
         public void AddGameButtons(IManifest mod, string label, string hint, string[] buttons, Action<int> onClick, Func<Texture2D?>? icon)
             => Addons.Get(mod).GameRows.Add(new AddonRow { Kind = AddonRowKind.Buttons, Label = label, Hint = hint, Choices = buttons, SetInt = onClick, Icon = icon });
+
+        public void AddMonster(IManifest mod, string name, string group, Func<Microsoft.Xna.Framework.Vector2, StardewValley.Monsters.Monster> create, Func<Texture2D?>? icon)
+            => ValleyTools.Features.MonstersCatalog.Addon.Add(new ValleyTools.Features.MonsterKind(name, group, "", create,
+                IdKey: "addon." + mod.UniqueID.ToLowerInvariant() + "." + name.ToLowerInvariant().Replace(' ', '_')) { Icon = icon, External = true });
+
+        public void AddHireable(IManifest mod, string npcName, string about, string jobs, string weapon, Func<string?>? unavailable,
+            Func<StardewValley.GameLocation, Microsoft.Xna.Framework.Vector2, StardewValley.NPC?> summon, Action<StardewValley.NPC> sendOff, Func<StardewValley.NPC, string, bool>? swing)
+            => ValleyTools.Features.HelperRoster.AddExternal(mod, npcName, about, jobs, weapon, unavailable, summon, sendOff, swing);
     }
 }

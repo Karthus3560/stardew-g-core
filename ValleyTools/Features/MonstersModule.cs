@@ -76,6 +76,13 @@ namespace ValleyTools.Features
                     yield return new MonsterOption(kind, () => Amount);
             }
 
+            foreach (string group in MonstersCatalog.Addon.Select(k => k.Group).Distinct().ToList())
+            {
+                yield return new HeaderOption(group);
+                foreach (var kind in MonstersCatalog.Addon.Where(k => k.Group == group))
+                    yield return new MonsterOption(kind, () => Amount);
+            }
+
             yield return new HeaderOption(MonstersModded.Group);
             var modded = MonstersModded.All(Monitor);
             if (modded == null)

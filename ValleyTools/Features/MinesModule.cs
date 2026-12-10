@@ -19,6 +19,10 @@ namespace ValleyTools.Features
         private const string LadderPatch = "mines.ladderpatch";
         private const string OrePatch = "mines.orepatch";
         private const string BombPatch = "mines.bombpatch";
+        private const string InfestedPatch = "mines.infestedpatch";
+
+        /// <summary>Mine level the next floor load turns into an infested floor (0 = none).</summary>
+        private static int forceInfestedLevel;
 
         private const string KeyFloor = "mines.floor";
         private const string KeyArea = "mines.area";
@@ -63,6 +67,10 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.TryPatch(InfestedPatch, () => harmony.Patch(
+                AccessTools.Method(typeof(MineShaft), "chooseLevelType"),
+                postfix: new HarmonyMethod(typeof(MinesModule), nameof(ChooseLevelType_Postfix))));
+
             this.TryPatch(LadderPatch, () => harmony.Patch(
                 AccessTools.Method(typeof(MineShaft), nameof(MineShaft.checkStoneForItems)),
                 postfix: new HarmonyMethod(typeof(MinesModule), nameof(CheckStoneForItems_Postfix))));
@@ -166,6 +174,17 @@ namespace ValleyTools.Features
                 Icon = "teleport",
             };
 
+            yield return new ActionsOption("mines.infested", "Infested floor",
+                Do("Mines", () => JumpToInfested(skull: false), "wand"),
+                Do("Skull Cavern", () => JumpToInfested(skull: true), "wand"))
+            {
+                Description = "Warps you to a monster-infested floor (kill every monster to open the ladder), near the floor picked above. Good for testing monster mods.",
+                Keywords = "warp teleport infested monster floor kill all test",
+                HostOnly = true,
+                Icon = "skull",
+                Available = () => this.IsPatched(InfestedPatch),
+            };
+
             yield return new HeaderOption("Danger mode");
             yield return new ToggleOption("mines.hardmines", "Dangerous Mines", () => Difficulty(skull: false) > 0, v => SetDifficulty(skull: false, v))
             {
@@ -230,6 +249,65 @@ namespace ValleyTools.Features
             int level = Val(KeyArea) == 1 ? SkullCavernOffset + floor : floor;
             Game1.activeClickableMenu?.exitThisMenu(false);
             Game1.enterMine(level);
+        }
+
+        /************ infested floor ************/
+
+        private static void JumpToInfested(bool skull)
+        {
+            if (!Context.IsWorldReady || Game1.player == null)
+                return;
+            if (Game1.eventUp || Game1.isFestival() || Game1.player.passedOut)
+            {
+                Game1.showRedMessage("Can't jump floors right now.");
+                return;
+            }
+
+            // a floor already loaded today keeps its type, so pick the nearest one that isn't
+            var loaded = new HashSet<int>(MineShaft.activeMines.Select(m => m.mineLevel));
+            int wanted = Math.Clamp(Val(KeyFloor, 1), 1, 120);
+            int? pick = null;
+            for (int d = 0; d < 120 && pick == null; d++)
+            {
+                foreach (int floor in new[] { wanted + d, wanted - d })
+                {
+                    if (floor < 1 || floor > 120)
+                        continue;
+                    int level = skull ? SkullCavernOffset + floor : floor;
+                    // the Mines only make infested floors on these levels (no elevator floors, no area transitions)
+                    if (!skull && (floor < 6 || floor % 5 == 0 || floor % 40 < 6 || floor % 40 >= 30 || floor % 40 == 19))
+                        continue;
+                    if (skull && floor % 5 == 0)
+                        continue;
+                    if (loaded.Contains(level))
+                        continue;
+                    pick = level;
+                    break;
+                }
+            }
+            if (pick == null)
+            {
+                Game1.showRedMessage("No free floor to turn infested today.");
+                return;
+            }
+
+            forceInfestedLevel = pick.Value;
+            Game1.activeClickableMenu?.exitThisMenu(false);
+            Game1.enterMine(pick.Value);
+        }
+
+        /// <summary>Make the floor we're jumping to an infested (monster) floor, before the game fills it.</summary>
+        private static void ChooseLevelType_Postfix(MineShaft __instance)
+        {
+            Guard(instance, InfestedPatch, () =>
+            {
+                if (forceInfestedLevel == 0 || __instance.mineLevel != forceInfestedLevel)
+                    return;
+                forceInfestedLevel = 0;
+                __instance.isSlimeArea = false;
+                __instance.isDinoArea = false;
+                __instance.isMonsterArea = true;
+            });
         }
 
         /************ danger mode ************/

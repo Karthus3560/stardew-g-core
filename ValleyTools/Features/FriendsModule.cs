@@ -162,8 +162,40 @@ namespace ValleyTools.Features
                 }
                 return true;
             });
+
+            // characters from other mods who aren't in the world right now (they only turn up in some places),
+            // once you've met them: a stand-in so their hearts can still be shown and set
+            if (Game1.characterData != null)
+            {
+                foreach (var pair in Game1.characterData)
+                {
+                    try
+                    {
+                        if (seen.Contains(pair.Key) || !Game1.player.friendshipData.ContainsKey(pair.Key)
+                            || pair.Value.CanSocialize == "FALSE" || pair.Value.Age == StardewValley.GameData.Characters.NpcAge.Child)
+                            continue;
+                        if (!standIns.TryGetValue(pair.Key, out var standIn))
+                        {
+                            standIn = new NPC { Name = pair.Key };
+                            standIn.displayName = StardewValley.TokenizableStrings.TokenParser.ParseText(pair.Value.DisplayName) is { Length: > 0 } shown ? shown : pair.Key;
+                            standIns[pair.Key] = standIn;
+                        }
+                        seen.Add(pair.Key);
+                        list.Add(standIn);
+                    }
+                    catch
+                    {
+                        // skip characters with broken data
+                    }
+                }
+            }
             return list;
         }
+
+        private static readonly Dictionary<string, NPC> standIns = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The villager in the world, or the stand-in for a modded one who's away.</summary>
+        private static NPC? Find(string name) => Game1.getCharacterFromName(name) ?? (standIns.TryGetValue(name, out var s) ? s : null);
 
         /// <summary>The social page's heart row: full red hearts up to the current level, empty ones after.</summary>
         private static void DrawHearts(SpriteBatch b, Rectangle area, NPC npc, bool enabled)
@@ -190,7 +222,7 @@ namespace ValleyTools.Features
 
         private static string HeartsText(string name)
         {
-            var npc = Game1.getCharacterFromName(name);
+            var npc = Find(name);
             if (npc == null)
                 return "-";
             int points = Game1.player.friendshipData.TryGetValue(name, out var f) ? f.Points : 0;
@@ -199,7 +231,7 @@ namespace ValleyTools.Features
 
         private static void StepHearts(string name, int direction)
         {
-            var npc = Game1.getCharacterFromName(name);
+            var npc = Find(name);
             if (npc == null)
                 return;
             int points = Game1.player.friendshipData.TryGetValue(name, out var f) ? f.Points : 0;

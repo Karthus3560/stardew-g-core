@@ -226,8 +226,52 @@ namespace ValleyTools.Features
 
         private static bool IsVanillaName(string name) => Known.ContainsKey(name);
 
+        /// <summary>A character another mod offers for hire through the API (it may not be in the world until it's hired).</summary>
+        internal sealed class ExternalHelper
+        {
+            public string ModId = "";
+            public HelperProfile Profile = null!;
+            public Func<string?>? Unavailable;
+            public Func<GameLocation, Microsoft.Xna.Framework.Vector2, NPC?> Summon = null!;
+            public Action<NPC> SendOff = null!;
+            public Func<NPC, string, bool>? Swing;
+        }
+
+        internal static readonly Dictionary<string, ExternalHelper> External = new(StringComparer.OrdinalIgnoreCase);
+
+        internal static void AddExternal(StardewModdingAPI.IManifest mod, string name, string about, string jobs, string weapon, Func<string?>? unavailable,
+            Func<GameLocation, Microsoft.Xna.Framework.Vector2, NPC?> summon, Action<NPC> sendOff, Func<NPC, string, bool>? swing)
+        {
+            if (string.IsNullOrWhiteSpace(name) || summon == null || sendOff == null)
+                return;
+            var roles = (jobs ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(j => Enum.TryParse<HelperRole>(j, true, out var r) ? r : (HelperRole?)null).Where(r => r != null).Select(r => r!.Value).ToList();
+            if (roles.Count == 0)
+                roles.Add(HelperRole.Fighter);
+            External[name] = new ExternalHelper
+            {
+                ModId = mod.UniqueID,
+                Profile = new HelperProfile
+                {
+                    Name = name,
+                    Main = roles[0],
+                    Second = roles.Count > 1 ? roles[1] : roles[0],
+                    Weapon = string.IsNullOrWhiteSpace(weapon) ? "Wood Club" : weapon,
+                    About = string.IsNullOrWhiteSpace(about) ? $"From {mod.Name}." : about,
+                    Modded = true,
+                },
+                Unavailable = unavailable,
+                Summon = summon,
+                SendOff = sendOff,
+                Swing = swing,
+            };
+            ModEntry.Instance.Monitor.Log($"Hire Help: {mod.Name} offers {name} for hire.", StardewModdingAPI.LogLevel.Trace);
+        }
+
         public static HelperProfile For(string name)
         {
+            if (External.TryGetValue(name, out var external))
+                return external.Profile;
             if (Known.TryGetValue(name, out var known))
                 return known;
             if (Modded.TryGetValue(name, out var cached))
