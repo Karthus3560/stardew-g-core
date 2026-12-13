@@ -59,6 +59,10 @@
     ['roadmap', 'scroll', 'Roadmap', "what's next"],
     ['faq', 'search', 'FAQ', 'common questions'],
     ['credits', 'trophy', 'Credits', 'thank you'],
+    ['new', 'star', "What's new in 1.5", 'since 1.3'],
+    ['howto', 'logo', 'How it works', 'F7 or the Esc menu'],
+    ['catalogue', 'toolbox', 'Every tab', 'what each option does'],
+    ['gsquad', 'hire', 'G Squad', 'hiring is its own mod'],
   ];
   document.body.insertAdjacentHTML('beforeend', H.map(([id, icon, t, s]) =>
     `<div class="blk hdr" id="h_${id}"><div class="wood"><img src="../docs/icons/${icon}.png"><h2>${t}</h2><span>${s}</span></div></div>`).join(''));

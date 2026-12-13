@@ -73,6 +73,8 @@ namespace ValleyTools.Features
                             count++;
                         else if (pair.Value is FruitTree tree && GrowTree(tree))
                             count++;
+                        else if (pair.Value is Tree wild && GrowWildTrees && GrowWild(wild))
+                            count++;
                     }
                     catch (Exception ex)
                     {
@@ -91,6 +93,18 @@ namespace ValleyTools.Features
                 Monitor.Log($"Growing in {location.NameOrUniqueName} stopped early: {ex.Message}", LogLevel.Trace);
             }
             return count;
+        }
+
+        /// <summary>"Grow: wild trees too" (default on): oak, maple, pine, mahogany, mushroom, palm and modded trees grow up as well.</summary>
+        internal static bool GrowWildTrees => ModEntry.Instance.Config.Cheats.Get("farm.grow.trees", 1) != 0;
+
+        /// <summary>Grow a wild tree (seed or sapling) to a full tree. Stumps are left alone.</summary>
+        internal static bool GrowWild(Tree tree)
+        {
+            if (tree.stump.Value || tree.growthStage.Value >= Tree.treeStage)
+                return false;
+            tree.growthStage.Value = Tree.treeStage;
+            return true;
         }
 
         private static bool GrowCrop(HoeDirt dirt)

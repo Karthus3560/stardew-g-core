@@ -18,7 +18,7 @@ namespace ValleyTools.Features
         private const string KeyBundles = "info.bundles";
 
         public override string Id => "info";
-        public override string Name => "Info";
+        public override string Name => "Info & View";
         public override string Icon => IconOr("info", "eye");
         public override bool TopTab => true;
 

@@ -205,6 +205,27 @@ namespace ValleyTools.Framework
 
         public void AddHireable(IManifest mod, string npcName, string about, string jobs, string weapon, Func<string?>? unavailable,
             Func<StardewValley.GameLocation, Microsoft.Xna.Framework.Vector2, StardewValley.NPC?> summon, Action<StardewValley.NPC> sendOff, Func<StardewValley.NPC, string, bool>? swing)
-            => ValleyTools.Features.HelperRoster.AddExternal(mod, npcName, about, jobs, weapon, unavailable, summon, sendOff, swing);
+        {
+            // hiring moved to G Squad: pass the character on to it (if it's installed)
+            try
+            {
+                var squad = ModEntry.Instance.Helper.ModRegistry.GetApi<IGSquadHireApi>(ModEntry.GSquadId);
+                if (squad != null)
+                    squad.AddHireable(mod, npcName, about, jobs, weapon, unavailable, summon, sendOff, swing);
+                else
+                    ModEntry.Instance.LogOnce("hire-" + mod.UniqueID, $"{mod.Name} offers {npcName} for hire, but hiring is now in G Squad, which isn't installed.", StardewModdingAPI.LogLevel.Info);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Instance.LogOnce("hire-" + mod.UniqueID, $"Couldn't pass {npcName} on to G Squad: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>The part of G Squad's API that takes characters offered for hire.</summary>
+    public interface IGSquadHireApi
+    {
+        void AddHireable(IManifest mod, string npcName, string about, string jobs, string weapon, Func<string?>? unavailable,
+            Func<StardewValley.GameLocation, Microsoft.Xna.Framework.Vector2, StardewValley.NPC?> summon, Action<StardewValley.NPC> sendOff, Func<StardewValley.NPC, string, bool>? swing);
     }
 }

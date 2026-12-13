@@ -7,6 +7,7 @@ using StardewValley;
 using StardewValley.Inventories;
 using StardewValley.Menus;
 using StardewValley.TerrainFeatures;
+using StardewValley.Tools;
 using ValleyTools.Framework;
 using static ValleyTools.Framework.ActionsOption;
 using SObject = StardewValley.Object;
@@ -25,6 +26,8 @@ namespace ValleyTools.Features
         internal const string Quality = "farm.quality";
         private const string CraftFromChests = "farm.craftchests";
         private const string NoCrows = "farm.nocrows";
+        private const string AnySeason = "farm.anyseason";
+        private const string InstantTools = "farm.instanttools";
 
         private static FarmModule instance = null!;
 
@@ -54,6 +57,10 @@ namespace ValleyTools.Features
                 harmony.Patch(AccessTools.Method(typeof(HoeDirt), nameof(HoeDirt.seasonUpdate)), prefix: scopePrefix, finalizer: scopeFinalizer);
                 harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.newDay)), prefix: scopePrefix, finalizer: scopeFinalizer);
             });
+            // the game's own "greenhouse rule": seeds may be planted and keep growing whatever the season (modded crops too)
+            this.TryPatch(AnySeason, () => harmony.Patch(
+                AccessTools.Method(typeof(GameLocation), nameof(GameLocation.SeedsIgnoreSeasonsHere)),
+                postfix: new HarmonyMethod(typeof(FarmModule), nameof(SeedsIgnoreSeasons_Postfix))));
             this.TryPatch(SprinklerBonus, () => harmony.Patch(
                 AccessTools.Method(typeof(SObject), nameof(SObject.GetModifiedRadiusForSprinkler)),
                 postfix: new HarmonyMethod(typeof(FarmModule), nameof(SprinklerRadius_Postfix))));
@@ -96,6 +103,12 @@ namespace ValleyTools.Features
             bool keep = false;
             Guard(instance, SeasonProof, () => keep = !crop.dead.Value);
             if (keep)
+                __result = true;
+        }
+
+        private static void SeedsIgnoreSeasons_Postfix(ref bool __result)
+        {
+            if (!__result && On(AnySeason))
                 __result = true;
         }
 
@@ -142,7 +155,11 @@ namespace ValleyTools.Features
 
         public override void Update(uint ticks)
         {
-            if (!Context.IsMainPlayer || ticks % 60 != 0)
+            if (ticks % 60 != 0)
+                return;
+            if (On(InstantTools))
+                FinishToolUpgrade(Game1.player);
+            if (!Context.IsMainPlayer)
                 return;
             if (On(InstantBuild) && Game1.activeClickableMenu == null && !Game1.eventUp)
                 FarmActions.FinishConstruction(quiet: true);
@@ -154,6 +171,34 @@ namespace ValleyTools.Features
                 return;
             if (On(AutoHarvest))
                 FarmActions.AutoHarvest();
+        }
+
+        /// <summary>Clint finishes the tool he's working on right away and it goes straight into your backpack (the same hand-over the game does at his counter),
+        /// so it also works from the remote shop on the Shops page.</summary>
+        private static void FinishToolUpgrade(Farmer? player)
+        {
+            if (player?.toolBeingUpgraded.Value is not { } tool || !player.IsLocalPlayer)
+                return;
+            if (player.daysLeftForToolUpgrade.Value > 0)
+                player.daysLeftForToolUpgrade.Value = 0;
+            if (Game1.activeClickableMenu != null || Game1.eventUp || !Context.IsPlayerFree)
+                return; // hand it over once the shop is closed
+            if (player.freeSpotsInInventory() <= 0 && tool is not GenericTool)
+            {
+                if (!player.hasReceivedToolUpgradeMessageYet)
+                {
+                    player.hasReceivedToolUpgradeMessageYet = true;
+                    Game1.showRedMessage($"Your {tool.DisplayName} is ready: make room in your backpack to take it.");
+                }
+                return;
+            }
+            player.toolBeingUpgraded.Value = null;
+            player.hasReceivedToolUpgradeMessageYet = false;
+            player.holdUpItemThenMessage(tool);
+            if (tool is GenericTool)
+                tool.actionWhenClaimed();
+            else
+                player.addItemToInventoryBool(tool);
         }
 
         /************ rows ************/
@@ -172,6 +217,13 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "sprout",
             };
+            yield return new ToggleOption("farm.grow.trees", "Grow: wild trees too", () => Val("farm.grow.trees", 1) != 0, v => Set("farm.grow.trees", v))
+            {
+                Description = "Grow everything, Grow around me and the growth aura also grow wild trees (oak, maple, pine, mahogany, mushroom, palm and modded trees) from seed or sapling to full size.",
+                Keywords = "trees oak maple pine mahogany sapling seed wild grow forest",
+                HostOnly = true,
+                Icon = "falltree",
+            };
             yield return Toggle(GrowEverywhere, "Grow: every location", "Grow everything also reaches crops and trees outside the farm (island, pots in town, sheds).",
                 "all locations island", hostOnly: true, icon: "teleport");
             yield return new ActionsOption("farm.grow.near", "Grow around me", Do("Grow here", () =>
@@ -189,6 +241,8 @@ namespace ValleyTools.Features
                 "radius range", hostOnly: true, icon: "reach");
             yield return Toggle(SeasonProof, "Crops survive seasons", "Crops stay alive when the season changes and keep growing out of season.",
                 "season change wither die winter", hostOnly: true, icon: "season", available: () => this.IsPatched(SeasonProof));
+            yield return Toggle(AnySeason, "Plant in any season", "Seeds can be planted in any season, outdoors too, like in the Greenhouse, and the crops keep growing through season changes. Works for modded crops.",
+                "plant seeds season winter out of season greenhouse modded crops", hostOnly: true, icon: "anyseason", available: () => this.IsPatched(AnySeason));
 
             yield return new HeaderOption("Harvest & water");
             yield return Toggle(AutoHarvest, "Auto-harvest each morning", "Ripe crops and fruit on the farm and greenhouse go into your harvest chest every morning. Flowers stay for your bees.",
@@ -224,6 +278,8 @@ namespace ValleyTools.Features
             };
             yield return Toggle(InstantBuild, "Instant construction", "Anything Robin builds or upgrades is finished as soon as you order it (farmhouse upgrades finish once you step outside).",
                 "robin build upgrade instant", hostOnly: true, icon: "logo_cottage");
+            yield return Toggle(InstantTools, "Instant tool upgrades", "Tools you leave with Clint are upgraded right away: pay, close the shop, and the tool is back in your backpack (also from the Shops page).",
+                "clint blacksmith tool upgrade instant copper steel gold iridium", icon: "toolupgrade");
         }
     }
 }

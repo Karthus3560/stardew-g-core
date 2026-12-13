@@ -204,14 +204,12 @@ namespace ValleyTools.Features
             };
             yield return new NoteOption("mines.hardnote", "Host only. Floors you are already on keep their old difficulty; new floors use the new one.");
 
-            yield return new HeaderOption("Bombs");
+            yield return new HeaderOption("Digging & loot");
             yield return Toggle(KeyInfiniteBombs, "Infinite bombs", "Placing a cherry bomb, bomb or mega bomb doesn't use it up.", "bomb cherry mega explosive endless", icon: "bomb", available: () => this.IsPatched(BombPatch));
 
-            yield return new HeaderOption("Ladders");
             yield return Toggle(KeyRockLadder, "Ladder in every rock", "Every rock you break opens a ladder (or sometimes a shaft in Skull Cavern).", "stone ladder chance descend", hostOnly: true, icon: "rockladder", available: () => this.IsPatched(LadderPatch));
             yield return Toggle(KeyShowLadders, "Show ladders and shafts", "Marks ladders and shafts on the floor, with edge arrows when they're off screen.", "highlight find exit hole", icon: "eye");
 
-            yield return new HeaderOption("Loot");
             yield return Slider(KeyOre, "Ore and geodes", 1, 10, 1, v => v <= 1 ? "Normal" : $"x{v}", "Multiplies the ore, coal, gems and geodes that rocks drop.", "drop multiplier minerals gems coal", icon: "iridium", available: () => this.IsPatched(OrePatch));
 
             yield return new HeaderOption("Monsters");

@@ -12,11 +12,10 @@ using SObject = StardewValley.Object;
 
 namespace ValleyTools.Features
 {
-    /// <summary>Items page: item spawner, instant machines, free shopping, sell prices, backpack, endless seeds/bait and geodes (ItemsGeodes.cs).</summary>
+    /// <summary>Items page: item spawner, free shopping, sell prices, backpack, endless seeds/bait and geodes (ItemsGeodes.cs).</summary>
     internal sealed partial class ItemsModule : FeatureModule
     {
         // settings keys
-        private const string InstantMachines = "items.instantmachines";
         private const string FreeShop = "items.freeshop";
         private const string SellMult = "items.sellmult";
         private const string Endless = "items.endless";
@@ -133,50 +132,6 @@ namespace ValleyTools.Features
             }
             else if (Game1.activeClickableMenu is not ShopMenu)
                 this.freeStock = null;
-
-            // instant machines (host owns machine timers)
-            if (On(InstantMachines) && Context.IsMainPlayer)
-            {
-                if (ticks % 10 == 0 && Game1.currentLocation != null)
-                    FinishMachines(Game1.currentLocation);
-                if (ticks % 300 == 150)
-                {
-                    Utility.ForEachLocation(location =>
-                    {
-                        FinishMachines(location);
-                        return true;
-                    });
-                }
-            }
-        }
-
-        /// <summary>Make every working machine in a location ready to collect.</summary>
-        private static void FinishMachines(GameLocation location)
-        {
-            foreach (var obj in location.objects.Values)
-            {
-                if (obj?.heldObject.Value == null || obj.readyForHarvest.Value || obj.QualifiedItemId == "(BC)165" || obj.IsSprinkler())
-                    continue;
-
-                if (obj is Cask cask)
-                {
-                    // casks age by days: finish at iridium quality
-                    cask.heldObject.Value.Quality = SObject.bestQuality;
-                    cask.daysToMature.Value = 0;
-                }
-                else if (obj.GetMachineData() == null || obj.MinutesUntilReady <= 0)
-                    continue; // furniture holding a decoration, or something waiting for its own trigger
-
-                obj.MinutesUntilReady = 0;
-                obj.readyForHarvest.Value = true;
-                obj.showNextIndex.Value = obj.GetMachineData()?.ShowNextIndexWhenReady ?? false;
-                obj.onReadyForHarvest();
-                if (obj.lightSource != null)
-                {
-                    location.removeLightSource(obj.lightSource.Id);
-                    obj.lightSource = null;
-                }
-            }
         }
 
         /************ actions ************/
@@ -211,10 +166,7 @@ namespace ValleyTools.Features
                 Icon = "spawner",
             };
 
-            yield return new HeaderOption("Machines & money");
-            yield return Toggle(InstantMachines, "Machines finish instantly",
-                "Kegs, furnaces, casks and other machines are ready to collect right after you load them.",
-                "keg furnace cask preserves jar artisan instant", hostOnly: true, icon: "keg");
+            yield return new HeaderOption("Money");
             yield return Toggle(FreeShop, "Free shopping",
                 "Everything in shops costs nothing, including items that normally cost other items.",
                 "shop buy price free store", hostOnly: true, icon: "pricetag");

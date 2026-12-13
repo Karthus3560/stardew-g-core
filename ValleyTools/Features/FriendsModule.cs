@@ -27,7 +27,7 @@ namespace ValleyTools.Features
         private static readonly Dictionary<string, string> lovedCache = new();
 
         public override string Id => "friends";
-        public override string Name => "Friends";
+        public override string Name => "Villagers";
         public override string Icon => "gift";
 
         public FriendsModule()

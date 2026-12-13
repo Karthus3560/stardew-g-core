@@ -9,7 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-HEADERS = ['about', 'features', 'junimos', 'hire', 'title', 'install', 'compat', 'translate', 'roadmap', 'faq', 'credits']
+HEADERS = ['about', 'features', 'junimos', 'hire', 'title', 'install', 'compat', 'translate', 'roadmap', 'faq', 'credits', 'new', 'howto', 'catalogue', 'gsquad']
 TITLE_H, HDR_H, PAD = 340, 104, 6
 
 

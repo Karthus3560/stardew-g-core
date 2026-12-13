@@ -6,8 +6,10 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.GameData.Machines;
 using StardewValley.ItemTypeDefinitions;
 using StardewValley.Menus;
+using StardewValley.Objects;
 using SObject = StardewValley.Object;
 
 namespace ValleyTools.Framework
@@ -32,6 +34,17 @@ namespace ValleyTools.Framework
                 this.Shelf = shelf;
                 this.Name = data.DisplayName ?? data.InternalName ?? data.ItemId;
             }
+
+            /// <summary>A flavored variant (Starfruit Wine, Blueberry Jelly, Smoked Salmon...): made by <paramref name="make"/>.</summary>
+            public Entry(ParsedItemData data, int shelf, string name, Func<Item?> make)
+                : this(data, shelf)
+            {
+                this.Name = name;
+                this.Make = make;
+            }
+
+            /// <summary>Builds a flavored item; null for plain items (made from their id).</summary>
+            public Func<Item?>? Make { get; }
 
             public ParsedItemData Data { get; }
             public int Shelf { get; }
@@ -149,6 +162,289 @@ namespace ValleyTools.Framework
                     }
                 }
             }
+            this.LoadFlavored();
+        }
+
+        /// <summary>Every flavored artisan item the game can make, for every vanilla and modded ingredient: wines, jellies, pickles,
+        /// juices, roe, aged roe, honey, bait, dried fruit, dried mushrooms and smoked fish.</summary>
+        private void LoadFlavored()
+        {
+            var factory = ItemRegistry.GetObjectTypeDefinition();
+            var rules = new (SObject.PreserveType Type, Func<ParsedItemData, bool> Takes)[]
+            {
+                (SObject.PreserveType.Wine, d => d.Category == SObject.FruitsCategory),
+                (SObject.PreserveType.Jelly, d => d.Category == SObject.FruitsCategory),
+                (SObject.PreserveType.DriedFruit, d => d.Category == SObject.FruitsCategory),
+                (SObject.PreserveType.Pickle, d => d.Category is SObject.VegetableCategory or SObject.GreensCategory),
+                (SObject.PreserveType.Juice, d => d.Category == SObject.VegetableCategory),
+                (SObject.PreserveType.Honey, d => d.Category == SObject.flowersCategory),
+                (SObject.PreserveType.Roe, d => d.Category == SObject.FishCategory),
+                (SObject.PreserveType.AgedRoe, d => d.Category == SObject.FishCategory),
+                (SObject.PreserveType.SmokedFish, d => d.Category == SObject.FishCategory),
+                (SObject.PreserveType.Bait, d => d.Category == SObject.FishCategory),
+                (SObject.PreserveType.DriedMushroom, d => ItemContextTagManager.HasBaseTag(d.QualifiedItemId, "edible_mushroom")),
+            };
+            var ingredients = this.all.Where(e => e.Make == null && e.Data.ItemType.Identifier == "(O)").Select(e => e.Data).ToList();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (type, takes) in rules)
+            {
+                foreach (var data in ingredients)
+                {
+                    try
+                    {
+                        if (!takes(data))
+                            continue;
+                        string ingredientId = data.QualifiedItemId;
+                        Item? Make()
+                        {
+                            try
+                            {
+                                return ItemRegistry.Create(ingredientId, allowNull: true) is SObject ingredient ? factory.CreateFlavoredItem(type, ingredient) : null;
+                            }
+                            catch
+                            {
+                                return null;
+                            }
+                        }
+                        var sample = Make();
+                        if (sample == null || !seen.Add(type + "|" + ingredientId))
+                            continue;
+                        var made = ItemRegistry.GetDataOrErrorItem(sample.QualifiedItemId);
+                        if (made.IsErrorItem)
+                            continue;
+                        int shelf = type == SObject.PreserveType.Bait ? 3 : 5;
+                        this.all.Add(new Entry(made, shelf, sample.DisplayName, Make) { Sample = sample });
+                    }
+                    catch
+                    {
+                        // an ingredient the game can't flavor with: leave it out
+                    }
+                }
+            }
+            this.LoadMachineMade();
+        }
+
+        /************ flavored items from machine rules (modded artisan goods) ************/
+
+        /// <summary>A flavored item some machine makes from some input, found by <see cref="ScanMachines"/>.</summary>
+        private sealed record MachineMade(string Name, int Shelf, string MachineId, MachineItemOutput Output, string InputId);
+
+        private const int MaxMachineMade = 3000;
+        private const int MaxInputsPerMachine = 1500;
+
+        /// <summary>The scan result, kept for the session (the scan runs once per save and language).</summary>
+        private static List<MachineMade>? machineMade;
+        private static string? machineMadeFor;
+
+        /// <summary>Add the flavored items machines make that the game's own flavored list doesn't cover (modded kegs, jars, smokers...).</summary>
+        private void LoadMachineMade()
+        {
+            string cacheKey = (Constants.SaveFolderName ?? "") + "|" + LocalizedContentManager.CurrentLanguageCode;
+            if (machineMade == null || machineMadeFor != cacheKey)
+            {
+                var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in this.all)
+                {
+                    if (entry.Make != null && entry.Sample is SObject sample)
+                    {
+                        foreach (string key in MadeKeys(sample))
+                            known.Add(key);
+                    }
+                }
+                try
+                {
+                    machineMade = ScanMachines(known);
+                }
+                catch (Exception ex)
+                {
+                    ModEntry.Instance.LogOnce("spawner.machines", $"Item spawner couldn't read machine outputs: {ex.Message}");
+                    machineMade = new List<MachineMade>();
+                }
+                machineMadeFor = cacheKey;
+            }
+
+            foreach (var made in machineMade)
+            {
+                var recipe = made;
+                Item? Make() => MakeFromMachine(recipe.MachineId, recipe.Output, recipe.InputId);
+                var sample = Make();
+                if (sample == null)
+                    continue;
+                var data = ItemRegistry.GetDataOrErrorItem(sample.QualifiedItemId);
+                if (data.IsErrorItem)
+                    continue;
+                this.all.Add(new Entry(data, made.Shelf, made.Name, Make) { Sample = sample });
+            }
+        }
+
+        /// <summary>Dedupe keys for a flavored item: result id + preserved id + internal name, and the same with the shown name.</summary>
+        private static IEnumerable<string> MadeKeys(SObject item)
+        {
+            string head = item.QualifiedItemId + "|" + (item.preservedParentSheetIndex.Value ?? "") + "|";
+            yield return head + "n:" + item.Name;
+            yield return head + "d:" + item.DisplayName;
+        }
+
+        /// <summary>Make what a machine makes from an input, through the game's own machine logic (probe mode: nothing is consumed).</summary>
+        private static Item? MakeFromMachine(string machineId, MachineItemOutput output, string inputId)
+        {
+            try
+            {
+                if (ItemRegistry.Create(machineId, allowNull: true) is not SObject machine || ItemRegistry.Create(inputId, allowNull: true) is not SObject input)
+                    return null;
+                return MachineDataUtility.GetOutputItem(machine, output, input, Game1.player, probe: true, out _);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Whether a machine output depends on the item put in (a flavored item), rather than being a fixed or random item.</summary>
+        private static bool IsFlavoredOutput(MachineItemOutput output)
+        {
+            if (output == null || output.OutputMethod != null || string.IsNullOrWhiteSpace(output.ItemId) || output.ItemId == "DROP_IN")
+                return false;
+            if (output.RandomItemId is { Count: > 0 } || output.ItemId.Contains("RANDOM", StringComparison.OrdinalIgnoreCase) || output.ItemId.Contains("NEARBY_FLOWER_ID", StringComparison.Ordinal))
+                return false;
+            return (output.ObjectInternalName?.Contains("{0}", StringComparison.Ordinal) ?? false)
+                || output.PreserveId is "DROP_IN" or "DROP_IN_PRESERVE"
+                || output.CopyColor
+                || output.ItemId.Contains("DROP_IN_ID", StringComparison.Ordinal)
+                || output.ItemId.Contains("DROP_IN_PRESERVE", StringComparison.Ordinal)
+                || (output.ObjectDisplayName?.Contains("PRESERVED", StringComparison.OrdinalIgnoreCase) ?? false);
+        }
+
+        /// <summary>Run every machine rule that makes flavored items on every object it accepts, and keep the results the game's
+        /// own flavored list (<paramref name="known"/>) doesn't already have.</summary>
+        private static List<MachineMade> ScanMachines(HashSet<string> known)
+        {
+            var result = new List<MachineMade>();
+            var who = Game1.player;
+            var location = Game1.currentLocation ?? Game1.getFarm();
+            var machines = DataLoader.Machines(Game1.content);
+            if (machines == null || who == null)
+                return result;
+
+            var objectIds = ItemRegistry.GetObjectTypeDefinition().GetAllIds().Select(id => "(O)" + id).ToList();
+            var seen = new HashSet<string>(known, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (machineId, machineData) in machines)
+            {
+                if (result.Count >= MaxMachineMade)
+                    break;
+                try
+                {
+                    var rules = machineData?.OutputRules?.Where(r => r?.OutputItem != null && r.OutputItem.Any(IsFlavoredOutput)).ToList();
+                    if (rules == null || rules.Count == 0)
+                        continue;
+                    if (ItemRegistry.Create(machineId, allowNull: true) is not SObject machine)
+                        continue;
+
+                    // inputs any flavored rule could take
+                    var inputs = new List<string>();
+                    var inputSet = new HashSet<string>();
+                    void AddInput(string qid)
+                    {
+                        if (inputSet.Add(qid))
+                            inputs.Add(qid);
+                    }
+                    foreach (var rule in rules)
+                    {
+                        foreach (var trigger in rule.Triggers ?? new List<MachineOutputTriggerRule>())
+                        {
+                            if (trigger == null || !trigger.Trigger.HasFlag(MachineOutputTrigger.ItemPlacedInMachine))
+                                continue;
+                            if (trigger.RequiredItemId != null)
+                            {
+                                string? qid = ItemRegistry.QualifyItemId(trigger.RequiredItemId);
+                                if (qid != null && qid.StartsWith("(O)", StringComparison.Ordinal))
+                                    AddInput(qid);
+                            }
+                            else if (trigger.RequiredTags is { Count: > 0 } tags)
+                            {
+                                foreach (string qid in objectIds)
+                                {
+                                    if (ItemContextTagManager.DoAllTagsMatch(tags, ItemContextTagManager.GetBaseContextTags(qid)))
+                                        AddInput(qid);
+                                }
+                            }
+                            else if (trigger.Condition != null)
+                            {
+                                // only a condition (e.g. "ITEM_CATEGORY Input -79"): the rule check below filters
+                                foreach (string qid in objectIds)
+                                    AddInput(qid);
+                            }
+                            // no requirement at all: takes anything, skip
+                        }
+                    }
+
+                    var failures = new Dictionary<MachineItemOutput, int>();
+                    var works = new HashSet<MachineItemOutput>();
+                    foreach (string inputId in inputs.Take(MaxInputsPerMachine))
+                    {
+                        if (result.Count >= MaxMachineMade)
+                            break;
+                        try
+                        {
+                            if (ItemRegistry.Create(inputId, allowNull: true) is not SObject input || input.QualifiedItemId != inputId)
+                                continue;
+                            input.Stack = Math.Max(1, input.maximumStackSize());
+                            if (!MachineDataUtility.TryGetMachineOutputRule(machine, machineData, MachineOutputTrigger.ItemPlacedInMachine, input, who, location, out var rule, out _, out _, out _)
+                                || rule?.OutputItem == null)
+                                continue;
+
+                            foreach (var output in rule.OutputItem)
+                            {
+                                if (!IsFlavoredOutput(output))
+                                    continue;
+                                // an output whose query keeps failing is broken: stop asking (each failure logs an error)
+                                if (!works.Contains(output) && failures.TryGetValue(output, out int failed) && failed >= 3)
+                                    continue;
+                                if (output.Condition != null && !output.Condition.Contains("RANDOM", StringComparison.OrdinalIgnoreCase)
+                                    && !GameStateQuery.CheckConditions(output.Condition, location, who, null, input))
+                                    continue;
+
+                                if (MachineDataUtility.GetOutputItem(machine, output, input, who, probe: true, out _) is not SObject made)
+                                {
+                                    failures[output] = failures.GetValueOrDefault(output) + 1;
+                                    continue;
+                                }
+                                works.Add(output);
+
+                                var data = ItemRegistry.GetDataOrErrorItem(made.QualifiedItemId);
+                                string name = made.DisplayName;
+                                if (data.IsErrorItem || made.QualifiedItemId == inputId || string.IsNullOrWhiteSpace(name)
+                                    || name.Contains('{') || name.Contains('%') || name.Contains("Error", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                // really flavored? (a preserved id, a color or a name of its own)
+                                if (made.preservedParentSheetIndex.Value == null && made is not ColoredObject && made.Name == data.InternalName)
+                                    continue;
+
+                                bool fresh = true;
+                                foreach (string key in MadeKeys(made))
+                                    fresh &= !seen.Contains(key);
+                                if (!fresh)
+                                    continue;
+                                foreach (string key in MadeKeys(made))
+                                    seen.Add(key);
+
+                                int shelf = made.Category == SObject.baitCategory ? 3 : 5;
+                                result.Add(new MachineMade(name, shelf, machineId, output, inputId));
+                            }
+                        }
+                        catch
+                        {
+                            // an input this machine can't handle: leave it out
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModEntry.Instance.LogOnce("spawner.machine." + machineId, $"Item spawner skipped machine {machineId}: {ex.Message}");
+                }
+            }
+            return result;
         }
 
         /// <summary>Which shelf an item sits on (0 is "Everything").</summary>
@@ -210,7 +506,7 @@ namespace ValleyTools.Framework
         {
             if (entry.Sample == null && !entry.SampleFailed)
             {
-                entry.Sample = TryCreate(entry.Data.QualifiedItemId);
+                entry.Sample = entry.Make != null ? entry.Make() : TryCreate(entry.Data.QualifiedItemId);
                 entry.SampleFailed = entry.Sample == null;
             }
             if (entry.Sample != null && TakesQuality(entry.Data))
@@ -248,7 +544,9 @@ namespace ValleyTools.Framework
             if (player == null)
                 return;
             int q = TakesQuality(entry.Data) ? QualityValues[this.quality] : 0;
-            var item = TryCreate(entry.Data.QualifiedItemId, 1, q);
+            var item = entry.Make != null ? entry.Make() : TryCreate(entry.Data.QualifiedItemId, 1, q);
+            if (item != null && entry.Make != null)
+                item.Quality = q;
             if (item == null)
             {
                 Game1.playSound("cancel");

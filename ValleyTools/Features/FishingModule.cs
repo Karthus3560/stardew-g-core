@@ -36,6 +36,15 @@ namespace ValleyTools.Features
         private const string KeyJunk = "fishing.junk";
         /// <summary>Auto fishing takes treasure by itself (default on).</summary>
         private const string KeyAutoTreasure = "fishing.autotreasure";
+        private const string KeyStopFull = "fishing.stopfull";
+
+        private static bool StopWhenFull => Val(KeyStopFull, 1) != 0;
+
+        private static void StopAuto(string message)
+        {
+            Set(KeyAuto, false);
+            Game1.showRedMessage(message);
+        }
 
         private static readonly string[] JunkModes = { "Normal", "Never", "Always" };
 
@@ -65,6 +74,13 @@ namespace ValleyTools.Features
         };
 
         private static int holdTicks;
+
+        /// <summary>Ticks the rod has sat in the same in-between state (not waiting for a bite, no menu open).</summary>
+        private static int stuckTicks;
+        private static int lastRodState = -1;
+
+        /// <summary>After this long without any change, auto fishing frees the farmer (8 seconds).</summary>
+        private const int StuckLimitTicks = 8 * 60;
 
         /// <summary>Highest bar position the game allows (the full track).</summary>
         private const int TrackHeight = 568;
@@ -146,12 +162,19 @@ namespace ValleyTools.Features
         public override IEnumerable<MenuOption> Build()
         {
             yield return new HeaderOption("Auto fishing");
-            yield return Toggle(KeyAuto, "Auto fishing", "Face water with a fishing rod and stand still: it casts, hooks, reels perfectly and casts again. Press any key or move and it lets go at once (an unhooked line is pulled in), then waits until you've been idle for 2 seconds. Stops when your energy runs low. Tip: right-click to give it a hotkey.", "afk idle automatic cast", icon: "fish", available: () => this.IsPatched(BarPatch));
+            yield return Toggle(KeyAuto, "Auto fishing", "Start: face water with your fishing rod and cast once yourself (click). From then on it hooks, reels perfectly and casts again on its own while you stand still. Stop: click, press any key or move, and it lets go at once (an unhooked line is pulled in). Also stops when your energy runs low. Tip: right-click to give it a hotkey.", "afk idle automatic cast", icon: "fish", available: () => this.IsPatched(BarPatch));
             yield return new ToggleOption(KeyAutoTreasure, "Take treasure for me", () => Val(KeyAutoTreasure, 1) != 0, v => Set(KeyAutoTreasure, v))
             {
                 Description = "While auto fishing, treasure chests are emptied into your backpack. Off: the chest window stays open for you.",
                 Keywords = "auto fishing chest loot",
                 Icon = "chest",
+                Available = () => On(KeyAuto),
+            };
+            yield return new ToggleOption(KeyStopFull, "Stop when backpack is full", () => StopWhenFull, v => Set(KeyStopFull, v))
+            {
+                Description = "Auto fishing stops with a message once your backpack has no free slot, so catches don't pile up on the ground. Anything that didn't fit from the last catch is dropped next to you.",
+                Keywords = "auto fishing inventory backpack full stop",
+                Icon = "item:(O)128",
                 Available = () => On(KeyAuto),
             };
             yield return new ChoiceOption(KeyJunk, "Junk catches", JunkModes, () => Val(KeyJunk), v => Set(KeyJunk, v))
@@ -165,6 +188,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Biting");
             yield return Toggle(KeyBite, "Instant bite", "A fish bites a moment after your bobber lands.", "fast hook nibble wait", icon: "quickbite");
             yield return Toggle(KeyAnyFish, "Any fish, any time", "Season, weather and time limits are ignored, as with Magic Bait. Legendary fish included.", "legendary season weather rain magic bait", icon: "magicbait", available: () => this.IsPatched(AnyFishPatch));
+            yield return new HeaderOption("Fish finder");
             foreach (var row in FinderRows())
                 yield return row;
 
@@ -174,7 +198,7 @@ namespace ValleyTools.Features
             yield return Slider(KeyBarSize, "Catch bar size", 0, 6, 0, v => v == 0 ? "Normal" : $"{100 + 50 * v}%", "Makes the green bar taller, up to the full track.", "bigger bobber bar", icon: "barsize", available: () => this.IsPatched(BarPatch));
             yield return Slider(KeyFishSpeed, "Fish speed", 1, 10, 10, v => v >= 10 ? "Normal" : $"{v * 10}%", "Slows how fast the fish darts around the track.", "slower fish difficulty", icon: "fishslow", available: () => this.IsPatched(BarPatch));
 
-            yield return new HeaderOption("Treasure");
+            yield return new HeaderOption("Catches & treasure");
             yield return new ChoiceOption(KeyTreasureMode, "Treasure chests", TreasureModes, () => TreasureMode, v => Set(KeyTreasureMode, v))
             {
                 Description = "Normal: the usual chance. Every catch: a chest in every minigame. Never: no chests, so nothing distracts you from the fish.",
@@ -294,7 +318,13 @@ namespace ValleyTools.Features
                 return;
             }
             if (Game1.activeClickableMenu != null)
+            {
+                stuckTicks = 0;
                 return; // the catch minigame is handled by the auto-reel patch; any other menu is the player's
+            }
+
+            if (Unstick(player, rod))
+                return;
 
             if (rod.fishCaught)
             {
@@ -331,8 +361,53 @@ namespace ValleyTools.Features
                 Game1.showRedMessage("Auto fishing stopped: you're too tired.");
                 return;
             }
+            if (StopWhenFull && player.freeSpotsInInventory() <= 0)
+            {
+                StopAuto("Auto fishing stopped: your backpack is full.");
+                return;
+            }
             player.BeginUsingTool();
             rod.castingPower = 1f;
+        }
+
+        /// <summary>Watchdog: if the rod hangs in the same state (for example the game gives up on a catch halfway and never lets go),
+        /// reset the rod and hand the farmer back. Waiting for a bite never counts, however long it takes.</summary>
+        private static bool Unstick(Farmer player, FishingRod rod)
+        {
+            bool busy = rod.fishCaught || rod.showingTreasure || rod.pullingOutOfWater || rod.isCasting || rod.isTimingCast
+                || rod.castedButBobberStillInAir || rod.hit || rod.isReeling || player.UsingTool;
+            bool waitingForBite = rod.isFishing && !rod.isNibbling && !rod.hit && !rod.isReeling && !rod.pullingOutOfWater && !rod.fishCaught;
+            if (!busy || waitingForBite)
+            {
+                stuckTicks = 0;
+                lastRodState = -1;
+                return false;
+            }
+
+            int state = (rod.fishCaught ? 1 : 0) | (rod.showingTreasure ? 2 : 0) | (rod.pullingOutOfWater ? 4 : 0) | (rod.isCasting ? 8 : 0)
+                | (rod.isTimingCast ? 16 : 0) | (rod.castedButBobberStillInAir ? 32 : 0) | (rod.hit ? 64 : 0) | (rod.isReeling ? 128 : 0)
+                | (rod.isFishing ? 256 : 0) | (rod.isNibbling ? 512 : 0) | (player.UsingTool ? 1024 : 0) | (player.CanMove ? 2048 : 0);
+            if (state != lastRodState)
+            {
+                lastRodState = state;
+                stuckTicks = 0;
+                return false;
+            }
+            if (++stuckTicks < StuckLimitTicks)
+                return false;
+
+            Mod.Monitor.Log($"Auto fishing: the rod was stuck (state {state}) for {StuckLimitTicks / 60} seconds, so it was reset.", LogLevel.Debug);
+            stuckTicks = 0;
+            lastRodState = -1;
+            holdTicks = 0;
+            rod.fishCaught = false;
+            rod.showingTreasure = false;
+            rod.doneFishing(player);
+            player.completelyStopAnimatingOrDoingAction();
+            player.UsingTool = false;
+            player.CanMove = true;
+            idleTicks = 0; // wait the usual idle moment before casting again
+            return true;
         }
 
         /// <summary>Whether there's fishable water a few tiles in front of the player.</summary>
@@ -384,17 +459,23 @@ namespace ValleyTools.Features
         private static void TakeAll(Farmer player, ItemGrabMenu grab)
         {
             var items = grab.ItemsToGrabMenu.actualInventory;
+            bool dropped = false;
             foreach (var item in items.ToList())
             {
                 if (item == null)
                     continue;
                 var left = player.addItemToInventory(item);
                 if (left != null)
+                {
                     Game1.createItemDebris(left, player.getStandingPosition(), player.FacingDirection);
+                    dropped = true;
+                }
             }
             items.Clear();
             Game1.playSound("coin");
             Game1.exitActiveMenu();
+            if (StopWhenFull && (dropped || player.freeSpotsInInventory() <= 0))
+                StopAuto(dropped ? "Auto fishing stopped: your backpack is full (the rest is on the ground next to you)." : "Auto fishing stopped: your backpack is full.");
         }
 
         /************ treasure loot ************/

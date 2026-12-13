@@ -24,6 +24,8 @@ namespace ValleyTools.Framework
         public abstract string Icon { get; }
         /// <summary>True puts the tab on the top row with the general pages instead of down the left side.</summary>
         public virtual bool TopTab => false;
+        /// <summary>False: the module keeps running but has no page of its own (its rows are shown on other pages, see <see cref="MenuLayout"/>).</summary>
+        public virtual bool HasPage => true;
 
         protected static ModEntry Mod => ModEntry.Instance;
         protected static IMonitor Monitor => ModEntry.Instance.Monitor;

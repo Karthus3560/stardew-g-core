@@ -41,7 +41,7 @@ namespace ValleyTools.Features
         private static CraftingPage? cookingPage;
 
         public override string Id => "cooking";
-        public override string Name => "Cooking";
+        public override string Name => "Cooking & Crafting";
         public override string Icon => IconOr("cookpot", "potion");
 
         public CookingModule()

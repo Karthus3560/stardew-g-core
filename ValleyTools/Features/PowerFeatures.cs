@@ -21,6 +21,15 @@ namespace ValleyTools.Features
         private static readonly string[] AreaNames = { "Normal", "3 x 3", "5 x 5", "7 x 7", "9 x 9" };
         private static CheatSettings S => ModEntry.Instance.Config.Cheats;
 
+        /// <summary>Scythe sweeps leave grass standing.</summary>
+        internal const string KeySkipGrass = "tools.skipgrass";
+        /// <summary>Artifact and seed spots can be dug without a hoe (scythe sweep or action button).</summary>
+        internal const string KeyDigNoHoe = "tools.dignohoe";
+
+        private static bool SkipGrass => S.Get(KeySkipGrass) != 0;
+        internal static bool SkipGrassOn => SkipGrass;
+        private static bool DigNoHoe => S.Get(KeyDigNoHoe) != 0;
+
         private static int lastSweepTick = -100;
         private static bool noClipApplied;
 
@@ -67,6 +76,14 @@ namespace ValleyTools.Features
                 bool grew = false;
                 foreach (var tile in Circle(player.Tile, s.GrowthAura))
                 {
+                    // wild trees grow one stage at a time, like a day passing
+                    if (FarmActions.GrowWildTrees && location.terrainFeatures.TryGetValue(tile, out var tf) && tf is Tree wild
+                        && !wild.stump.Value && wild.growthStage.Value < Tree.treeStage)
+                    {
+                        wild.growthStage.Value++;
+                        grew = true;
+                        continue;
+                    }
                     var dirt = location.GetHoeDirtAtTile(tile);
                     if (dirt?.crop == null || dirt.crop.dead.Value || dirt.readyForHarvest())
                         continue;
@@ -125,7 +142,9 @@ namespace ValleyTools.Features
                         if (dirt.crop.harvest((int)tile.X, (int)tile.Y, dirt, null, isForcedScytheHarvest: true))
                             dirt.destroyCrop(showAnimation: true);
                     }
-                    else if ((feature is Grass or HoeDirt) && feature.performToolAction(tool, 0, tile))
+                    else if (s.ScytheHarvestAll && feature is Bush bush && bush.readyForHarvest())
+                        ShakeBush(bush, tile);
+                    else if (((feature is Grass && !SkipGrass) || feature is HoeDirt) && feature.performToolAction(tool, 0, tile))
                         location.terrainFeatures.Remove(tile);
                 }
 
@@ -136,15 +155,78 @@ namespace ValleyTools.Features
                         if (obj.performToolAction(tool))
                             location.objects.Remove(tile);
                     }
-                    else if (s.ScytheHarvestAll && obj.IsSpawnedObject && obj.isForage())
+                    else if (IsDigSpot(obj))
                     {
-                        obj.Quality = location.GetHarvestSpawnedObjectQuality(who, true, tile);
+                        if (DigNoHoe)
+                            DigSpot(location, obj, who);
+                    }
+                    else if (s.ScytheHarvestAll && IsPickupForage(obj))
+                    {
+                        bool forage = obj.isForage();
+                        obj.Quality = location.GetHarvestSpawnedObjectQuality(who, forage, tile);
                         Game1.createItemDebris(obj, tile * 64f + new Vector2(32, 32), -1, location);
-                        location.OnHarvestedForage(who, obj);
+                        if (forage)
+                            location.OnHarvestedForage(who, obj);
                         location.objects.Remove(tile);
                     }
                 }
             }
+
+            // berry, tea and modded bushes (large ones sit in their own list)
+            if (s.ScytheHarvestAll)
+            {
+                var near = new HashSet<Vector2>(Circle(who.Tile, radius));
+                foreach (var feature in location.largeTerrainFeatures.ToList())
+                {
+                    if (feature is Bush bush && bush.readyForHarvest() && near.Contains(bush.Tile))
+                        ShakeBush(bush, bush.Tile);
+                }
+            }
+        }
+
+        public static bool IsDigSpot(SObject? obj) => obj?.QualifiedItemId is "(O)590" or "(O)SeedSpot";
+
+        /// <summary>Spawned things you could pick up by hand: tagged forage, but also modded forage with other categories. Stones, weeds, twigs, dig spots and placed things are left alone.</summary>
+        private static bool IsPickupForage(SObject obj)
+        {
+            if (!obj.IsSpawnedObject || obj.bigCraftable.Value || obj is StardewValley.Objects.Chest || obj.questItem.Value)
+                return false;
+            if (obj.isForage())
+                return true;
+            return obj.Type is not ("Litter" or "Crafting") && !obj.IsBreakableStone() && !obj.IsWeeds() && !obj.IsTwig() && !IsDigSpot(obj)
+                && obj.Category != SObject.litterCategory;
+        }
+
+        /// <summary>Shake a ripe bush like the action button does (its own drops, modded bushes included).</summary>
+        private static void ShakeBush(Bush bush, Vector2 tile)
+        {
+            if (bush.townBush.Value || !bush.inBloom())
+                return;
+            bush.shake(tile, doEvenIfStillShaking: true);
+        }
+
+        /// <summary>Dig an artifact or seed spot exactly as a hoe swing would (same loot, xp and stats).</summary>
+        public static void DigSpot(GameLocation location, SObject spot, Farmer who)
+        {
+            var hoe = ItemRegistry.Create<Hoe>("(T)Hoe");
+            hoe.lastUser = who;
+            spot.performToolAction(hoe);
+        }
+
+        /// <summary>Action button on an artifact or seed spot within reach: dig it without a hoe.</summary>
+        public static bool DigByHand(Vector2 tile)
+        {
+            var player = Game1.player;
+            var location = player?.currentLocation;
+            if (player == null || location == null || !DigNoHoe)
+                return false;
+            if (!location.objects.TryGetValue(tile, out var obj) || !IsDigSpot(obj))
+                return false;
+            float reach = Math.Max(1.5f, S.ReachTiles + 1.5f);
+            if (Vector2.Distance(player.Tile, tile) > reach)
+                return false;
+            DigSpot(location, obj, player);
+            return true;
         }
 
         public static void ChainChop(Tree origin, Tool tool, Vector2 originTile)
@@ -409,7 +491,11 @@ namespace ValleyTools.Features
             yield return new SliderOption("tools.scythe", "Scythe sweep", 0, 15, () => S.ScytheRadius, v => S.ScytheRadius = v, v => v == 0 ? "Normal" : $"{v} tile radius")
             { Description = "Each scythe swing cuts grass and weeds and harvests scythe crops in a circle around you.", Keywords = "grass weeds harvest radius" };
             yield return new ToggleOption("tools.scytheall", "Scythe harvests everything", () => S.ScytheHarvestAll, v => S.ScytheHarvestAll = v)
-            { Description = "The scythe also harvests hand-picked crops and picks up forage in its sweep.", Keywords = "harvest forage crops" };
+            { Description = "The scythe also harvests hand-picked crops, picks up forage (modded forage too) and shakes ripe bushes in its sweep.", Keywords = "harvest forage crops bushes berries modded" };
+            yield return new ToggleOption(KeySkipGrass, "Scythe skips grass", () => S.Get(KeySkipGrass) != 0, v => S.Set(KeySkipGrass, v ? 1 : 0))
+            { Description = "Scythe swings leave grass standing (save it for hay) but still clear weeds and harvest.", Keywords = "grass hay keep ignore skip" };
+            yield return new ToggleOption(KeyDigNoHoe, "Dig spots without a hoe", () => S.Get(KeyDigNoHoe) != 0, v => S.Set(KeyDigNoHoe, v ? 1 : 0))
+            { Description = "Artifact spots and seed spots are dug up by the scythe sweep, or with the action button (right-click), no hoe needed. Off: they need the hoe, as normal.", Keywords = "artifact spot seed spot dig hoe worms" };
 
             yield return new HeaderOption("Destruction");
             yield return new ToggleOption("tools.onehit", "One-hit destroy", () => S.OneHitDestroy, v => S.OneHitDestroy = v)
@@ -427,7 +513,7 @@ namespace ValleyTools.Features
         public static IEnumerable<MenuOption> BuildReach(ModEntry mod)
         {
             yield return new HeaderOption("Reach");
-            yield return new SliderOption("reach.magnet", "Item magnet", 0, 21, () => mod.Config.Cheats.MagnetTiles, v => mod.Config.Cheats.MagnetTiles = v,
+            yield return new SliderOption("reach.magnet", "Pickup radius", 0, 21, () => mod.Config.Cheats.MagnetTiles, v => mod.Config.Cheats.MagnetTiles = v,
                 v => v == 0 ? "Normal" : v == 21 ? "Whole map" : $"+{v} tiles")
             { Description = "Dropped items fly to you from this far away. At the end of the slider: the whole map.", Keywords = "magnet pickup radius" };
             yield return new SliderOption("reach.reach", "Long reach", 0, 15, () => S.ReachTiles, v => S.ReachTiles = v, v => v == 0 ? "Normal" : $"{v} tiles")
@@ -456,11 +542,11 @@ namespace ValleyTools.Features
             yield return new SliderOption("combat.critpow", "Crit power", 4, 20, () => S.CritPowerQuarters, v => S.CritPowerQuarters = v, v => v == 4 ? "Normal" : $"x{v / 4f:0.##}")
             { Description = "Multiplies the damage of critical hits.", Keywords = "critical", Available = () => Patches.IsActive(Patches.Damage) };
 
-            yield return new HeaderOption("Defence");
+            yield return new HeaderOption("Defence & control");
             yield return new ToggleOption("combat.untouchable", "Untouchable", () => S.Untouchable, v => S.Untouchable = v)
             { Description = "Monsters can't hurt you or knock you back at all (stronger than infinite health).", Keywords = "god invincible knockback", Available = () => Patches.IsActive(Patches.Hurt) };
 
-            yield return new HeaderOption("Specials");
+            yield return new HeaderOption("Shockwave");
             yield return new ToggleOption("combat.shockwave", "Shockwave", () => S.Shockwave, v => S.Shockwave = v)
             {
                 DynamicLabel = () => $"Shockwave ({mod.Config.ShockwaveKey})",
@@ -482,11 +568,11 @@ namespace ValleyTools.Features
         {
             yield return new HeaderOption("Walking");
             yield return new SliderOption("move.speed", "Move speed", 4, 16, () => S.SpeedQuarters, v => S.SpeedQuarters = v, v => $"x{v / 4f:0.##}")
-            { Description = "Walk and run faster (same setting as on the Player page).", Keywords = "fast run" };
+            { Description = "Walk and run faster.", Keywords = "fast run speed" };
             yield return new ToggleOption("move.noclip", "No-clip", () => S.NoClip, v => S.NoClip = v)
             { Description = "Walk through walls, water, fences and furniture. You can still use doors and map exits.", Keywords = "ghost walls collision" };
 
-            yield return new HeaderOption("Jumps");
+            yield return new HeaderOption("Quick travel");
             yield return new SliderOption("move.dash", "Dash", 0, 10, () => S.DashTiles, v => S.DashTiles = v, v => v == 0 ? "Off" : $"{v} tiles")
             {
                 DynamicLabel = () => $"Dash ({mod.Config.DashKey})",
@@ -500,7 +586,6 @@ namespace ValleyTools.Features
                 Keywords = "click warp blink",
             };
 
-            yield return new HeaderOption("Horse");
             yield return new ToggleOption("move.horse", "Horse whistle", () => S.HorseWhistle, v => S.HorseWhistle = v)
             {
                 DynamicLabel = () => $"Horse whistle ({mod.Config.HorseKey})",

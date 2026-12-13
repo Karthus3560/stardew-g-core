@@ -25,6 +25,7 @@ namespace ValleyTools.Features
         private static WorldModule instance = null!;
 
         public override string Id => "world";
+        public override bool HasPage => false; // rows live on Farm (buildings) and Villagers (villager control)
         public override string Name => "World";
         public override string Icon => IconOr("world", "villagermap");
         public override bool TopTab => true;
@@ -225,7 +226,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Building");
             yield return Toggle(BuildAnywhere, "Build anywhere", "In Robin's and the Wizard's build menus, buildings can go on any clear land tile of the farm (or other buildable area), not only on normal buildable ground. Water, cliffs, other buildings and blocked spots still can't be used.",
                 "build place anywhere robin wizard carpenter building placement", hostOnly: true, icon: "hammer", available: () => this.IsPatched(BuildAnywhere));
-            yield return Toggle(FreeBuild, "Free buildings", "Building and upgrading in Robin's and the Wizard's menus costs no money or materials. For instant building, see the Farm page.",
+            yield return Toggle(FreeBuild, "Free buildings", "Building and upgrading in Robin's and the Wizard's menus costs no money or materials. For instant building, use Instant construction in this section.",
                 "free cost build robin wizard materials money", hostOnly: true, icon: "money", available: () => this.IsPatched(FreeBuild));
         }
 

@@ -38,13 +38,34 @@ namespace ValleyTools.Framework
         public Rectangle Bounds { get; set; }
         public virtual int Height => 72;
 
+        /// <summary>Book: rows of this type may be laid out as a grid of tiles (several across a column) instead of one per line.
+        /// A row that says yes must draw itself as a tile when <see cref="AsTile"/> is set (its Bounds are then the tile).</summary>
+        public virtual bool Tileable => false;
+
+        private bool asTile;
+
+        /// <summary>Set by the menu: the row is shown as a grid tile right now. Never true in the Classic look.</summary>
+        public bool AsTile
+        {
+            get => this.asTile && ToolsMenu.BookTheme;
+            set => this.asTile = value;
+        }
+
+        /// <summary>Book: draw the row's grid tile as picked (e.g. the location shown on the picture page).</summary>
+        public virtual bool Highlighted => false;
+
+        /// <summary>Book: left/right changes this row's value (sliders, steppers, choices), so it never moves the focus to the other page.</summary>
+        public virtual bool UsesLeftRight => false;
+
         /// <summary>Space reserved at the row start for its icon.</summary>
         protected const int LabelX = 76;
         public virtual bool Favouritable => true;
         public virtual bool Focusable => true;
 
-        /// <summary>Where the control column starts.</summary>
-        protected int ControlX => this.Bounds.X + Math.Clamp((int)(this.Bounds.Width * 0.47f), 280, Math.Max(280, this.Bounds.Width - 340));
+        /// <summary>Where the control column starts. The Book's columns can be narrow, so its labels may give up a little more room.</summary>
+        protected int ControlX => ToolsMenu.BookTheme
+            ? this.Bounds.X + Math.Clamp((int)(this.Bounds.Width * 0.47f), 220, Math.Max(220, this.Bounds.Width - 330))
+            : this.Bounds.X + Math.Clamp((int)(this.Bounds.Width * 0.47f), 280, Math.Max(280, this.Bounds.Width - 340));
         protected int ControlRight => this.Bounds.Right - 56;
 
         public string DisplayLabel => Tr.T(this.DynamicLabel?.Invoke() ?? this.Label);
@@ -77,7 +98,9 @@ namespace ValleyTools.Framework
         protected void DrawIconAndLabel(SpriteBatch b, string label, int right, bool enabled)
         {
             if (this.Icon != null)
+            {
                 Ui.IconAt(b, this.Icon, this.Bounds.X + 14 + (48 - this.IconSize) / 2, this.Bounds.Center.Y - this.IconSize / 2, this.IconSize, enabled ? null : Color.Gray * 0.7f);
+            }
             if (this.CustomLabel != null)
             {
                 int left = this.Bounds.X + Math.Max(LabelX, 14 + this.IconSize + 14);
@@ -94,6 +117,8 @@ namespace ValleyTools.Framework
         public virtual void OnRelease() { }
         /// <summary>Gamepad left/right.</summary>
         public virtual void OnAdjust(int direction) { }
+        /// <summary>Book: the keyboard/gamepad focus just moved onto this row.</summary>
+        public virtual void OnFocused() { }
         /// <summary>Used by the favourites strip. Return false if the row needs its page.</summary>
         public virtual bool QuickActivate() => false;
         /// <summary>For the favourites strip: true/false for toggles, null otherwise.</summary>
@@ -108,6 +133,21 @@ namespace ValleyTools.Framework
     internal sealed class HeaderOption : MenuOption
     {
         public HeaderOption(string label) : base("header." + label, label) { }
+
+        /// <summary>Search results: the header names the tab a row lives on, with the tab's icon and the section inside it.</summary>
+        public HeaderOption(string tab, string tabIcon, string? section) : base("header.search." + tab + "." + section, tab)
+        {
+            this.TabIcon = tabIcon;
+            this.Section = section;
+        }
+
+        public string? TabIcon { get; }
+        public string? Section { get; }
+
+        // Book: the section text fitted to the room left in the column (cached per width)
+        private int sectionWidth = -1;
+        private string sectionShown = "";
+
         public override int Height => 68;
         public override bool Favouritable => false;
         public override bool Focusable => false;
@@ -115,11 +155,50 @@ namespace ValleyTools.Framework
         protected override void DrawLabel(SpriteBatch b, bool enabled)
         {
             string label = Tr.T(this.Label);
+            int x = this.Bounds.X + 12;
+            bool book = ToolsMenu.BookTheme;
+            if (this.TabIcon != null)
+            {
+                Ui.IconAt(b, this.TabIcon, x, this.Bounds.Y + 10, 48);
+                x += 60;
+            }
             int textWidth = StardewValley.BellsAndWhistles.SpriteText.getWidthOfString(label);
-            StardewValley.BellsAndWhistles.SpriteText.drawString(b, label, this.Bounds.X + 12, this.Bounds.Y + 16);
-            int lineX = this.Bounds.X + 32 + textWidth;
+            if (book && x + textWidth > this.Bounds.Right - 12)
+            {
+                // a narrow book column: the dialogue font, shortened to fit
+                Utility.drawTextWithShadow(b, Ui.Fit(label, this.Bounds.Right - 12 - x, Game1.dialogueFont), Game1.dialogueFont, new Vector2(x, this.Bounds.Y + 18), Game1.textColor);
+                return;
+            }
+            StardewValley.BellsAndWhistles.SpriteText.drawString(b, label, x, this.Bounds.Y + 16);
+            x += textWidth;
+            if (!string.IsNullOrEmpty(this.Section))
+            {
+                string section = ">  " + Tr.T(this.Section);
+                var pos = new Vector2(x + 16, this.Bounds.Y + 22);
+                if (book)
+                {
+                    // shorten (or drop) the section rather than run past the column
+                    int room = this.Bounds.Right - 12 - (int)pos.X;
+                    if (room < 60)
+                        return;
+                    if (this.sectionWidth != room)
+                    {
+                        this.sectionWidth = room;
+                        this.sectionShown = Ui.Fit(section, room, Game1.dialogueFont);
+                    }
+                    section = this.sectionShown;
+                }
+                Utility.drawTextWithShadow(b, section, Game1.dialogueFont, pos, new Color(120, 70, 30));
+                x = (int)(pos.X + Game1.dialogueFont.MeasureString(section).X) - 20;
+            }
+            int lineX = x + 32;
             if (lineX < this.Bounds.Right - 16)
-                Ui.Fill(b, new Rectangle(lineX, this.Bounds.Center.Y + 6, this.Bounds.Right - lineX - 12, 4), new Color(180, 120, 60) * 0.6f);
+            {
+                if (book)
+                    Almanac.DashedH(b, lineX, this.Bounds.Center.Y + 6, this.Bounds.Right - lineX - 12, 3, Almanac.Leader);
+                else
+                    Ui.Fill(b, new Rectangle(lineX, this.Bounds.Center.Y + 6, this.Bounds.Right - lineX - 12, 4), new Color(180, 120, 60) * 0.6f);
+            }
         }
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
@@ -148,13 +227,16 @@ namespace ValleyTools.Framework
             this.set = set;
         }
 
-        private Rectangle Box => this.Centered(this.ControlX, 36, 36);
+        private Rectangle Box => ToolsMenu.BookTheme ? this.Centered(this.ControlX, 40, 40) : this.Centered(this.ControlX, 36, 36);
         public override bool? ChipState => this.get();
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
         {
             var box = this.Box;
-            Ui.Sprite(b, this.get() ? Ui.CheckOn : Ui.CheckOff, box.X, box.Y, 4f, enabled ? Color.White : Color.Gray * 0.6f);
+            if (ToolsMenu.BookTheme)
+                Almanac.CheckBox(b, box, this.get(), enabled, this.Bounds.Contains(mouse));
+            else
+                Ui.Sprite(b, this.get() ? Ui.CheckOn : Ui.CheckOff, box.X, box.Y, 4f, enabled ? Color.White : Color.Gray * 0.6f);
             string state = this.get() ? "On" : "Off";
             string? key = HotkeyLabel?.Invoke(this.Id);
             if (key != null)
@@ -204,12 +286,27 @@ namespace ValleyTools.Framework
         /// <summary>Called once when the user lets go of the knob (for expensive apply steps).</summary>
         public Action? OnCommit { get; init; }
 
-        private Rectangle Track => this.Centered(this.ControlX, Math.Max(120, Math.Min(320, this.ControlRight - this.ControlX - 130)), 24);
+        private Rectangle Track => ToolsMenu.BookTheme
+            ? this.Centered(this.ControlX, Math.Max(80, Math.Min(320, this.ControlRight - this.ControlX - 110)), 24)
+            : this.Centered(this.ControlX, Math.Max(120, Math.Min(320, this.ControlRight - this.ControlX - 130)), 24);
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
         {
             var track = this.Track;
             var tint = enabled ? Color.White : Color.Gray * 0.6f;
+            if (ToolsMenu.BookTheme)
+            {
+                float a = enabled ? 1f : 0.55f;
+                float bt = this.max == this.min ? 0 : (this.get() - this.min) / (float)(this.max - this.min);
+                int bookKnobX = track.X + (int)(bt * (track.Width - 40));
+                // book: a parchment groove, honey-filled up to the knob, and a dark value tag
+                Almanac.Box(b, track, 8, 3, Almanac.Slot * a, Almanac.SlotEdge * a);
+                if (bookKnobX + 20 > track.X + 6)
+                    Almanac.RoundRect(b, new Rectangle(track.X + 3, track.Y + 3, bookKnobX + 20 - track.X - 3, track.Height - 6), 5, Almanac.Fill * a, Almanac.Corners.Left);
+                Ui.Sprite(b, Ui.SliderKnob, bookKnobX, track.Y, 4f, tint);
+                Almanac.ValueTag(b, this.format(this.get()), track.Right + 16, this.Bounds.Center.Y, this.ControlRight - track.Right - 16, enabled);
+                return;
+            }
             Microsoft.Xna.Framework.Rectangle src = Ui.SliderTrack;
             StardewValley.Menus.IClickableMenu.drawTextureBox(b, Game1.mouseCursors, src, track.X, track.Y, track.Width, track.Height, tint, 4f, false, -1f);
             float t = this.max == this.min ? 0 : (this.get() - this.min) / (float)(this.max - this.min);
@@ -265,6 +362,7 @@ namespace ValleyTools.Framework
         }
 
         public override Point FocusPoint => this.Track.Center;
+        public override bool UsesLeftRight => true;
     }
 
     /// <summary>A value with - and + buttons.</summary>
@@ -280,7 +378,7 @@ namespace ValleyTools.Framework
         }
 
         private Rectangle Minus => this.Centered(this.ControlX, 28, 32);
-        private Rectangle Plus => this.Centered(this.ControlX + 28 + 130, 28, 32);
+        private Rectangle Plus => this.Centered(this.ControlX + 28 + (ToolsMenu.BookTheme ? Math.Clamp(this.ControlRight - this.ControlX - 56, 70, 130) : 130), 28, 32);
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
         {
@@ -308,6 +406,7 @@ namespace ValleyTools.Framework
         }
 
         public override Point FocusPoint => this.Plus.Center;
+        public override bool UsesLeftRight => true;
     }
 
     /// <summary>Pick one of several named values with arrows.</summary>
@@ -326,7 +425,7 @@ namespace ValleyTools.Framework
 
         private Rectangle Left => this.Centered(this.ControlX, 36, 33);
         /// <summary>The right arrow sits at the end of the control column, so long choices have room.</summary>
-        private Rectangle Right => this.Centered(Math.Max(this.ControlX + 36 + 180, this.ControlRight - 36), 36, 33);
+        private Rectangle Right => this.Centered(Math.Max(this.ControlX + 36 + (ToolsMenu.BookTheme ? 90 : 180), this.ControlRight - 36), 36, 33);
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
         {
@@ -358,6 +457,7 @@ namespace ValleyTools.Framework
         }
 
         public override Point FocusPoint => this.Right.Center;
+        public override bool UsesLeftRight => true;
     }
 
     /// <summary>A tall row that draws a picture (e.g. a layout preview). Not interactive.</summary>
@@ -548,6 +648,13 @@ namespace ValleyTools.Framework
             this.Layout();
             if (this.focused < this.rects.Count)
                 Game1.setMousePosition(this.rects[this.focused].Center, true);
+        }
+
+        /// <summary>Book: whether left/right still has a button to move to in that direction (else the focus may go to the other page).</summary>
+        public bool CanStep(int direction)
+        {
+            int next = this.focused + direction;
+            return next >= 0 && next < this.actions.Count;
         }
 
         public override bool QuickActivate()

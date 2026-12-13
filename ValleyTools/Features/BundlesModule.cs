@@ -150,7 +150,7 @@ namespace ValleyTools.Features
             }
             if (!CanReadNotes)
             {
-                yield return new NoteOption("bundles.locked", "Bundles open once you can read the Junimo notes (Forest Magic, on the Player tab).");
+                yield return new NoteOption("bundles.locked", "Bundles open once you can read the Junimo notes (Forest Magic, under Unlocks on the Progress tab).");
                 yield break;
             }
             var cc = Center;

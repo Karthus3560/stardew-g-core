@@ -31,6 +31,11 @@ namespace ValleyTools
             new MinesModule(),
             new MonstersModule(),
             new ItemsModule(),
+            new MachinesModule(),
+            new RestJumpModule(),
+            new FarmExtrasModule(),
+            new MinesCombatExtras(),
+            new PlayerExtrasModule(),
             new CookingModule(),
             new BundlesModule(),
             new WorldModule(),
@@ -38,7 +43,6 @@ namespace ValleyTools
             new SpecialsModule(),
             new InfoModule(),
             new JunimosModule(),
-            new HelpersModule(),
             new ShopsModule(),
             new MissingModule(),
             new AddonsModule(),
@@ -52,6 +56,7 @@ namespace ValleyTools
         {
             Instance = this;
             this.Config = helper.ReadConfig<ModConfig>();
+            this.MigrateFavourites();
             Framework.Tr.Init(helper);
             this.Guard("Title screen", () => this.TitleScreen = new Framework.TitleScreen(helper, this.Monitor));
             Patches.Apply(this.ModManifest.UniqueID, this.Monitor);
@@ -144,25 +149,79 @@ namespace ValleyTools
 
         private List<MenuPage> CreatePages()
         {
+            // every page's own rows (pages that are no longer shown too); MenuLayout decides where each row appears
+            var raw = new Dictionary<string, Func<IEnumerable<MenuOption>>>
+            {
+                ["player"] = () => PlayerFeatures.Build(this),
+                ["time"] = () => TimeFeatures.Build(this),
+                ["tools"] = () => PowerFeatures.BuildTools(this),
+                ["reach"] = () => PowerFeatures.BuildReach(this),
+                ["combat"] = () => PowerFeatures.BuildCombat(this),
+                ["movement"] = () => PowerFeatures.BuildMovement(this),
+                ["teleport"] = () => TeleportFeatures.Build(this),
+            };
+            foreach (var m in this.Modules)
+                raw[m.Id] = m.Build;
+            Func<IEnumerable<MenuOption>> Rows(string id) => () => MenuLayout.Rows(id, raw);
+
             return new List<MenuPage>
             {
                 new("favourites", "Favourites", "star", () => Enumerable.Empty<MenuOption>()),
-                new("player", "Player", "player", () => PlayerFeatures.Build(this)),
-                new("time", "Time & Weather", "time", () => TimeFeatures.Build(this)),
-                new("tools", "Tool Powers", "tools", () => PowerFeatures.BuildTools(this)),
-                new("reach", "Reach & Aura", "reach", () => PowerFeatures.BuildReach(this)),
-                new("combat", "Combat", "combat", () => PowerFeatures.BuildCombat(this)),
-                new("movement", "Movement", "movement", () => PowerFeatures.BuildMovement(this)),
-                new("teleport", "Teleport", "teleport", () => TeleportFeatures.Build(this)) { Preview = new TeleportPreview() },
+                new("player", "Player", "player", Rows("player")),
+                new("time", "Time & Weather", "time", Rows("time")),
+                new("tools", "Tools & Reach", "tools", Rows("tools")),
+                new("combat", "Combat", "combat", Rows("combat")),
+                new("movement", "Movement", "movement", Rows("movement")),
+                new("teleport", "Teleport", "teleport", Rows("teleport")) { Preview = new TeleportPreview() },
             }
-            .Concat(this.Modules.Where(m => m is not AddonsModule || Framework.Addons.AnyGameRows).Select(m => new MenuPage(m.Id, m.Name, m.Icon, m.Build) { Side = !m.TopTab }))
-            .Concat(Framework.Addons.List.Where(a => a.PageName != null && a.GameRows.Count > 0).Select(a =>
-                new MenuPage("addon." + a.Mod.UniqueID, a.PageName!, a.PageIcon.Length > 0 ? a.PageIcon : Framework.Addons.IconKey(a, null, -1) ?? "toolbox", () => AddonsModule.Rows(a)) { Side = true }))
+            .Concat(this.ModulePages(Rows))
             .Append(new MenuPage("settings", "Settings", "settings", this.BuildSettings))
             .ToList();
         }
 
+        /// <summary>The feature pages, then the add-on pages. G Squad (hiring helpers, which used to be G-Core's Hire Help) gets
+        /// Hire Help's old place among the top tabs.</summary>
+        private IEnumerable<MenuPage> ModulePages(Func<string, Func<IEnumerable<MenuOption>>> rows)
+        {
+            var addons = Framework.Addons.List.Where(a => a.PageName != null && a.GameRows.Count > 0).Select(a =>
+                new MenuPage("addon." + a.Mod.UniqueID, a.PageName!, a.PageIcon.Length > 0 ? a.PageIcon : Framework.Addons.IconKey(a, null, -1) ?? "toolbox", () => AddonsModule.Rows(a))
+                {
+                    Side = !string.Equals(a.Mod.UniqueID, GSquadId, StringComparison.OrdinalIgnoreCase),
+                }).ToList();
+            var squad = addons.FirstOrDefault(p => !p.Side);
+            foreach (var m in this.Modules.Where(m => m.HasPage && (m is not AddonsModule || Framework.Addons.AnyGameRows)))
+            {
+                yield return new MenuPage(m.Id, m.Name, m.Icon, rows(m.Id)) { Side = !m.TopTab };
+                if (m is JunimosModule && squad != null)
+                    yield return squad;
+            }
+            foreach (var page in addons.Where(p => p != squad))
+                yield return page;
+        }
+
+        /// <summary>G Squad: hire villagers to follow you and work (replaces G-Core's old Hire Help).</summary>
+        internal const string GSquadId = "K4rthus.GSquad";
+
         /// <summary>Open Stardew G-Core on a given page (e.g. back to Shops after a shop closes).</summary>
+        /// <summary>Favourites that pointed at rows removed as duplicates now point at the row that stayed.</summary>
+        private void MigrateFavourites()
+        {
+            var favs = this.Config.Favourites;
+            bool changed = false;
+            for (int i = favs.Count - 1; i >= 0; i--)
+            {
+                if (!MenuLayout.FavouriteAliases.TryGetValue(favs[i], out string? to))
+                    continue;
+                if (favs.Contains(to))
+                    favs.RemoveAt(i);
+                else
+                    favs[i] = to;
+                changed = true;
+            }
+            if (changed)
+                this.Helper.WriteConfig(this.Config);
+        }
+
         internal void OpenMenuAt(string pageId)
         {
             Game1.activeClickableMenu = new ToolsMenu(this, this.CreatePages(), pageId);
@@ -195,14 +254,29 @@ namespace ValleyTools
             { Description = "Show a Stardew G-Core button beside the game's pause menu." };
             yield return new ToggleOption("settings.lastpage", "Remember last page", () => this.Config.RememberLastPage, v => this.Config.RememberLastPage = v)
             { Description = "Reopen the menu on the page you used last." };
+            yield return new ChoiceOption("settings.theme", "Menu style", new[] { "Classic", "Book" }, () => Math.Clamp(this.Config.MenuTheme, 0, 1), v =>
+            {
+                this.Config.MenuTheme = v;
+                (Game1.activeClickableMenu as ToolsMenu)?.ApplyTheme();
+            })
+            { Description = "Classic is the game-style window; Book shows the menu as an open almanac.", Keywords = "theme look book classic almanac" };
+            yield return new ToggleOption("settings.animations", "Page-turn animation", () => this.Config.MenuAnimations, v => this.Config.MenuAnimations = v)
+            {
+                Description = "Play a short page turn when you switch pages (Book style only).",
+                Available = () => this.Config.MenuTheme == 1,
+                Keywords = "animation",
+            };
 
             yield return new HeaderOption("Power keys");
             foreach (var (id, label, get, set) in new (string, string, Func<KeybindList>, Action<KeybindList>)[]
             {
                 ("settings.key.shockwave", "Shockwave key", () => this.Config.ShockwaveKey, v => this.Config.ShockwaveKey = v),
                 ("settings.key.dash", "Dash key", () => this.Config.DashKey, v => this.Config.DashKey = v),
+                ("settings.key.jump", "Jump key", () => this.Config.JumpKey, v => this.Config.JumpKey = v),
                 ("settings.key.cursor", "Teleport-to-cursor key", () => this.Config.CursorTeleportKey, v => this.Config.CursorTeleportKey = v),
                 ("settings.key.horse", "Horse whistle key", () => this.Config.HorseKey, v => this.Config.HorseKey = v),
+                ("settings.key.stash", "Stash to chests key", () => this.Config.StashKey, v => this.Config.StashKey = v),
+                ("settings.key.minecart", "Minecart key", () => this.Config.MinecartKey, v => this.Config.MinecartKey = v),
             })
             {
                 KeybindOption? opt = null;
@@ -383,6 +457,16 @@ namespace ValleyTools
                 var s = this.Config.Cheats;
                 if (s.AutoTool && e.Button.IsUseToolButton())
                     this.Guard("Auto tool", () => PowerFeatures.AutoTool(e.Cursor.GrabTile));
+                if (e.Button.IsActionButton() && s.Get(PowerFeatures.KeyDigNoHoe) != 0)
+                {
+                    bool dug = false;
+                    this.Guard("Dig spots without a hoe", () => dug = PowerFeatures.DigByHand(e.Cursor.GrabTile));
+                    if (dug)
+                    {
+                        this.Helper.Input.Suppress(e.Button);
+                        return;
+                    }
+                }
                 if (s.ReachTiles > 0 && e.Button.IsActionButton())
                 {
                     bool done = false;
@@ -413,14 +497,25 @@ namespace ValleyTools
                 return;
             }
 
-            int x = menu.xPositionOnScreen - 84;
-            if (x < 8)
-                x = 8;
-            this.gameMenuButton = new Rectangle(x, menu.yPositionOnScreen + 112, 72, 72);
+            // a tab at the end of the game menu's own tab row, like the vanilla tabs
+            int right = 0, top = menu.yPositionOnScreen + 16;
+            foreach (var tab in menu.tabs)
+            {
+                if (tab.bounds.Right > right)
+                {
+                    right = tab.bounds.Right;
+                    top = tab.bounds.Y;
+                }
+            }
+            if (right == 0)
+                right = menu.xPositionOnScreen + menu.width - 128;
+            this.gameMenuButton = new Rectangle(right + 4, top, 64, 64);
             var b = e.SpriteBatch;
             bool hover = this.gameMenuButton.Contains(Game1.getMouseX(true), Game1.getMouseY(true));
-            Ui.Panel(b, this.gameMenuButton, hover ? Color.Wheat : Color.White);
-            Ui.IconAt(b, "logo", this.gameMenuButton.X + 12, this.gameMenuButton.Y + 12, 48);
+            int lift = hover ? -4 : 0;
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(384, 373, 18, 18),
+                this.gameMenuButton.X, this.gameMenuButton.Y + lift, 64, 64, hover ? Color.Wheat : Color.White, 4f, false);
+            Ui.IconAt(b, "logo", this.gameMenuButton.X + 10, this.gameMenuButton.Y + 10 + lift, 44);
             if (hover)
                 IClickableMenu.drawHoverText(b, $"Stardew G-Core ({this.Config.OpenMenuKey})", Game1.smallFont);
             menu.drawMouse(b);

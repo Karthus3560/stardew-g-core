@@ -312,7 +312,7 @@ namespace ValleyTools.Features
                 + "Without bait they only empty them.",
                 "junimo crab pot bait trap fishing catch", hostOnly: true, icon: IconOr("crabpot", "fish"));
 
-            yield return new HeaderOption("Work area");
+            yield return new HeaderOption("Work area & delivery");
             yield return new ChoiceOption(AreaKey, "Work area", AreaNames, () => (int)WorkArea, v => Set(AreaKey, v))
             {
                 Icon = "reach",
@@ -331,7 +331,6 @@ namespace ValleyTools.Features
                 Keywords = "junimo mark area corner rectangle",
             };
 
-            yield return new HeaderOption("Delivery");
             yield return Toggle(ChestKey, "Deliver to harvest chest",
                 "Put what the crew collects into the Farm page's harvest chest instead of your bag. Falls back to your bag when it's full. "
                 + "Crab pot bait is also taken from the chest first.",

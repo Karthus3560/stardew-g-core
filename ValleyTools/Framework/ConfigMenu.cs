@@ -32,10 +32,15 @@ namespace ValleyTools.Framework
                 C().OpenMenuKey = fresh.OpenMenuKey;
                 C().ShockwaveKey = fresh.ShockwaveKey;
                 C().DashKey = fresh.DashKey;
+                C().JumpKey = fresh.JumpKey;
                 C().CursorTeleportKey = fresh.CursorTeleportKey;
                 C().HorseKey = fresh.HorseKey;
+                C().StashKey = fresh.StashKey;
+                C().MinecartKey = fresh.MinecartKey;
                 C().ShowGameMenuButton = fresh.ShowGameMenuButton;
                 C().RememberLastPage = fresh.RememberLastPage;
+                C().MenuTheme = fresh.MenuTheme;
+                C().MenuAnimations = fresh.MenuAnimations;
                 C().Title = new TitleOptions();
             }, save: mod.SaveConfig);
 
@@ -44,13 +49,22 @@ namespace ValleyTools.Framework
             api.AddKeybindList(m, () => C().OpenMenuKey, v => C().OpenMenuKey = v, () => T("Open menu key"));
             api.AddKeybindList(m, () => C().ShockwaveKey, v => C().ShockwaveKey = v, () => T("Shockwave key"));
             api.AddKeybindList(m, () => C().DashKey, v => C().DashKey = v, () => T("Dash key"));
+            api.AddKeybindList(m, () => C().JumpKey, v => C().JumpKey = v, () => T("Jump key"));
             api.AddKeybindList(m, () => C().CursorTeleportKey, v => C().CursorTeleportKey = v, () => T("Teleport-to-cursor key"));
             api.AddKeybindList(m, () => C().HorseKey, v => C().HorseKey = v, () => T("Horse whistle key"));
+            api.AddKeybindList(m, () => C().StashKey, v => C().StashKey = v, () => T("Stash to chests key"));
+            api.AddKeybindList(m, () => C().MinecartKey, v => C().MinecartKey = v, () => T("Minecart key"));
 
             api.AddSectionTitle(m, () => T("Menu"));
             api.AddBoolOption(m, () => C().ShowGameMenuButton, v => C().ShowGameMenuButton = v, () => T("Button in game menu"),
                 () => T("A Stardew G-Core button in the game's own menu."));
             api.AddBoolOption(m, () => C().RememberLastPage, v => C().RememberLastPage = v, () => T("Remember last page"));
+            string[] themes = { "0", "1" };
+            string[] themeNames = { "Classic", "Book" };
+            api.AddTextOption(m, () => Math.Clamp(C().MenuTheme, 0, 1).ToString(), v => C().MenuTheme = int.Parse(v), () => T("Menu style"),
+                () => T("Classic is the game-style window; Book shows the menu as an open almanac."), themes, v => T(themeNames[int.Parse(v)]));
+            api.AddBoolOption(m, () => C().MenuAnimations, v => C().MenuAnimations = v, () => T("Page-turn animation"),
+                () => T("Play a short page turn when you switch pages (Book style only)."));
 
             api.AddSectionTitle(m, () => T("Title screen"));
             api.AddBoolOption(m, () => C().Title.SkipIntro, v => C().Title.SkipIntro = v, () => T("Skip the intro"),

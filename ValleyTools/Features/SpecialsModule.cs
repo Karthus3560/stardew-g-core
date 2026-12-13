@@ -17,6 +17,7 @@ namespace ValleyTools.Features
     internal sealed partial class SpecialsModule : FeatureModule
     {
         public override string Id => "specials";
+        public override bool HasPage => false; // rows live on Time & Weather, Tools & Reach, Combat, Farm and Info & View
         public override string Name => "Specials";
         public override string Icon => "crown";
 
@@ -134,27 +135,57 @@ namespace ValleyTools.Features
 
         /// <summary>The spirit altar's "very happy spirits" value: above any natural roll (max 0.1), shown as the best TV fortune.</summary>
         private const double LuckyValue = 0.12;
-        /// <summary>Today's natural roll while lucky day holds the luck at the top, so switching off gives it back.</summary>
+        /// <summary>Slider positions (0 = off) and the daily luck each one holds. Saved values: 0 off, 1 max (the old toggle's "on"), 2.. the other steps.</summary>
+        private static readonly string[] LuckNames = { "Off", "Very unlucky", "Unlucky", "Neutral", "Lucky", "Very lucky", "Max" };
+        private static readonly double[] LuckValues = { 0, -0.1, -0.05, 0, 0.05, 0.1, LuckyValue };
+        /// <summary>Today's natural roll while lucky day holds the luck, so switching off gives it back.</summary>
         private double? luckBefore;
+        /// <summary>The luck value this module last wrote (only restored if nobody else changed it since).</summary>
+        private double? luckApplied;
+
+        /// <summary>Slider position (0..6) from the saved value; saved 1 is "max" so old saves keep max luck.</summary>
+        private static int LuckPosition()
+        {
+            int saved = Val(LuckKey);
+            if (saved <= 0)
+                return 0;
+            if (saved == 1)
+                return LuckNames.Length - 1;
+            return Math.Clamp(saved - 1, 1, LuckNames.Length - 2);
+        }
+
+        private static void SetLuckPosition(int position)
+        {
+            if (position <= 0)
+                Set(LuckKey, 0);
+            else if (position >= LuckNames.Length - 1)
+                Set(LuckKey, 1);
+            else
+                Set(LuckKey, position + 1);
+        }
 
         private void UpdateLuck()
         {
             if (!Game1.IsMasterGame || Game1.player?.team == null)
                 return;
             var shared = Game1.player.team.sharedDailyLuck; // what Farmer.DailyLuck, the TV and luck rolls read
-            if (On(LuckKey))
+            int position = LuckPosition();
+            if (position > 0)
             {
-                if (shared.Value != LuckyValue)
+                double target = LuckValues[position];
+                if (shared.Value != target)
                 {
                     this.luckBefore ??= shared.Value;
-                    shared.Value = LuckyValue;
+                    shared.Value = target;
                 }
+                this.luckApplied = target;
             }
             else if (this.luckBefore.HasValue)
             {
-                if (shared.Value == LuckyValue)
+                if (this.luckApplied.HasValue && shared.Value == this.luckApplied.Value)
                     shared.Value = this.luckBefore.Value;
                 this.luckBefore = null;
+                this.luckApplied = null;
             }
         }
 
@@ -337,9 +368,13 @@ namespace ValleyTools.Features
                 Keywords = "time clock rewind reset day",
             };
 
-            yield return Toggle(LuckKey, "Lucky day",
-                "Daily luck stays at the very top every day, for everyone on the farm. The fortune teller on TV agrees.",
-                "luck fortune tv spirits lucky", hostOnly: true, icon: "luckyday");
+            yield return new SliderOption(LuckKey, "Lucky day", 0, LuckNames.Length - 1, LuckPosition, SetLuckPosition, v => LuckNames[Math.Clamp(v, 0, LuckNames.Length - 1)])
+            {
+                Description = "Holds today's daily luck at the chosen level every day, for everyone on the farm (Max is above any natural roll). The fortune teller on TV agrees.",
+                Keywords = "luck fortune tv spirits lucky unlucky daily",
+                HostOnly = true,
+                Icon = "luckyday",
+            };
 
             yield return new HeaderOption("Powers");
             yield return Slider(GoldenKey, "Golden touch", 0, 20, 0, v => v == 0 ? "Off" : $"{v * 5}%",

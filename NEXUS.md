@@ -6,17 +6,17 @@
 
 **Name:** Stardew G-Core
 **Category:** Cheats
-**Short description:** An all-in-one in-game toolbox (F7): cheats, a Junimo crew that farms and fishes for you, hire villagers to work by your side, teleports, checklists and more, all in Stardew's own style.
+**Short description:** An all-in-one in-game toolbox (F7): cheats, a Junimo crew that farms and fishes for you, teleports, checklists and more, all in Stardew's own style.
 
 ## Description
-Stardew G-Core is a cheat and helper menu that looks like it belongs in the game. Press **F7** (or click the button next to the pause menu).
+Stardew G-Core is a cheat and helper menu that looks like it belongs in the game. Press **F7** (or click the G-Core tab in the game's Esc menu).
 
 **Highlights**
-- **Cheats on every page:** infinite energy and health, speed, time and weather, tool powers, combat, movement, items, cooking, friendship, animals and more. Search every option, pin favourites, save presets, or give any toggle its own hotkey.
-- **Junimo crew:** up to 10 Junimos follow you, water, harvest, forage and fish with their own little rods. They can even build a starter farm from a layout you pick on the map.
-- **Hire Help:** hire up to 3 villagers by the hour or for the day. Willy fishes, Clint mines, Abigail fights, Robin chops trees, Harvey patches you up. Strangers introduce themselves on the first job, everyone talks in their own voice, and they level up (1–10) the more they work for you.
-- **Teleport** anywhere with a live map preview, waypoints, and early unlocks.
-- **What Am I Missing?** shows the fish, crops, items and events you can still get this season.
+- **A catalogue by tab:** the page lists every tab of the menu in order (Player, Time & Weather, Tools & Reach, Combat, Movement, Teleport, Progress, Info & View, Junimos, Shops, What Am I Missing?, then Farm, Villagers, Animals, Fishing, Mines, Monsters, Items, Machines, Cooking & Crafting, Bundles, Settings), with every option and what it does.
+- **New in 1.5:** a second menu style (Book: an almanac with ribbon tabs and page turns), a G-Core tab in the Esc menu, a bigger window, search that shows where each result lives, a Machines tab, flavored items in the spawner, and many new farm, animal, mines, combat, player, chest, villager and fishing options.
+- **Search, favourites, hotkeys, presets and controller support** on every page.
+- **Junimo crew:** up to 10 Junimos follow you, clear, chop, mine, water, harvest and fish. They can also build a starter farm from a layout you pick on the map.
+- **Hiring helpers is now G Squad:** a separate mod (https://www.nexusmods.com/stardewvalley/mods/56913). With G Squad installed it appears as a tab in G-Core's menu, where Hire Help used to be. Helper levels carry over.
 - **Title screen Settings:** skip the intro, quiet title screen, and faster loading.
 
 **Requirements:** SMAPI 4.0+, Stardew Valley 1.6.15. Optional: Generic Mod Config Menu.
@@ -39,10 +39,10 @@ All menu text is in `i18n/default.json`. Copy it to your language (for example `
 - Thanks to Pathoschild for SMAPI and ConcernedApe for Stardew Valley.
 
 ## Screenshots (in `media/`)
-1. `01_title.png`: the Settings button on the title screen
-2. `02_title_settings.png`: title screen Settings
-3. `03_menu_player.png`: the Stardew G-Core menu
-4. `04_hire_help.png`: Hire Help with job icons and helper levels
+1. `showcase/menu_tour.gif` to `jump_over_house.gif`: four showcase GIFs at the top of the page (placeholder names, served from `docs/nexus/showcase/`; swap in the real file names)
+2. `01_title.png`: the Settings button on the title screen
+3. `02_title_settings.png`: title screen Settings
+4. `03_menu_player.png`: the Stardew G-Core menu (Classic style; add a Book style shot)
 5. `05_junimos.png`: Junimo crew settings
 6. `06_junimo_fishing.gif`: a Junimo fishing next to its fish chest
-7. `07_helper_intro.png`: a villager introducing themselves when hired
+7. `04_hire_help.png` and `07_helper_intro.png`: old Hire Help images, no longer used on the page (Hire Help is now G Squad)

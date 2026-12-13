@@ -21,6 +21,7 @@ namespace ValleyTools.Features
         public const string Xp = "xp";
         public const string AreaTools = "area-tools";
         public const string Scythe = "scythe";
+        public const string SkipGrass = "skip-grass";
         public const string Trees = "trees";
         public const string Clumps = "clumps";
         public const string GiantCrops = "giant-crops";
@@ -45,6 +46,7 @@ namespace ValleyTools.Features
             Try(Xp, () => h.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.gainExperience)), prefix: Hook(nameof(GainExperience_Prefix))));
             Try(AreaTools, () => h.Patch(AccessTools.Method(typeof(Tool), "tilesAffected"), postfix: Hook(nameof(TilesAffected_Postfix))));
             Try(Scythe, () => h.Patch(AccessTools.Method(typeof(MeleeWeapon), nameof(MeleeWeapon.DoDamage)), postfix: Hook(nameof(DoDamage_Postfix))));
+            Try(SkipGrass, () => h.Patch(AccessTools.Method(typeof(Grass), nameof(Grass.performToolAction)), prefix: Hook(nameof(Grass_Prefix))));
             Try(Trees, () => h.Patch(AccessTools.Method(typeof(Tree), nameof(Tree.performToolAction)), prefix: Hook(nameof(Tree_Prefix))));
             Try(Clumps, () => h.Patch(AccessTools.Method(typeof(ResourceClump), nameof(ResourceClump.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), postfix: Hook(nameof(Hardness_Postfix))));
             Try(GiantCrops, () => h.Patch(AccessTools.Method(typeof(GiantCrop), nameof(GiantCrop.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), postfix: Hook(nameof(Hardness_Postfix))));
@@ -142,6 +144,17 @@ namespace ValleyTools.Features
 
         private static void DoDamage_Postfix(MeleeWeapon __instance, GameLocation location, Farmer who)
             => Guard(Scythe, () => PowerFeatures.ScytheSweep(__instance, location, who));
+
+        /// <summary>"Scythe skips grass": the scythe's own swing (not only the sweep) leaves grass alone. Swords, bombs and other tools still cut it.</summary>
+        private static bool Grass_Prefix(Tool t, int explosion, ref bool __result)
+        {
+            bool skip = false;
+            Guard(SkipGrass, () => skip = explosion <= 0 && t is MeleeWeapon weapon && weapon.isScythe() && PowerFeatures.SkipGrassOn);
+            if (!skip)
+                return true;
+            __result = false;
+            return false;
+        }
 
         /************ one-hit trees + chain chop ************/
 

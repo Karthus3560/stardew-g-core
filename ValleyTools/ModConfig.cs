@@ -83,12 +83,19 @@ namespace ValleyTools
         public KeybindList OpenMenuKey { get; set; } = KeybindList.Parse("F7");
         public KeybindList ShockwaveKey { get; set; } = KeybindList.Parse("G");
         public KeybindList DashKey { get; set; } = KeybindList.Parse("Space");
+        public KeybindList JumpKey { get; set; } = KeybindList.Parse("J");
         public KeybindList CursorTeleportKey { get; set; } = KeybindList.Parse("MouseMiddle");
         public KeybindList HorseKey { get; set; } = KeybindList.Parse("H");
+        public KeybindList StashKey { get; set; } = KeybindList.Parse("K");
+        public KeybindList MinecartKey { get; set; } = new();
         /// <summary>Hotkeys that flip a toggle row on/off, keyed by option id.</summary>
         public Dictionary<string, KeybindList> ToggleHotkeys { get; set; } = new();
         public bool ShowGameMenuButton { get; set; } = true;
         public bool RememberLastPage { get; set; } = true;
+        /// <summary>The menu's look: 0 = Classic (the game-style window), 1 = Book (an open almanac).</summary>
+        public int MenuTheme { get; set; } = 0;
+        /// <summary>Play the page-turn animation when switching pages in the menu (Book style only).</summary>
+        public bool MenuAnimations { get; set; } = true;
         /// <summary>Whether the one-time "press F7" tip was shown.</summary>
         public bool ShownWelcome { get; set; }
         public string LastPage { get; set; } = "player";

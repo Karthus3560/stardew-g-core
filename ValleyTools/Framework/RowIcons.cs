@@ -34,6 +34,8 @@ namespace ValleyTools.Framework
             ["tools.infwater"] = "infwater",
             ["tools.scythe"] = "scythe",
             ["tools.scytheall"] = "wheat",
+            ["tools.skipgrass"] = "scytheskipgrass",
+            ["tools.dignohoe"] = "dignohoe",
             ["tools.onehit"] = "boulder",
             ["tools.tier"] = "iridium",
             ["tools.chain"] = "falltree",
@@ -62,6 +64,8 @@ namespace ValleyTools.Framework
             ["settings.key"] = "key",
             ["settings.gamebutton"] = "logo",
             ["settings.lastpage"] = "pin",
+            ["settings.theme"] = "recipebook",
+            ["settings.animations"] = "scroll",
             ["settings.reset"] = "recycle",
             ["settings.preset.new"] = "chest",
 
