@@ -9,8 +9,6 @@
 - In the mines and the volcano helpers work the whole level; they never walk through walls or trample rocks.
 
 ## 1.5.0 (G-Core)
-Includes 1.4.0 (it wasn't released on Nexus on its own).
-
 **Menu**
 - Two menu styles, switched in Settings: Classic, and the new Book style, an open almanac with bookmark-ribbon tabs and a page-turn animation. Each page scrolls on its own; Teleport shows a big map page and a grid of places.
 - Search results show the tab and section each one comes from, with its icon.
