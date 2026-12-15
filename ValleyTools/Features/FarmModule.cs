@@ -24,6 +24,7 @@ namespace ValleyTools.Features
         private const string SprinklerBonus = "farm.sprinkler";
         private const string InstantBuild = "farm.instantbuild";
         internal const string Quality = "farm.quality";
+        internal const string FruitQuality = "farm.fruitquality";
         private const string CraftFromChests = "farm.craftchests";
         private const string NoCrows = "farm.nocrows";
         private const string AnySeason = "farm.anyseason";
@@ -71,6 +72,9 @@ namespace ValleyTools.Features
                 harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetHarvestSpawnedObjectQuality)),
                     postfix: new HarmonyMethod(typeof(FarmModule), nameof(ForageQuality_Postfix)));
             });
+            this.TryPatch(FruitQuality, () => harmony.Patch(
+                AccessTools.Method(typeof(FruitTree), nameof(FruitTree.TryAddFruit)),
+                postfix: new HarmonyMethod(typeof(FarmModule), nameof(TryAddFruit_Postfix))));
             this.TryPatch(CraftFromChests, () => harmony.Patch(
                 AccessTools.Constructor(typeof(CraftingPage), new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(List<IInventory>) }),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(CraftingPage_Prefix))));
@@ -134,6 +138,20 @@ namespace ValleyTools.Features
                 result = FarmQuality.Boost(quality, step, Game1.random, data?.HarvestMinQuality ?? 0, data?.HarvestMaxQuality ?? SObject.bestQuality);
             });
             return result;
+        }
+
+        /// <summary>"Fruit tree quality": each new fruit gets the same extra rolls as Better quality, on top of the tree's age-based quality.</summary>
+        private static void TryAddFruit_Postfix(FruitTree __instance, bool __result)
+        {
+            int step = Val(FruitQuality);
+            if (!__result || step <= 0 || !Context.IsMainPlayer)
+                return;
+            Guard(instance, FruitQuality, () =>
+            {
+                var fruit = __instance.fruit;
+                if (fruit.Count > 0 && fruit[fruit.Count - 1] is SObject item)
+                    item.Quality = FarmQuality.Boost(item.Quality, step, Game1.random, 0, SObject.bestQuality);
+            });
         }
 
         private static void ForageQuality_Postfix(bool isForage, Vector2 tile, ref int __result)
@@ -209,13 +227,34 @@ namespace ValleyTools.Features
             yield return new ActionsOption("farm.grow", "Grow everything", Do("Grow now", () =>
             {
                 int n = FarmActions.GrowAll(On(GrowEverywhere));
-                FarmActions.Notify(n > 0 ? $"{n} crops and trees are ready to harvest." : "Nothing left to grow.");
+                FarmActions.Notify(n > 0 ? $"{n} crops, trees and bushes are ready to harvest." : "Nothing left to grow.");
             }, "leafrustle"))
             {
-                Description = "Every crop and fruit tree becomes ready to harvest. Fruit trees fill up with fruit when in season.",
-                Keywords = "instant grow crops fruit trees ripe",
+                Description = "Every crop, fruit tree and planted bush becomes ready to harvest, in the ground and in garden pots or modded planters. Fruit trees fill up with fruit, and tea and modded bushes (Cornucopia and the like) grow up and bloom when in season. Wild berry bushes are left alone.",
+                Keywords = "instant grow crops fruit trees ripe tea bush pot planter cornucopia",
                 HostOnly = true,
                 Icon = "sprout",
+            };
+            yield return new ToggleOption("farm.grow.crops", "Grow: crops", () => Val("farm.grow.crops", 1) != 0, v => Set("farm.grow.crops", v))
+            {
+                Description = "Grow everything and Grow around me grow crops, in the ground and in garden pots. Turn off to grow only trees or bushes.",
+                Keywords = "grow crops only choose type",
+                HostOnly = true,
+                Icon = "growcrops",
+            };
+            yield return new ToggleOption("farm.grow.fruittrees", "Grow: fruit trees", () => Val("farm.grow.fruittrees", 1) != 0, v => Set("farm.grow.fruittrees", v))
+            {
+                Description = "Grow everything and Grow around me grow fruit trees to full size and fill them with fruit when in season.",
+                Keywords = "grow fruit trees only choose type",
+                HostOnly = true,
+                Icon = "growfruit",
+            };
+            yield return new ToggleOption("farm.grow.bushes", "Grow: bushes and planters", () => Val("farm.grow.bushes", 1) != 0, v => Set("farm.grow.bushes", v))
+            {
+                Description = "Grow everything and Grow around me grow tea bushes and modded bushes (Cornucopia and the like), in the ground and in garden pots or planters. Wild berry bushes are never touched.",
+                Keywords = "grow tea bush planter pot cornucopia only choose type",
+                HostOnly = true,
+                Icon = "bushgrow",
             };
             yield return new ToggleOption("farm.grow.trees", "Grow: wild trees too", () => Val("farm.grow.trees", 1) != 0, v => Set("farm.grow.trees", v))
             {
@@ -232,7 +271,7 @@ namespace ValleyTools.Features
                 FarmActions.Notify(n > 0 ? $"{n} plants grown around you." : "Nothing to grow nearby.");
             }, "leafrustle"))
             {
-                Description = "Only the crops and fruit trees within the radius below are grown.",
+                Description = "Only the plants within the radius below are grown. The Grow: switches above choose which kinds.",
                 Keywords = "instant grow nearby radius",
                 HostOnly = true,
                 Icon = "leaf",
@@ -265,6 +304,9 @@ namespace ValleyTools.Features
             yield return Slider(Quality, "Better quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
                 "Harvested crops and picked-up forage are more likely to come out silver, gold or iridium. Never guaranteed: even the top step still gives plenty of normal items.",
                 "quality silver gold iridium star crops forage harvest", icon: "iridium", available: () => this.IsPatched(Quality));
+            yield return Slider(FruitQuality, "Fruit tree quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
+                "New fruit on fruit trees gets extra chances to come out silver, gold or iridium, on top of the quality the tree's age already gives. Never guaranteed, like Better quality.",
+                "fruit tree quality silver gold iridium chance", hostOnly: true, icon: "fruitquality", available: () => this.IsPatched(FruitQuality));
 
             yield return new HeaderOption("Buildings");
             yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse).",

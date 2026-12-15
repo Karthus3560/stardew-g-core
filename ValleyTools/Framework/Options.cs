@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Menus;
 
 namespace ValleyTools.Framework
 {
@@ -555,6 +557,120 @@ namespace ValleyTools.Framework
                 return null;
             }
         }
+    }
+
+    /// <summary>A row with its own text box (e.g. Find villager). Click it to type; the menu sends keys to the one that is active.</summary>
+    internal sealed class TextInputOption : MenuOption
+    {
+        /// <summary>The text row that has the keyboard right now, if any.</summary>
+        public static TextInputOption? Active;
+
+        private readonly TextBox box;
+        private readonly Action<string> changed;
+        private readonly Action<string>? submit;
+        private readonly Action? next;
+        private string last;
+
+        public string Placeholder { get; init; } = "Type here";
+
+        public TextInputOption(string id, string label, string initial, Action<string> changed, Action<string>? submit = null, Action? next = null) : base(id, label)
+        {
+            this.box = new TextBox(Game1.content.Load<Texture2D>("LooseSprites\\textBox"), null, Game1.smallFont, Game1.textColor)
+            {
+                textLimit = 24,
+                Text = initial ?? "",
+            };
+            this.last = this.box.Text;
+            this.changed = changed;
+            this.submit = submit;
+            this.next = next;
+        }
+
+        public override bool Favouritable => false;
+        public bool IsActive => Active == this;
+
+        private Rectangle Box => this.Centered(this.ControlX, Math.Max(120, this.ControlRight - this.ControlX), 48);
+
+        protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
+        {
+            var r = this.Box;
+            this.box.X = r.X;
+            this.box.Y = r.Y;
+            this.box.Width = r.Width;
+            this.box.Draw(b);
+            if (string.IsNullOrEmpty(this.box.Text) && !this.box.Selected)
+                Ui.TextMid(b, Ui.Fit(Tr.T(this.Placeholder), r.Width - 24), r, 16, Ui.Disabled);
+        }
+
+        public override void OnClick(int x, int y)
+        {
+            if (this.Enabled)
+                this.Start();
+        }
+
+        public override bool QuickActivate()
+        {
+            return false;
+        }
+
+        public void Start()
+        {
+            if (Active != null && Active != this)
+                Active.Stop();
+            Active = this;
+            this.box.Selected = true;
+            Game1.playSound("smallSelect");
+        }
+
+        public void Stop()
+        {
+            if (Active == this)
+                Active = null;
+            this.box.Selected = false;
+        }
+
+        /// <summary>A key pressed while this row is typing. Letters go to the text box on their own.</summary>
+        public void Key(Keys key)
+        {
+            switch (key)
+            {
+                case Keys.Escape:
+                    this.Stop();
+                    break;
+                case Keys.Tab:
+                    this.next?.Invoke();
+                    break;
+                case Keys.Enter:
+                    this.Stop();
+                    this.submit?.Invoke(this.box.Text ?? "");
+                    break;
+            }
+        }
+
+        /// <summary>Called every frame by the menu while this row is active.</summary>
+        public void Update()
+        {
+            if (Game1.options.gamepadControls)
+            {
+                // the on-screen keyboard owns the input; when it closes, typing is over
+                if (!this.box.Selected && Game1.textEntry == null)
+                    this.Stop();
+            }
+            else if (!this.box.Selected || Game1.keyboardDispatcher.Subscriber != this.box)
+            {
+                // something in the game's click handling can drop the keyboard subscriber; take it back
+                this.box.Selected = false;
+                this.box.Selected = true;
+            }
+            string text = this.box.Text ?? "";
+            if (text != this.last)
+            {
+                this.last = text;
+                this.changed(text);
+            }
+        }
+
+        public override Point FocusPoint => this.Box.Center;
     }
 
     /// <summary>A row of buttons.</summary>

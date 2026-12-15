@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using StardewValley.Menus;
+using StardewValley.SpecialOrders;
+
+namespace ValleyTools.Framework
+{
+    /// <summary>
+    /// A column of round buttons down the left side of the game menu: Stardew G-Core first, then the boards
+    /// you'd otherwise walk to town for (calendar, Help Wanted, Special Orders, Mr. Qi's orders once unlocked).
+    /// Closing a board brings you back to the game menu tab you came from.
+    /// </summary>
+    internal static class MenuSidebar
+    {
+        internal sealed record Button(string Id, string Icon, string Fallback, string Tip, Action Open);
+
+        private static readonly List<(Rectangle Bounds, Button Button)> laidOut = new();
+
+        /// <summary>The buttons to show right now.</summary>
+        private static IEnumerable<Button> Buttons(bool gcore, bool boards, Action openGCore, string gcoreTip)
+        {
+            if (gcore)
+                yield return new Button("gcore", "logo", "logo", gcoreTip, openGCore);
+            if (!boards)
+                yield break;
+            yield return new Button("calendar", "sb_calendar", "billboard", "Calendar", () => OpenBoard(() => new Billboard(false)));
+            yield return new Button("helpwanted", "sb_helpwanted", "billboard", "Help Wanted", () => OpenBoard(() => new Billboard(true)));
+            if (SpecialOrder.IsSpecialOrdersBoardUnlocked())
+                yield return new Button("orders", "sb_orders", "billboard", "Special Orders", () => OpenBoard(() => new SpecialOrdersBoard()));
+            if (Game1.netWorldState.Value.GoldenWalnutsFound >= 100)
+                yield return new Button("qi", "sb_qi", "billboard", "Mr. Qi's Special Orders", () => OpenBoard(() => new SpecialOrdersBoard("Qi")));
+        }
+
+        /// <summary>Open a board over the game menu; closing it returns to the same tab.</summary>
+        private static void OpenBoard(Func<IClickableMenu> make)
+        {
+            int tab = (Game1.activeClickableMenu as GameMenu)?.currentTab ?? 0;
+            var board = make();
+            board.exitFunction = () => Game1.activeClickableMenu = new GameMenu(tab, playOpeningSound: false);
+            Game1.activeClickableMenu = board;
+            Game1.playSound("bigSelect");
+        }
+
+        public static void Draw(SpriteBatch b, GameMenu menu, bool gcore, bool boards, Action openGCore, string gcoreTip)
+        {
+            laidOut.Clear();
+            const int size = 76, gap = 10;
+            int x = menu.xPositionOnScreen - size - 20;
+            bool right = x < 4; // narrow screens: use the right side instead
+            if (right)
+                x = menu.xPositionOnScreen + menu.width + 20;
+            int y = menu.yPositionOnScreen + 96;
+            int mx = Game1.getMouseX(true), my = Game1.getMouseY(true);
+            string? tip = null;
+
+            foreach (var button in Buttons(gcore, boards, openGCore, gcoreTip))
+            {
+                var r = new Rectangle(x, y, size, size);
+                laidOut.Add((r, button));
+                bool hover = r.Contains(mx, my);
+                int nudge = hover ? (right ? 4 : -4) : 0;
+                IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(384, 373, 18, 18),
+                    r.X + nudge, r.Y, size, size, hover ? Color.Wheat : Color.White, 4f, false);
+                string icon = ModEntry.Instance.Icons.ContainsKey(button.Icon) ? button.Icon : button.Fallback;
+                Ui.IconAt(b, icon, r.X + 7 + nudge, r.Y + 7, size - 14);
+                if (hover)
+                    tip = button.Tip;
+                y += size + gap;
+            }
+            if (tip != null)
+                IClickableMenu.drawHoverText(b, tip, Game1.smallFont);
+        }
+
+        /// <summary>A click on one of the buttons: runs it and says so.</summary>
+        public static bool Click(int mx, int my)
+        {
+            foreach (var (bounds, button) in laidOut)
+            {
+                if (bounds.Contains(mx, my))
+                {
+                    button.Open();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static void Clear() => laidOut.Clear();
+    }
+}

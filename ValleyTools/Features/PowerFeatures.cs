@@ -84,6 +84,8 @@ namespace ValleyTools.Features
                         grew = true;
                         continue;
                     }
+                    if (!FarmActions.GrowCrops)
+                        continue;
                     var dirt = location.GetHoeDirtAtTile(tile);
                     if (dirt?.crop == null || dirt.crop.dead.Value || dirt.readyForHarvest())
                         continue;

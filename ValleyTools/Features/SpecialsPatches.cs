@@ -320,12 +320,30 @@ namespace ValleyTools.Features
                 return;
 
             int radius = Math.Clamp(Val(BurstKey), 0, 4);
+            int shape = Math.Clamp(Val(BurstShapeKey), 0, 2); // 0 auto (trellis crops in a line), 1 square, 2 line
+            bool line = shape == 2 || (shape == 0 && origin.crop?.raisedSeeds.Value == true);
             var tiles = new List<Vector2>();
-            for (int x = -radius; x <= radius; x++)
-                for (int y = -radius; y <= radius; y++)
-                    if (x != 0 || y != 0)
-                        tiles.Add(center + new Vector2(x, y));
-            tiles.Sort((a, b) => Vector2.DistanceSquared(a, center).CompareTo(Vector2.DistanceSquared(b, center)));
+            if (line)
+            {
+                // follow the row away from the player: as many tiles as the square would cover, stopping at the first gap
+                Vector2 step = LineDirection(who, center);
+                int max = (radius * 2 + 1) * (radius * 2 + 1) - 1;
+                for (int i = 1; i <= max; i++)
+                {
+                    var t = center + step * i;
+                    if (!location.terrainFeatures.TryGetValue(t, out var f) || f is not HoeDirt d || d.crop != null || location.objects.ContainsKey(t))
+                        break;
+                    tiles.Add(t);
+                }
+            }
+            else
+            {
+                for (int x = -radius; x <= radius; x++)
+                    for (int y = -radius; y <= radius; y++)
+                        if (x != 0 || y != 0)
+                            tiles.Add(center + new Vector2(x, y));
+                tiles.Sort((a, b) => Vector2.DistanceSquared(a, center).CompareTo(Vector2.DistanceSquared(b, center)));
+            }
 
             foreach (var tile in tiles)
             {
@@ -342,6 +360,24 @@ namespace ValleyTools.Features
                 if (dirt.plant(seedId, who, false))
                     seed.Stack--;
             }
+        }
+
+        /// <summary>Which way a planted line runs: from the player toward the planted tile when they line up, otherwise the way the player faces.</summary>
+        private static Vector2 LineDirection(Farmer who, Vector2 planted)
+        {
+            var me = who.Tile;
+            float dx = planted.X - me.X, dy = planted.Y - me.Y;
+            if (dx != 0 && dy == 0)
+                return new Vector2(Math.Sign(dx), 0);
+            if (dy != 0 && dx == 0)
+                return new Vector2(0, Math.Sign(dy));
+            return who.FacingDirection switch
+            {
+                0 => new Vector2(0, -1),
+                1 => new Vector2(1, 0),
+                3 => new Vector2(-1, 0),
+                _ => new Vector2(0, 1),
+            };
         }
     }
 }

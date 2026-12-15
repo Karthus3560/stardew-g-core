@@ -40,6 +40,7 @@ namespace ValleyTools.Framework
 
             // Tools & Reach (the old Reach & Aura page is merged in)
             new("specials", "specials.seedburst", "tools", "Area tools"),
+            new("specials", "specials.seedburstshape", "tools", "Area tools"),
             new("reach", "reach.", "tools", "Reach & auras", Before: "Convenience"),
             new("farm", "farm.instanttools", "tools", "Upgrades"),
 
@@ -73,6 +74,8 @@ namespace ValleyTools.Framework
             // Villagers (the old Friends page) gets the villager controls from World
             new("friends", "friends.mapvillagers", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.none", "friends", "Find & control", Before: "Villagers"),
+            new("world", "world.find", "friends", "Find & control", Before: "Villagers"),
+            new("world", "world.find", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.pick", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.npc", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.freeze", "friends", "Find & control", Before: "Villagers"),
@@ -94,6 +97,11 @@ namespace ValleyTools.Framework
             new("farmextras", "farm.fences", "farm", "Buildings"),
             new("farmextras", "animals.growup", "animals", "Herd"),
             new("farmextras", "animals.births", "animals", "Herd"),
+
+            // small chores (page-less ChoresModule)
+            new("chores", "tools.freemiss", "tools", "Convenience"),
+            new("chores", "farm.autogates", "farm", "Buildings"),
+            new("chores", "animals.autodoors", "animals", "Herd"),
 
             // mines and combat extras (page-less MinesCombatExtras)
             new("minescombat", "mines.xray", "mines", "Digging & loot"),

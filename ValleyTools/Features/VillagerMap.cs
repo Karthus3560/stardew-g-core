@@ -14,6 +14,12 @@ namespace ValleyTools.Features
     internal sealed partial class FriendsModule
     {
         private const string MapVillagers = "friends.mapvillagers";
+        private const string MapMarks = "friends.mapmarks";
+
+        private static bool MapMarksOn => Val(MapMarks, 1) != 0;
+
+        /// <summary>Villagers a daily quest in the journal is for, read when the markers refresh.</summary>
+        private static readonly HashSet<string> questTargets = new();
 
         /// <summary>Ticks between position updates while the map is open.</summary>
         private const int MapRefreshTicks = 30;
@@ -41,6 +47,15 @@ namespace ValleyTools.Features
                 postfix: new HarmonyMethod(typeof(FriendsModule), nameof(MapPage_Draw_Postfix))));
         }
 
+        private ToggleOption MapMarksRow()
+            => new(MapMarks, "Talk, birthday and quest marks", () => Val(MapMarks, 1) != 0, v => Set(MapMarks, v))
+            {
+                Description = "On the map, villagers you've already talked to today turn grey with a little check, so you can see who's left. A cake marks a birthday, and a gold ! the villager your quest is for. Point at a head for details.",
+                Keywords = "map talked today grey birthday quest marker villager head",
+                Icon = "mapmarks",
+                Available = () => On(MapVillagers),
+            };
+
         private ToggleOption VillagerMapRow()
             => Toggle(MapVillagers, "Villagers on the map", "Open the map to see where every villager is right now. Point at a head to see the name.",
                 "map where find npc location track world", icon: "villagermap", available: () => this.IsPatched(MapVillagers));
@@ -61,7 +76,7 @@ namespace ValleyTools.Features
                 {
                     var box = MarkerBox(__instance, marker);
                     if (box.Contains(mx, my))
-                        (names ??= new List<string>()).Add(marker.Npc.displayName);
+                        (names ??= new List<string>()).Add(MarkerTip(marker.Npc));
                 }
                 if (names != null)
                 {
@@ -89,11 +104,65 @@ namespace ValleyTools.Features
                     // soft shadow so heads stand out on busy map art
                     b.Draw(Game1.shadowTexture, new Vector2(box.Center.X, box.Bottom - 2), Game1.shadowTexture.Bounds, Color.White * 0.6f,
                         0f, new Vector2(Game1.shadowTexture.Bounds.Center.X, Game1.shadowTexture.Bounds.Center.Y), 2f, SpriteEffects.None, 1f);
-                    b.Draw(tex, box, src, Color.White);
+                    bool marks = MapMarksOn;
+                    bool talked = marks && Talked(npc);
+                    // talked to today: faded and grey, with a small check, so the ones left stand out
+                    b.Draw(tex, box, src, talked ? Color.Gray * 0.7f : Color.White);
+                    if (!marks)
+                        continue;
+                    if (talked)
+                        b.Draw(Game1.mouseCursors, new Rectangle(box.Right - 12, box.Bottom - 12, 18, 18), OptionsCheckbox.sourceRectChecked, Color.White);
+                    if (npc.isBirthday() && ModEntry.Instance.Icons.ContainsKey("birthdaycake"))
+                        Ui.IconAt(b, "birthdaycake", box.Left - 8, box.Top - 8, 20);
+                    if (questTargets.Contains(npc.Name))
+                    {
+                        // the game's own quest "!" bobbing over the head
+                        float bob = (float)Math.Sin(Game1.currentGameTime.TotalGameTime.TotalSeconds * 4) * 2f;
+                        b.Draw(Game1.mouseCursors, new Rectangle(box.Center.X - 5, box.Top - 26 + (int)bob, 10, 28), new Rectangle(403, 496, 5, 14), Color.White);
+                    }
                 }
                 if (hoveredNames != null)
                     IClickableMenu.drawHoverText(b, hoveredNames, Game1.smallFont);
             });
+        }
+
+        private static bool Talked(NPC npc)
+            => Game1.player.friendshipData.TryGetValue(npc.Name, out var f) && f.TalkedToToday;
+
+        /// <summary>The name, plus a line for each mark.</summary>
+        private static string MarkerTip(NPC npc)
+        {
+            if (!MapMarksOn)
+                return npc.displayName;
+            string tip = npc.displayName;
+            if (npc.isBirthday())
+                tip += " - birthday today!";
+            if (questTargets.Contains(npc.Name))
+                tip += " - your quest";
+            else if (Talked(npc))
+                tip += " - talked today";
+            return tip;
+        }
+
+        private static void ReadQuestTargets()
+        {
+            questTargets.Clear();
+            foreach (var quest in Game1.player.questLog)
+            {
+                if (quest.completed.Value)
+                    continue;
+                string? who = quest switch
+                {
+                    StardewValley.Quests.ItemDeliveryQuest q => q.target.Value,
+                    StardewValley.Quests.FishingQuest q => q.target.Value,
+                    StardewValley.Quests.ResourceCollectionQuest q => q.target.Value,
+                    StardewValley.Quests.SlayMonsterQuest q => q.target.Value,
+                    StardewValley.Quests.LostItemQuest q => q.npcName.Value,
+                    _ => null,
+                };
+                if (!string.IsNullOrEmpty(who))
+                    questTargets.Add(who);
+            }
         }
 
         private static Rectangle MarkerBox(MapPage page, MapMarker marker)
@@ -107,6 +176,7 @@ namespace ValleyTools.Features
             markersPage = page;
             markersTick = Game1.ticks;
             mapMarkers.Clear();
+            ReadQuestTargets();
 
             var stack = new Dictionary<Point, int>();
             foreach (var npc in Villagers())

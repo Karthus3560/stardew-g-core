@@ -339,10 +339,43 @@ namespace ValleyTools.Features
             });
         }
 
-        /************ sprinkler and scarecrow ranges ************/
+        /************ ranges: sprinklers, scarecrows, bee houses, mushroom logs, bombs, Junimo huts ************/
 
-        private static readonly Color SprinklerColor = new(70, 150, 255);
-        private static readonly Color ScarecrowColor = new(255, 200, 60);
+        internal const string RangeBombs = "farm.ranges.bombs";
+        internal const string RangeDry = "farm.ranges.dry";
+
+        private enum RangeKind { None, Sprinkler, Scarecrow, BeeHouse, MushroomLog, Bomb, JunimoHut }
+
+        /// <summary>Each kind's cozy colour and the little marker drawn on its tiles.</summary>
+        private static (Color Color, string Glyph) Look(RangeKind kind) => kind switch
+        {
+            RangeKind.Sprinkler => (new Color(92, 172, 238), "tile_water"),
+            RangeKind.Scarecrow => (new Color(240, 190, 80), "tile_crow"),
+            RangeKind.BeeHouse => (new Color(250, 175, 205), "tile_bee"),
+            RangeKind.MushroomLog => (new Color(230, 120, 100), "tile_mushroom"),
+            RangeKind.Bomb => (new Color(255, 150, 60), "tile_boom"),
+            RangeKind.JunimoHut => (new Color(130, 205, 110), "tile_junimo"),
+            _ => (Color.White, ""),
+        };
+
+        private static readonly Color OverlapColor = new(236, 96, 120);
+
+        private static RangeKind KindOf(SObject? obj)
+        {
+            if (obj == null)
+                return RangeKind.None;
+            if (IsSprinkler(obj))
+                return RangeKind.Sprinkler;
+            if (obj.IsScarecrow())
+                return RangeKind.Scarecrow;
+            return obj.QualifiedItemId switch
+            {
+                "(BC)10" => RangeKind.BeeHouse,
+                "(BC)MushroomLog" => RangeKind.MushroomLog,
+                "(O)286" or "(O)287" or "(O)288" => Val(RangeBombs, 1) != 0 ? RangeKind.Bomb : RangeKind.None,
+                _ => RangeKind.None,
+            };
+        }
 
         public override void RenderedWorld(SpriteBatch b)
         {
@@ -350,84 +383,173 @@ namespace ValleyTools.Features
                 return;
 
             SObject? held = Game1.player.ActiveObject;
-            bool holdingSprinkler = held != null && IsSprinkler(held);
-            bool holdingScarecrow = held != null && !holdingSprinkler && held.IsScarecrow();
-
+            RangeKind heldKind = KindOf(held);
             Vector2 cursor = Game1.currentCursorTile;
             location.objects.TryGetValue(cursor, out var hovered);
-            if (hovered != null && !IsSprinkler(hovered) && !hovered.IsScarecrow())
-                hovered = null;
+            RangeKind hoveredKind = KindOf(hovered);
+            if (hoveredKind == RangeKind.Bomb)
+                hoveredKind = RangeKind.None;
+            var hut = location.getBuildingAt(cursor);
+            bool overHut = hut != null && hut.buildingType.Value == "Junimo Hut";
 
-            if (!holdingSprinkler && !holdingScarecrow && hovered == null)
+            if (heldKind == RangeKind.None && hoveredKind == RangeKind.None && !overHut)
                 return;
 
             var faint = new HashSet<Vector2>();
             var bright = new HashSet<Vector2>();
+            RangeKind kind;
 
-            // while holding one, show every placed one of the same kind, plus where the held one would reach
-            if (holdingSprinkler || holdingScarecrow)
+            if (heldKind != RangeKind.None)
             {
-                foreach (var pair in location.objects.Pairs)
+                // while holding one, show every placed one of the same kind, plus where the held one would reach
+                kind = heldKind;
+                if (kind != RangeKind.Bomb)
                 {
-                    if (holdingSprinkler ? IsSprinkler(pair.Value) : pair.Value.IsScarecrow())
-                        AddRange(faint, pair.Value, pair.Key);
+                    foreach (var pair in location.objects.Pairs)
+                    {
+                        if (KindOf(pair.Value) == kind)
+                            AddRange(faint, kind, pair.Value, pair.Key);
+                    }
                 }
                 var grab = Game1.GetPlacementGrabTile();
-                AddRange(bright, held!, new Vector2((int)grab.X, (int)grab.Y));
+                AddRange(bright, kind, held!, new Vector2((int)grab.X, (int)grab.Y));
             }
-            if (hovered != null)
-                AddRange(bright, hovered, cursor);
+            else if (hoveredKind != RangeKind.None)
+            {
+                // pointing at a placed one; hold Ctrl to see every other one of its kind too
+                kind = hoveredKind;
+                AddRange(bright, kind, hovered!, cursor);
+                if (Game1.oldKBState.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftControl) || Game1.oldKBState.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightControl))
+                {
+                    foreach (var pair in location.objects.Pairs)
+                    {
+                        if (pair.Key != cursor && KindOf(pair.Value) == kind)
+                            AddRange(faint, kind, pair.Value, pair.Key);
+                    }
+                }
+            }
+            else
+            {
+                kind = RangeKind.JunimoHut;
+                foreach (var building in location.buildings)
+                {
+                    if (building.buildingType.Value == "Junimo Hut")
+                        AddSquare(building == hut ? bright : faint, new Vector2(building.tileX.Value + 1, building.tileY.Value + 1), 8);
+                }
+            }
 
-            Color kindColor = holdingScarecrow || (!holdingSprinkler && hovered != null && !IsSprinkler(hovered)) ? ScarecrowColor : SprinklerColor;
+            var (color, glyph) = Look(kind);
+            bool overlapMatters = kind is RangeKind.Sprinkler or RangeKind.Scarecrow;
             var view = new Rectangle(-64, -64, Game1.viewport.Width + 128, Game1.viewport.Height + 128);
+
             foreach (var tile in faint)
             {
                 if (!bright.Contains(tile))
-                    DrawTile(b, tile, kindColor * 0.22f, view);
+                    DrawTile(b, tile, color, 0.5f, view);
             }
             foreach (var tile in bright)
-                DrawTile(b, tile, kindColor * 0.45f, view);
+            {
+                bool overlap = overlapMatters && faint.Contains(tile);
+                DrawTile(b, tile, overlap ? new Color(235, 60, 60) : color, 1f, view);
+                // a little marker on every other tile keeps it readable without covering the crops
+                if (overlap)
+                    DrawGlyph(b, tile, "tile_overlap", 22, 0.8f, view);
+                else if (((int)tile.X + (int)tile.Y) % 2 == 0)
+                    DrawGlyph(b, tile, glyph, 26, 0.75f, view);
+            }
+
+            // holding a sprinkler: tilled soil that nothing waters gets a grey drop, so gaps are easy to spot
+            if (heldKind == RangeKind.Sprinkler && Val(RangeDry, 1) != 0)
+            {
+                foreach (var pair in location.terrainFeatures.Pairs)
+                {
+                    if (pair.Value is HoeDirt && !faint.Contains(pair.Key) && !bright.Contains(pair.Key))
+                        DrawGlyph(b, pair.Key, "tile_water", 14, 0.55f, view, new Color(170, 170, 180));
+                }
+            }
         }
 
         private static bool IsSprinkler(SObject obj) => obj.IsSprinkler() && obj.GetModifiedRadiusForSprinkler() >= 0;
 
-        /// <summary>Tiles covered by a sprinkler (respects "Bigger sprinklers" and nozzles, both act on the game's radius) or a scarecrow.</summary>
-        private static void AddRange(HashSet<Vector2> tiles, SObject obj, Vector2 origin)
+        /// <summary>Tiles an item reaches from a spot, using the game's own rules where it has them.</summary>
+        private static void AddRange(HashSet<Vector2> tiles, RangeKind kind, SObject obj, Vector2 origin)
         {
-            if (IsSprinkler(obj))
+            switch (kind)
             {
-                int radius = obj.GetModifiedRadiusForSprinkler();
-                if (radius == 0)
-                {
-                    tiles.Add(origin + new Vector2(0, -1));
-                    tiles.Add(origin + new Vector2(0, 1));
-                    tiles.Add(origin + new Vector2(-1, 0));
-                    tiles.Add(origin + new Vector2(1, 0));
+                case RangeKind.Sprinkler:
+                    // respects "Bigger sprinklers" and nozzles, both act on the game's radius
+                    int radius = obj.GetModifiedRadiusForSprinkler();
+                    if (radius == 0)
+                    {
+                        tiles.Add(origin + new Vector2(0, -1));
+                        tiles.Add(origin + new Vector2(0, 1));
+                        tiles.Add(origin + new Vector2(-1, 0));
+                        tiles.Add(origin + new Vector2(1, 0));
+                        return;
+                    }
+                    AddSquare(tiles, origin, radius);
                     return;
-                }
-                for (int x = -radius; x <= radius; x++)
-                    for (int y = -radius; y <= radius; y++)
-                        tiles.Add(origin + new Vector2(x, y));
-                return;
-            }
-            if (obj.IsScarecrow())
-            {
-                // the game protects a tile when its distance to the scarecrow is below the radius
-                int radius = obj.GetRadiusForScarecrow();
-                for (int x = -radius; x <= radius; x++)
-                    for (int y = -radius; y <= radius; y++)
-                        if (Math.Sqrt(x * x + y * y) < radius)
-                            tiles.Add(origin + new Vector2(x, y));
+                case RangeKind.Scarecrow:
+                    // the game protects a tile when its distance to the scarecrow is below the radius
+                    AddCircle(tiles, origin, obj.GetRadiusForScarecrow() - 0.001);
+                    return;
+                case RangeKind.BeeHouse:
+                    // flowers count up to 5 steps away (the game walks outward tile by tile)
+                    for (int x = -5; x <= 5; x++)
+                        for (int y = -5; y <= 5; y++)
+                            if (Math.Abs(x) + Math.Abs(y) <= 5)
+                                tiles.Add(origin + new Vector2(x, y));
+                    return;
+                case RangeKind.MushroomLog:
+                    AddSquare(tiles, origin, 7);
+                    return;
+                case RangeKind.Bomb:
+                    double r = obj.QualifiedItemId switch { "(O)286" => 3.39, "(O)287" => 5.52, _ => 7.45 };
+                    AddCircle(tiles, origin, r);
+                    return;
             }
         }
 
-        private static void DrawTile(SpriteBatch b, Vector2 tile, Color color, Rectangle view)
+        private static void AddSquare(HashSet<Vector2> tiles, Vector2 origin, int radius)
+        {
+            for (int x = -radius; x <= radius; x++)
+                for (int y = -radius; y <= radius; y++)
+                    tiles.Add(origin + new Vector2(x, y));
+        }
+
+        private static void AddCircle(HashSet<Vector2> tiles, Vector2 origin, double radius)
+        {
+            int r = (int)Math.Ceiling(radius);
+            for (int x = -r; x <= r; x++)
+                for (int y = -r; y <= r; y++)
+                    if (Math.Sqrt(x * x + y * y) <= radius)
+                        tiles.Add(origin + new Vector2(x, y));
+        }
+
+        /// <summary>A clear framed square like the game's placement tile, in the kind's own colour: a see-through fill with a solid frame, so each tile stands out on any ground.</summary>
+        private static void DrawTile(SpriteBatch b, Vector2 tile, Color color, float alpha, Rectangle view)
         {
             Vector2 screen = Game1.GlobalToLocal(Game1.viewport, tile * 64f);
             if (!view.Contains((int)screen.X, (int)screen.Y))
                 return;
-            var r = new Rectangle((int)screen.X, (int)screen.Y, 64, 64);
-            Ui.Fill(b, new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), color);
+            int x = (int)screen.X, y = (int)screen.Y;
+            var fill = Color.Lerp(color, Color.White, 0.15f) * (0.42f * alpha);
+            var frame = Color.Lerp(color, Color.White, 0.35f) * (0.95f * alpha);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 4, y + 4, 56, 56), fill);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 4, y + 4, 56, 4), frame);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 4, y + 56, 56, 4), frame);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 4, y + 8, 4, 48), frame);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 56, y + 8, 4, 48), frame);
+        }
+
+        private static void DrawGlyph(SpriteBatch b, Vector2 tile, string glyph, int size, float alpha, Rectangle view, Color? tint = null)
+        {
+            if (glyph.Length == 0 || !Mod.Icons.ContainsKey(glyph))
+                return;
+            Vector2 screen = Game1.GlobalToLocal(Game1.viewport, tile * 64f);
+            if (!view.Contains((int)screen.X, (int)screen.Y))
+                return;
+            Ui.IconAt(b, glyph, (int)screen.X + (64 - size) / 2, (int)screen.Y + (64 - size) / 2, size, (tint ?? Color.White) * alpha);
         }
 
         /************ rows ************/
@@ -441,8 +563,22 @@ namespace ValleyTools.Features
                 "giant crop cauliflower melon pumpkin powdermelon chance", hostOnly: true, icon: "item:(O)276", available: () => this.IsPatched(GiantChance));
             yield return Toggle(AutoWater, "Auto-water every morning", "Every morning all tilled soil with a crop is watered, in every location, garden pots too.",
                 "water watering can sprinkler morning automatic pots", hostOnly: true, icon: "item:(T)WateringCan");
-            yield return Toggle(Ranges, "Show sprinkler and scarecrow ranges", "While you hold a sprinkler or scarecrow, or point at a placed one, the tiles it covers are highlighted. Includes Bigger sprinklers and nozzles.",
-                "sprinkler scarecrow range radius area overlay show coverage", icon: "farmranges");
+            yield return Toggle(Ranges, "Show ranges", "While you hold a sprinkler, scarecrow, bee house, mushroom log or bomb, or point at a placed one or a Junimo hut, the tiles it reaches light up in its own colour. When you hold one, the ones already placed show too (or hold Ctrl while pointing at one), and tiles two of them would cover turn red with a little x. Includes Bigger sprinklers and nozzles.",
+                "sprinkler scarecrow bee house honey flower mushroom log bomb junimo hut range radius area overlay show coverage", icon: "farmranges");
+            yield return new ToggleOption(RangeBombs, "Bomb blast area", () => Val(RangeBombs, 1) != 0, v => Set(RangeBombs, v))
+            {
+                Description = "While you hold a cherry bomb, bomb or mega bomb, shows what its blast will reach.",
+                Keywords = "bomb cherry mega blast explosion range",
+                Icon = "bombrange",
+                Available = () => On(Ranges),
+            };
+            yield return new ToggleOption(RangeDry, "Mark dry soil", () => Val(RangeDry, 1) != 0, v => Set(RangeDry, v))
+            {
+                Description = "While you hold a sprinkler, tilled soil that no sprinkler reaches gets a little grey drop, so you can see the gaps.",
+                Keywords = "sprinkler dry soil gap water missing",
+                Icon = "tile_water",
+                Available = () => On(Ranges),
+            };
             yield return Toggle(Fences, "Fences never decay", "Fences and gates keep their health and never break down.",
                 "fence gate decay break repair health", hostOnly: true, icon: "item:(O)298", available: () => this.IsPatched(Fences));
 

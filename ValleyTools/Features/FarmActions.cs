@@ -69,9 +69,9 @@ namespace ValleyTools.Features
                         continue;
                     try
                     {
-                        if (pair.Value is HoeDirt dirt && GrowCrop(dirt))
+                        if (pair.Value is HoeDirt dirt && GrowCrops && GrowCrop(dirt))
                             count++;
-                        else if (pair.Value is FruitTree tree && GrowTree(tree))
+                        else if (pair.Value is FruitTree tree && GrowFruitTrees && GrowTree(tree))
                             count++;
                         else if (pair.Value is Tree wild && GrowWildTrees && GrowWild(wild))
                             count++;
@@ -82,9 +82,28 @@ namespace ValleyTools.Features
                     }
                 }
 
+                // tea bushes and modded bushes (Cornucopia and other Custom Bush packs) planted in the ground
+                foreach (var feature in location.largeTerrainFeatures.ToArray())
+                {
+                    try
+                    {
+                        if (GrowBushes && feature is Bush bush && (inRange == null || inRange(bush.Tile)) && GrowBush(bush))
+                            count++;
+                    }
+                    catch (Exception ex)
+                    {
+                        Monitor.Log($"Skipped a bush at {location.NameOrUniqueName}: {ex.Message}", LogLevel.Trace);
+                    }
+                }
+
+                // garden pots and pot-like planters from other mods: their crop or bush
                 foreach (var pair in location.objects.Pairs.ToArray())
                 {
-                    if (pair.Value is IndoorPot pot && pot.hoeDirt.Value != null && (inRange == null || inRange(pair.Key)) && GrowCrop(pot.hoeDirt.Value))
+                    if (pair.Value is not IndoorPot pot || (inRange != null && !inRange(pair.Key)))
+                        continue;
+                    if (pot.hoeDirt.Value != null && GrowCrops && GrowCrop(pot.hoeDirt.Value))
+                        count++;
+                    if (pot.bush.Value != null && GrowBushes && GrowBush(pot.bush.Value))
                         count++;
                 }
             }
@@ -97,6 +116,12 @@ namespace ValleyTools.Features
 
         /// <summary>"Grow: wild trees too" (default on): oak, maple, pine, mahogany, mushroom, palm and modded trees grow up as well.</summary>
         internal static bool GrowWildTrees => ModEntry.Instance.Config.Cheats.Get("farm.grow.trees", 1) != 0;
+        /// <summary>"Grow: crops" (default on): crops in the ground and in garden pots.</summary>
+        internal static bool GrowCrops => ModEntry.Instance.Config.Cheats.Get("farm.grow.crops", 1) != 0;
+        /// <summary>"Grow: fruit trees" (default on).</summary>
+        internal static bool GrowFruitTrees => ModEntry.Instance.Config.Cheats.Get("farm.grow.fruittrees", 1) != 0;
+        /// <summary>"Grow: bushes and planters" (default on): tea and modded bushes, in the ground and in pots.</summary>
+        internal static bool GrowBushes => ModEntry.Instance.Config.Cheats.Get("farm.grow.bushes", 1) != 0;
 
         /// <summary>Grow a wild tree (seed or sapling) to a full tree. Stumps are left alone.</summary>
         internal static bool GrowWild(Tree tree)
@@ -105,6 +130,29 @@ namespace ValleyTools.Features
                 return false;
             tree.growthStage.Value = Tree.treeStage;
             return true;
+        }
+
+        /// <summary>Make a planted bush (tea, or a modded bush that works like one) full grown, and ready to pick if it's in season.
+        /// Wild berry bushes are left alone.</summary>
+        internal static bool GrowBush(Bush bush)
+        {
+            if (bush.size.Value != Bush.greenTeaBush)
+                return false;
+            bool changed = false;
+            int old = Game1.Date.TotalDays - 400; // older than any bush needs to be, modded ones included
+            if (bush.datePlanted.Value > old)
+            {
+                bush.datePlanted.Value = old;
+                changed = true;
+            }
+            if (bush.tileSheetOffset.Value == 0 && bush.inBloom())
+            {
+                bush.tileSheetOffset.Value = 1;
+                changed = true;
+            }
+            if (changed)
+                bush.setUpSourceRect();
+            return changed;
         }
 
         private static bool GrowCrop(HoeDirt dirt)

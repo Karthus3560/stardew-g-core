@@ -21,44 +21,6 @@ namespace ValleyTools.Features
         /// <summary>Note text per item (qualified id + quality), cached for the open menu.</summary>
         private readonly Dictionary<string, string> bundleNotes = new();
 
-        private void DrawBundleHint(SpriteBatch b)
-        {
-            var menu = Game1.activeClickableMenu;
-            if (menu == null || Game1.eventUp)
-                return;
-            Item? item = menu switch
-            {
-                GameMenu game => (game.GetCurrentPage() as InventoryPage)?.hoveredItem,
-                MenuWithInventory inv => inv.hoveredItem,
-                _ => null,
-            };
-            if (item == null)
-                return;
-
-            if (!ReferenceEquals(menu, this.bundleCacheMenu))
-                this.ReadBundleNeeds(menu);
-            if (this.bundleNeeds.Count == 0)
-                return;
-
-            string key = item.QualifiedItemId + "#" + item.Quality;
-            if (!this.bundleNotes.TryGetValue(key, out var note))
-                this.bundleNotes[key] = note = this.NoteFor(item);
-            if (note.Length == 0)
-                return;
-
-            // small box just above the cursor, so it never covers the game's own tooltip (which opens below-right)
-            var font = Game1.smallFont;
-            Vector2 size = font.MeasureString(note);
-            int width = (int)size.X + 32;
-            int height = (int)size.Y + 24;
-            int mx = Game1.getMouseX(), my = Game1.getMouseY();
-            int x = Math.Clamp(mx + 32, 0, Math.Max(0, Game1.uiViewport.Width - width));
-            int y = Math.Max(0, my - height - 8);
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), x, y, width, height, Color.White, 1f, drawShadow: true);
-            Utility.drawTextWithShadow(b, note, font, new Vector2(x + 16, y + 14), Game1.textColor);
-            menu.drawMouse(b);
-        }
-
         private void ReadBundleNeeds(IClickableMenu menu)
         {
             this.bundleCacheMenu = menu;

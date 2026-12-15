@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using StardewModdingAPI;
 using StardewValley;
@@ -11,8 +12,43 @@ namespace ValleyTools.Features
     {
         public static readonly float[] SpeedSteps = { 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f, 6f, 8f };
 
-        private static readonly string[] WeatherIds = { Game1.weather_sunny, Game1.weather_rain, Game1.weather_lightning, Game1.weather_debris, Game1.weather_snow, Game1.weather_green_rain };
-        private static readonly string[] WeatherNames = { "Sunny", "Rain", "Storm", "Windy", "Snow", "Green rain" };
+        private static readonly string[] VanillaWeatherIds = { Game1.weather_sunny, Game1.weather_rain, Game1.weather_lightning, Game1.weather_debris, Game1.weather_snow, Game1.weather_green_rain };
+        private static readonly string[] VanillaWeatherNames = { "Sunny", "Rain", "Storm", "Windy", "Snow", "Green rain" };
+
+        /// <summary>The game's weather, then any custom weather from mods built on Cloudy Skies (Weather Wonders' mist, heatwave and so on). Re-read when the menu is built.</summary>
+        private static string[] WeatherIds = VanillaWeatherIds;
+        private static string[] WeatherNames = VanillaWeatherNames;
+
+        /// <summary>For the gcore_weather command: list every weather, or set tomorrow's by id or name.</summary>
+        public static void WeatherCommand(string[] args, StardewModdingAPI.IMonitor monitor)
+        {
+            RefreshWeatherList();
+            if (args.Length == 0)
+            {
+                for (int i = 0; i < WeatherIds.Length; i++)
+                    monitor.Log($"{WeatherNames[i]} = {WeatherIds[i]}", LogLevel.Info);
+                monitor.Log($"Tomorrow: {Game1.weatherForTomorrow}", LogLevel.Info);
+                return;
+            }
+            string want = string.Join(" ", args);
+            int index = Array.FindIndex(WeatherIds, id => id.Equals(want, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+                index = Array.FindIndex(WeatherNames, n => n.Equals(want, StringComparison.OrdinalIgnoreCase));
+            if (index < 0 || !Context.IsWorldReady)
+            {
+                monitor.Log($"No weather called '{want}' (or no save loaded). Type gcore_weather to see them.", LogLevel.Warn);
+                return;
+            }
+            SetWeather(index);
+            monitor.Log($"Tomorrow's weather set to {WeatherNames[index]} ({WeatherIds[index]}).", LogLevel.Info);
+        }
+
+        private static void RefreshWeatherList()
+        {
+            var custom = Framework.CustomWeather.All();
+            WeatherIds = VanillaWeatherIds.Concat(custom.Select(c => c.Id)).ToArray();
+            WeatherNames = VanillaWeatherNames.Concat(custom.Select(c => c.Name)).ToArray();
+        }
         private static readonly string[] SeasonNames = { "Spring", "Summer", "Fall", "Winter" };
 
         private static double carry;
@@ -141,6 +177,7 @@ namespace ValleyTools.Features
                 return;
             planCheckedDay = today;
             planCheckedGame = Game1.uniqueIDForThisGame;
+            RefreshWeatherList(); // so a planned modded weather isn't dropped as unknown
             var plan = ReadPlan();
             WritePlan(plan); // drops days that have passed
             if (plan.TryGetValue(today + 1, out string? id))
@@ -246,11 +283,14 @@ namespace ValleyTools.Features
             };
 
             yield return new HeaderOption("Weather");
+            RefreshWeatherList();
+            bool modded = WeatherIds.Length > VanillaWeatherIds.Length;
             yield return new ChoiceOption("time.weather", "Tomorrow's weather", WeatherNames, WeatherIndex, SetWeather)
             {
                 HostOnly = true,
                 DynamicLabel = () => Context.IsWorldReady ? DateLabel(1) : "Tomorrow's weather",
-                Description = "Festivals and weddings still use their own weather.",
+                Description = "Festivals and weddings still use their own weather."
+                    + (modded ? " The choices after Green rain come from your weather mods (Weather Wonders and others built on Cloudy Skies)." : ""),
                 Keywords = "rain storm snow sun wind forecast plan",
             };
             if (Context.IsWorldReady)

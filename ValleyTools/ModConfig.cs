@@ -91,6 +91,9 @@ namespace ValleyTools
         /// <summary>Hotkeys that flip a toggle row on/off, keyed by option id.</summary>
         public Dictionary<string, KeybindList> ToggleHotkeys { get; set; } = new();
         public bool ShowGameMenuButton { get; set; } = true;
+
+        /// <summary>Calendar, Help Wanted and Special Orders buttons under the G-Core button in the game menu.</summary>
+        public bool ShowBoardButtons { get; set; } = true;
         public bool RememberLastPage { get; set; } = true;
         /// <summary>The menu's look: 0 = Classic (the game-style window), 1 = Book (an open almanac).</summary>
         public int MenuTheme { get; set; } = 0;
@@ -106,6 +109,9 @@ namespace ValleyTools
 
         /// <summary>Custom waypoints, keyed by save folder name.</summary>
         public Dictionary<string, List<Waypoint>> Waypoints { get; set; } = new();
+
+        /// <summary>Teleport arrival tiles the player chose for a location (by location name), used before G-Core's own guess. Same for every save.</summary>
+        public Dictionary<string, Waypoint> ArrivalSpots { get; set; } = new();
 
         /// <summary>Title screen settings (work before a save is loaded).</summary>
         public ValleyTools.Framework.TitleOptions Title { get; set; } = new();

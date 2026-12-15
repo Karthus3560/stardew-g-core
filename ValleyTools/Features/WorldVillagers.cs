@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Locations;
 
@@ -23,19 +24,112 @@ namespace ValleyTools.Features
         {
             var seen = new HashSet<string>();
             var list = new List<(string, string)>();
+            var where = new Dictionary<string, GameLocation>();
             Utility.ForEachVillager(npc =>
             {
-                if (npc.currentLocation != null && seen.Add(npc.Name))
-                    list.Add((npc.Name, string.IsNullOrWhiteSpace(npc.displayName) ? npc.Name : npc.displayName));
+                // skip villagers an expansion keeps out of sight until their story starts (SVE warp rooms, Ridgeside's hidden rooms)
+                // and placeholder ones with no name yet ("???")
+                if (npc.currentLocation == null || TeleportFeatures.IsBackstage(npc.currentLocation.NameOrUniqueName))
+                    return true;
+                string shown = string.IsNullOrWhiteSpace(npc.displayName) ? npc.Name : npc.displayName;
+                if (shown.Contains("???") || shown.Contains("no translation"))
+                    return true;
+                if (seen.Add(npc.Name))
+                {
+                    list.Add((npc.Name, shown));
+                    where[npc.Name] = npc.currentLocation;
+                }
                 return true;
             });
+            // two villagers with the same name (SVE's own Marlon, Gunther or Dwarf next to the game's):
+            // the expansion's copy shows its longer id ("Gunther Silvian", "Marlon Fay"), and any still alike get where they are
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var twice = list.GroupBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var (id, shown) = list[i];
+                    if (!twice.Contains(shown))
+                        continue;
+                    if (pass == 0 && !string.Equals(id, shown, StringComparison.OrdinalIgnoreCase))
+                        list[i] = (id, TeleportFeatures.Prettify(id));
+                    else if (pass == 1)
+                        list[i] = (id, $"{shown} ({TeleportFeatures.SafeName(where[id])})");
+                }
+            }
             cache = list.OrderBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
             return cache;
+        }
+
+        /************ search ************/
+
+        /// <summary>What was typed in Find villager (kept while the menu rebuilds its rows).</summary>
+        public static string Query = "";
+        private static List<string> matches = new();
+        private static int matchIndex;
+
+        /// <summary>Pick the best match for the typed text: names that start with it first, then names that contain it.</summary>
+        public static void Find(string text)
+        {
+            Query = text ?? "";
+            string q = Query.Trim();
+            matches = new();
+            matchIndex = 0;
+            if (q.Length == 0)
+                return;
+            var list = List();
+            matches = list
+                .Where(p => p.Display.StartsWith(q, StringComparison.CurrentCultureIgnoreCase) || p.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+                .Concat(list.Where(p => p.Display.Contains(q, StringComparison.CurrentCultureIgnoreCase) || p.Name.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                .Select(p => p.Name)
+                .Distinct()
+                .ToList();
+            if (matches.Count > 0)
+                Selected = matches[0];
+        }
+
+        /// <summary>Tab while typing: the next villager that matches.</summary>
+        public static void NextMatch()
+        {
+            if (matches.Count == 0)
+                return;
+            matchIndex = (matchIndex + 1) % matches.Count;
+            Selected = matches[matchIndex];
+            Game1.playSound("shiny4");
+        }
+
+        /// <summary>Enter while typing: go to the match (Shift+Enter summons, host only).</summary>
+        public static void Submit(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+            if (matches.Count == 0)
+            {
+                Game1.playSound("cancel");
+                return;
+            }
+            var kb = Microsoft.Xna.Framework.Input.Keyboard.GetState();
+            bool shift = kb.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftShift) || kb.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightShift);
+            if (shift && Context.IsMainPlayer)
+                Summon();
+            else
+                GoTo();
+        }
+
+        public static string FindLabel()
+        {
+            if (string.IsNullOrWhiteSpace(Query))
+                return "Find villager";
+            if (matches.Count == 0)
+                return "Find villager: no match";
+            return matches.Count == 1 ? "Find villager: 1 match" : $"Find villager: {matchIndex + 1} of {matches.Count}";
         }
 
         public static void Forget()
         {
             cache = new();
+            Query = "";
+            matches = new();
         }
 
         public static int SelectedIndex()

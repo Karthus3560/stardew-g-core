@@ -283,6 +283,9 @@ namespace ValleyTools.Features
                     status += " (not met yet)";
                 string detail = $"{season} {birthday.Day} | {status}";
                 string tip = $"{birthday.DisplayName}'s birthday is {season} {birthday.Day}. Gifts count 8 times on birthdays.";
+                var sameDay = data.Birthdays.Where(o => o.Day == birthday.Day && o.Name != birthday.Name).Select(o => o.DisplayName).ToList();
+                if (sameDay.Count > 0)
+                    tip += $" Same day as {string.Join(" and ", sameDay)}.";
                 var state = given ? MissingState.Done : passed ? MissingState.Info : met ? MissingState.Todo : MissingState.Blocked;
                 var row = new MissingRow("missing.bday." + birthday.Name, "portrait:" + birthday.Name, $"{birthday.DisplayName}'s birthday", detail, state, tip);
                 list.Add((row, given || passed, birthday.Day));

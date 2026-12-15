@@ -57,7 +57,7 @@ namespace ValleyTools.Features
                 case Game1.weather_festival: icon = 1; this.weatherWord = "a festival"; break;
                 case Game1.weather_wedding: icon = 0; this.weatherWord = "a wedding"; break;
                 case Game1.weather_green_rain: icon = -1; this.weatherWord = "green rain"; break;
-                default: icon = 2; this.weatherWord = weather == Game1.weather_sunny ? "sun" : weather; break;
+                default: icon = 2; this.weatherWord = weather == Game1.weather_sunny ? "sun" : (Framework.CustomWeather.NameOf(weather) ?? weather).ToLowerInvariant(); break;
             }
             if (icon < 0)
             {
@@ -88,8 +88,11 @@ namespace ValleyTools.Features
             int y = (int)box.position.Y + DayTimeMoneyBox.height + 8;
             if (this.VanillaNoteShowing(box))
                 y += 84; // the game's own quest/coin pop-ups sit right under the box
+            if (RowOn && this.rowIcons.Value.Count > 0)
+                y = Math.Max(y, RowAnchor(box).Bottom + 10); // below the icon row on the journal line
 
             var panel = new Rectangle(x, y, width, height);
+            this.badgeBounds.Value = panel;
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), panel.X, panel.Y, panel.Width, panel.Height, Color.White, 0.5f, drawShadow: false);
             int cx = x + 12;
             Ui.IconAt(b, "clover", cx, y + (height - 28) / 2, 28);
@@ -128,19 +131,71 @@ namespace ValleyTools.Features
             string nextSeason = day >= 28 ? SeasonKeys[(Game1.seasonIndex + 1) % 4] : season;
             int nextDay = day >= 28 ? 1 : day + 1;
 
-            foreach (var npc in BirthdayVillagers())
+            // with expansions several villagers can share a birthday (up to three with SVE, Ridgeside and East Scarp), so each day gets one message
+            var villagers = BirthdayVillagers();
+            var today = villagers.Where(n => n.Birthday_Season == season && n.Birthday_Day == day).ToList();
+            var tomorrow = includeTomorrow ? villagers.Where(n => n.Birthday_Season == nextSeason && n.Birthday_Day == nextDay).ToList() : new List<NPC>();
+
+            if (today.Count == 1)
             {
-                if (npc.Birthday_Season == season && npc.Birthday_Day == day)
+                string gifts = LovedGiftsCarried(today[0]);
+                Game1.addHUDMessage(new HUDMessage($"Today is {today[0].displayName}'s birthday!" + (gifts.Length > 0 ? $" You have: {gifts}" : "")) { noIcon = true, timeLeft = 8000f });
+            }
+            else if (today.Count > 1)
+            {
+                Game1.addHUDMessage(new HUDMessage($"Birthdays today: {JoinNames(today)}!") { noIcon = true, timeLeft = 9000f });
+                foreach (var npc in today)
                 {
                     string gifts = LovedGiftsCarried(npc);
-                    string text = $"Today is {npc.displayName}'s birthday!" + (gifts.Length > 0 ? $" You have: {gifts}" : "");
-                    Game1.addHUDMessage(new HUDMessage(text) { noIcon = true, timeLeft = 8000f });
-                }
-                else if (includeTomorrow && npc.Birthday_Season == nextSeason && npc.Birthday_Day == nextDay)
-                {
-                    Game1.addHUDMessage(new HUDMessage($"Tomorrow is {npc.displayName}'s birthday.") { noIcon = true, timeLeft = 6000f });
+                    if (gifts.Length > 0)
+                        Game1.addHUDMessage(new HUDMessage($"For {npc.displayName} you have: {gifts}") { noIcon = true, timeLeft = 8000f });
                 }
             }
+
+            if (tomorrow.Count == 1)
+                Game1.addHUDMessage(new HUDMessage($"Tomorrow is {tomorrow[0].displayName}'s birthday.") { noIcon = true, timeLeft = 6000f });
+            else if (tomorrow.Count > 1)
+                Game1.addHUDMessage(new HUDMessage($"Birthdays tomorrow: {JoinNames(tomorrow)}.") { noIcon = true, timeLeft = 7000f });
+        }
+
+        /// <summary>"Abigail", "Abigail and Claire", "Morgan, Rosa and Michael".</summary>
+        private static string JoinNames(List<NPC> npcs)
+        {
+            var names = npcs.Select(n => n.displayName).ToList();
+            return names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+        }
+
+        /************ TV and cart reminders ************/
+
+        private static void AnnounceShows(bool tv, bool cart)
+        {
+            int dayOfWeek = Game1.dayOfMonth % 7; // 0 Sunday, 3 Wednesday, 5 Friday
+            if (tv && (dayOfWeek == 0 || dayOfWeek == 3) && !Utility.isFestivalDay())
+            {
+                string text = dayOfWeek == 0
+                    ? "The Queen of Sauce has a new recipe on TV today."
+                    : "The Queen of Sauce rerun is on TV today.";
+                Game1.addHUDMessage(new HUDMessage(text) { noIcon = true, timeLeft = 7000f });
+            }
+            if (cart && CartToday())
+                Game1.addHUDMessage(new HUDMessage("The Traveling Cart is in Cindersap Forest today, 6am to 8pm.") { noIcon = true, timeLeft = 7000f });
+        }
+
+        private static bool CartToday()
+        {
+            if (Game1.getLocationFromName("Forest") is StardewValley.Locations.Forest forest)
+            {
+                try
+                {
+                    return forest.ShouldTravelingMerchantVisitToday();
+                }
+                catch
+                {
+                    // fall through to the usual days
+                }
+            }
+            int dayOfWeek = Game1.dayOfMonth % 7;
+            return dayOfWeek == 0 || dayOfWeek == 5;
         }
 
         private static List<NPC> BirthdayVillagers()

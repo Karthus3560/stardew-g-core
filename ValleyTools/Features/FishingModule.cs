@@ -143,12 +143,16 @@ namespace ValleyTools.Features
             this.TryPatch(LootPatch, () => harmony.Patch(
                 AccessTools.Method(typeof(FishingRod), nameof(FishingRod.openTreasureMenuEndFunction)),
                 postfix: new HarmonyMethod(typeof(FishingModule), nameof(OpenTreasure_Postfix))));
+
+            this.PatchExtras(harmony);
         }
 
         public override void Update(uint ticks)
         {
             if (On(KeyAuto))
                 AutoFish();
+            if (ticks % 30 == 0 && On(KeyAutoBait))
+                RefillRod();
             if (!On(KeyBite))
                 return;
             if (Game1.player?.CurrentTool is not FishingRod rod)
@@ -197,6 +201,8 @@ namespace ValleyTools.Features
             yield return Toggle(KeyInstantCatch, "Instant catch", "The fish is caught as soon as the minigame opens.", "skip minigame catch", icon: "speed", available: () => this.IsPatched(BarPatch));
             yield return Slider(KeyBarSize, "Catch bar size", 0, 6, 0, v => v == 0 ? "Normal" : $"{100 + 50 * v}%", "Makes the green bar taller, up to the full track.", "bigger bobber bar", icon: "barsize", available: () => this.IsPatched(BarPatch));
             yield return Slider(KeyFishSpeed, "Fish speed", 1, 10, 10, v => v >= 10 ? "Normal" : $"{v * 10}%", "Slows how fast the fish darts around the track.", "slower fish difficulty", icon: "fishslow", available: () => this.IsPatched(BarPatch));
+            foreach (var row in RateRows())
+                yield return row;
 
             yield return new HeaderOption("Catches & treasure");
             yield return new ChoiceOption(KeyTreasureMode, "Treasure chests", TreasureModes, () => TreasureMode, v => Set(KeyTreasureMode, v))
@@ -213,6 +219,8 @@ namespace ValleyTools.Features
                 Icon = "treasureloot",
                 Available = () => this.IsPatched(LootPatch),
             };
+            foreach (var row in CatchRows())
+                yield return row;
         }
 
         /************ patches ************/

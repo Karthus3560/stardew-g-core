@@ -43,7 +43,67 @@ namespace ValleyTools.Features
                 .ToList();
         }
 
+        private static string SafeNameOf(string locationName)
+        {
+            var loc = Game1.getLocationFromName(locationName);
+            return loc != null ? SafeName(loc) : locationName;
+        }
+
+        /// <summary>The name shown for a place. When two places would read the same ("Scarp Inn", "Spa", "Ridgeside Event Hall"), the second part of the id is added so they can be told apart.</summary>
         public static string SafeName(GameLocation loc)
+        {
+            string name = BaseName(loc);
+            try
+            {
+                NameCounts ??= BuildNameCounts();
+                if (NameCounts.TryGetValue(name, out int n) && n > 1)
+                {
+                    string id = string.IsNullOrWhiteSpace(loc.Name) ? loc.NameOrUniqueName : loc.Name;
+                    var shown = new HashSet<string>(name.Split(' '), StringComparer.OrdinalIgnoreCase) { "Custom", "Ridgeside", "RSV", "East", "Scarp", "Temp" };
+                    string extra = string.Join(" ", Prettify(id).Split(' ').Where(w => !shown.Contains(w)));
+                    if (extra.Length > 0)
+                        return $"{name} ({extra})";
+                }
+            }
+            catch
+            {
+                // fall back to the plain name
+            }
+            return name;
+        }
+
+        /// <summary>How many places share each plain name; built once a day (see <see cref="ResetReachable"/>).</summary>
+        private static Dictionary<string, int>? NameCounts;
+
+        private static Dictionary<string, int> BuildNameCounts()
+        {
+            // walk the locations directly: AllLocations() sorts by SafeName, which would come back here
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>();
+            Utility.ForEachLocation(l =>
+            {
+                string key = l?.NameOrUniqueName ?? "";
+                if (key.Length > 0 && seen.Add(key) && !IsBackstage(key))
+                {
+                    string n = BaseName(l!);
+                    counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
+                }
+                return true;
+            }, includeInteriors: true, includeGenerated: false);
+            return counts;
+        }
+
+        /// <summary>Places expansions use behind the scenes, not somewhere to visit: rooms where NPCs wait until their story starts
+        /// (SVE's "Custom_Claire_WarpRoom", Ridgeside's "RSVHiddenWarp", East Scarp's "TNPCWaitingWarpRoom") and stages used only
+        /// inside a cutscene (date scenes, "picture" maps, festival copies).</summary>
+        public static bool IsBackstage(string name) => Backstage.IsMatch(name ?? "");
+
+        private static readonly System.Text.RegularExpressions.Regex Backstage = new(
+            @"(WarpRoom|HiddenWarp|AwayWarp|Date(_|$)|Pic$|PictureMap|BadlandsMap|_Temp$|_static$|_Event$|_OFF$|_ON$|_Ball$|_CookOff$|_Fashion$|_Birthday$|_NightParty$|WeddingReception|SpiritEve$|OldRSVKids|KiarraPick|ZuzuCableCarView|EmberNight|GuntherExpedition|CP_Temp|^DH\.Event_)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>The place's own display name, or a readable version of its id when it has none.</summary>
+        private static string BaseName(GameLocation loc)
         {
             string id = string.IsNullOrWhiteSpace(loc.Name) ? loc.NameOrUniqueName : loc.Name; // never show a building's long unique id
             try
@@ -52,7 +112,9 @@ namespace ValleyTools.Features
                 // modded maps (Stardew Valley Expanded and others) often have no display name, so the game shows the raw id like "Custom_ForestWest"
                 if (string.IsNullOrWhiteSpace(name) || name == loc.Name || name == loc.NameOrUniqueName || name.Contains('?') || name.StartsWith("[") || name.Contains("no translation"))
                     return Prettify(id);
-                return name;
+                // Downhill Project's names end in a full stop; "RSV Aquarium Room" reads better as "Ridgeside Aquarium Room"
+                return System.Text.RegularExpressions.Regex.Replace(name.Trim().TrimEnd('.'), @"\bRSV\b", "Ridgeside");
+
             }
             catch
             {
@@ -98,19 +160,64 @@ namespace ValleyTools.Features
                 }
                 sb.Append(c);
             }
-            string result = string.Join(" ", sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            // tidy words: "Ridgeside RSV Road" -> "Ridgeside Road", "Ridgeside Ridgeside Village" -> "Ridgeside Village", "GE Zinnia Room" -> "Guild Zinnia Room"
+            var words = new List<string>();
+            foreach (string w in sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (words.Count > 0 && string.Equals(words[^1], w, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (w == "RSV" && words.Contains("Ridgeside"))
+                    continue;
+                words.Add(words.Count == 0 && w == "GE" ? "Guild" : w);
+            }
+            string result = string.Join(" ", words);
             return result.Length == 0 ? id : char.ToUpperInvariant(result[0]) + result[1..];
         }
 
-        /// <summary>Find a sensible arrival tile: the farmhouse door, a warp that leads in, or the tile inside an exit.</summary>
+        /// <summary>Find a sensible arrival tile: the farmhouse door, a warp that leads in, or the tile inside an exit.
+        /// Every candidate is checked for solid, walkable ground (some warps, mostly from modded maps, point into walls or the void).</summary>
         public static Point EntryTile(GameLocation loc)
         {
+            TryEntryTile(loc, out var tile);
+            return tile;
+        }
+
+        /// <summary>Places with no solid ground anywhere and no way in (cutscene backdrops, "picture" maps), by name. Filled as places are checked; cleared each day.</summary>
+        private static readonly Dictionary<string, bool> Reachable = new();
+
+        public static void ResetReachable()
+        {
+            Reachable.Clear();
+            NameCounts = null;
+        }
+
+        /// <summary>Whether teleporting to this place makes sense: it has a tile to stand on. Cutscene-only maps from expansions don't.</summary>
+        public static bool IsReachable(GameLocation loc)
+        {
+            string key = loc.NameOrUniqueName;
+            if (!Reachable.TryGetValue(key, out bool ok))
+                Reachable[key] = ok = ModEntry.Instance.Config.ArrivalSpots.ContainsKey(key) || (!IsBackstage(key) && TryEntryTile(loc, out _));
+            return ok;
+        }
+
+        /// <summary>Like <see cref="EntryTile"/>, but returns false (with a best guess in <paramref name="tile"/>) when no standable tile was found.</summary>
+        public static bool TryEntryTile(GameLocation loc, out Point tile)
+        {
+            tile = new Point(5, 5);
             try
             {
+                // the player's own pick for this place wins
+                if (ModEntry.Instance.Config.ArrivalSpots.TryGetValue(loc.NameOrUniqueName, out var spot))
+                {
+                    tile = new Point(spot.X, spot.Y);
+                    return true;
+                }
+
+                var candidates = new List<Point>();
                 if (loc is Farm farm)
-                    return farm.GetMainFarmHouseEntry();
+                    candidates.Add(farm.GetMainFarmHouseEntry());
                 if (loc is FarmHouse house)
-                    return house.getEntryLocation();
+                    candidates.Add(house.getEntryLocation());
 
                 string name = loc.NameOrUniqueName;
                 foreach (var other in AllLocations())
@@ -118,40 +225,106 @@ namespace ValleyTools.Features
                     foreach (var warp in other.warps)
                     {
                         if (warp.TargetName == name)
-                            return new Point(warp.TargetX, warp.TargetY);
+                            candidates.Add(new Point(warp.TargetX, warp.TargetY));
                     }
                 }
                 foreach (var warp in loc.warps)
                 {
-                    var inside = new Point(warp.X, Math.Max(0, warp.Y - 1));
-                    if (loc.isTileOnMap(inside))
-                        return inside;
+                    // step in from the exit: warps sit on or just past the map edge
+                    candidates.Add(new Point(warp.X, warp.Y - 1));
+                    candidates.Add(new Point(warp.X, warp.Y + 1));
+                    candidates.Add(new Point(warp.X + 1, warp.Y));
+                    candidates.Add(new Point(warp.X - 1, warp.Y));
+                }
+
+                // exact spots first, then the nearest good tile around each one
+                foreach (var c in candidates)
+                {
+                    if (CanStand(loc, c))
+                    {
+                        tile = c;
+                        return true;
+                    }
+                }
+                foreach (var c in candidates)
+                {
+                    var near = NearestStandable(loc, c, 6);
+                    if (near != null)
+                    {
+                        tile = near.Value;
+                        return true;
+                    }
                 }
 
                 var back = loc.Map?.GetLayer("Back");
                 if (back != null)
                 {
-                    var c = new Point(back.LayerWidth / 2, back.LayerHeight / 2);
-                    for (int r = 0; r < 20; r++)
+                    var middle = new Point(back.LayerWidth / 2, back.LayerHeight / 2);
+                    var found = NearestStandable(loc, middle, Math.Max(back.LayerWidth, back.LayerHeight));
+                    if (found != null)
                     {
-                        for (int dx = -r; dx <= r; dx++)
-                        {
-                            for (int dy = -r; dy <= r; dy++)
-                            {
-                                var t = new Vector2(c.X + dx, c.Y + dy);
-                                if (loc.isTileOnMap(t) && loc.isTilePassable(t) && loc.isTileLocationOpen(t))
-                                    return new Point((int)t.X, (int)t.Y);
-                            }
-                        }
+                        tile = found.Value;
+                        return true;
                     }
-                    return c;
                 }
+                if (candidates.Count > 0)
+                    tile = candidates[0];
             }
             catch (Exception ex)
             {
                 ModEntry.Instance.LogOnce("entry-" + loc.NameOrUniqueName, $"Couldn't find an entry tile for {loc.NameOrUniqueName}: {ex.Message}");
             }
-            return new Point(5, 5);
+            return false;
+        }
+
+        /// <summary>A tile the player can arrive on: inside the map, floor underneath, nothing solid on it, not water.</summary>
+        internal static bool CanStand(GameLocation loc, Point p)
+        {
+            try
+            {
+                var back = loc.Map?.GetLayer("Back");
+                if (back == null || p.X < 0 || p.Y < 0 || p.X >= back.LayerWidth || p.Y >= back.LayerHeight)
+                    return false;
+                if (back.Tiles[p.X, p.Y] == null)
+                    return false; // the black void around a map
+                var t = new Vector2(p.X, p.Y);
+                return loc.isTilePassable(t)
+                    && loc.isTileLocationOpen(t)
+                    && !loc.isWaterTile(p.X, p.Y)
+                    && !loc.IsTileOccupiedBy(t);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>The closest tile to <paramref name="center"/> (ring by ring) the player can stand on, or null within <paramref name="radius"/>.</summary>
+        internal static Point? NearestStandable(GameLocation loc, Point center, int radius)
+        {
+            for (int r = 1; r <= radius; r++)
+            {
+                Point? best = null;
+                int bestDist = int.MaxValue;
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r)
+                            continue;
+                        var p = new Point(center.X + dx, center.Y + dy);
+                        int d = dx * dx + dy * dy;
+                        if (d < bestDist && CanStand(loc, p))
+                        {
+                            best = p;
+                            bestDist = d;
+                        }
+                    }
+                }
+                if (best != null)
+                    return best;
+            }
+            return null;
         }
 
         private static bool CanWarp()
@@ -203,21 +376,120 @@ namespace ValleyTools.Features
             {
                 yield return new ActionsOption("tp.wp." + wp.Location + "." + wp.X + "." + wp.Y, wp.Name,
                     Do("Go", () => WarpTo(wp.Location, new Point(wp.X, wp.Y)), "wand"),
+                    Do("Move here", () =>
+                    {
+                        var loc = Game1.currentLocation;
+                        if (loc == null)
+                            return;
+                        var tile = Game1.player.TilePoint;
+                        string oldAuto = $"{SafeNameOf(wp.Location)} ({wp.X}, {wp.Y})";
+                        if (wp.Name == oldAuto)
+                            wp.Name = $"{SafeName(loc)} ({tile.X}, {tile.Y})"; // only rename names G-Core made itself
+                        wp.Location = loc.NameOrUniqueName;
+                        wp.X = tile.X;
+                        wp.Y = tile.Y;
+                        mod.SaveConfig();
+                        mod.RebuildMenu();
+                        Game1.playSound("newRecipe");
+                    }, "newRecipe"),
                     Do("Delete", () =>
                     {
                         Waypoints(mod).Remove(wp);
                         mod.SaveConfig();
                         mod.RebuildMenu();
                     }, "trashcan"))
-                { Description = $"Waypoint in {wp.Location} at tile {wp.X}, {wp.Y}.", Keywords = "waypoint " + wp.Location };
+                { Description = $"Waypoint in {wp.Location} at tile {wp.X}, {wp.Y}. Move here puts it where you're standing now.", Keywords = "waypoint edit move " + wp.Location };
             }
 
             foreach (var row in UnlockRows())
                 yield return row;
 
             yield return new HeaderOption("Locations");
+            yield return new ActionsOption("tp.arrival", "Arrival spot here",
+                Do("Use my spot", () =>
+                {
+                    var loc = Game1.currentLocation;
+                    if (loc == null)
+                        return;
+                    var tile = Game1.player.TilePoint;
+                    mod.Config.ArrivalSpots[loc.NameOrUniqueName] = new Waypoint { Name = SafeName(loc), Location = loc.NameOrUniqueName, X = tile.X, Y = tile.Y };
+                    mod.SaveConfig();
+                    mod.RebuildMenu();
+                    Game1.playSound("newRecipe");
+                }, "newRecipe"),
+                Do("Reset", () =>
+                {
+                    var loc = Game1.currentLocation;
+                    if (loc != null && mod.Config.ArrivalSpots.Remove(loc.NameOrUniqueName))
+                    {
+                        mod.SaveConfig();
+                        mod.RebuildMenu();
+                    }
+                }, "trashcan"))
+            {
+                DynamicLabel = () =>
+                {
+                    var loc = Game1.currentLocation;
+                    if (loc == null)
+                        return "Arrival spot here";
+                    return mod.Config.ArrivalSpots.TryGetValue(loc.NameOrUniqueName, out var s)
+                        ? $"Arrival in {SafeName(loc)}: your spot ({s.X}, {s.Y})"
+                        : $"Arrival in {SafeName(loc)}: automatic";
+                },
+                Description = "If teleporting to the place you're in puts you somewhere odd (some expansion maps), stand where you'd like to arrive and press Use my spot. Teleports to this place then land there, in every save. Reset goes back to the automatic spot.",
+                Keywords = "arrival spot teleport fix warp location edit coordinates expansion",
+                Icon = "waypointedit",
+            };
             foreach (var loc in AllLocations())
-                yield return new LocationOption(loc);
+            {
+                if (IsReachable(loc))
+                    yield return new LocationOption(loc);
+            }
+        }
+
+        /************ self-check ************/
+
+        /// <summary>Console command gcore_warpcheck: works out the arrival tile for every location and lists the ones where it isn't solid, walkable ground.</summary>
+        public static void CheckAll(StardewModdingAPI.IMonitor log)
+        {
+            if (!Context.IsWorldReady)
+            {
+                log.Log("Load a save first.", LogLevel.Info);
+                return;
+            }
+            int ok = 0, custom = 0, backstage = 0;
+            var bad = new List<string>();
+            var hidden = new List<string>();
+            var all = AllLocations();
+            var warpedInto = new HashSet<string>(all.SelectMany(l => l.warps.Select(w => w.TargetName)));
+            foreach (var loc in all)
+            {
+                try
+                {
+                    if (ModEntry.Instance.Config.ArrivalSpots.ContainsKey(loc.NameOrUniqueName))
+                    {
+                        custom++;
+                        continue;
+                    }
+                    if (IsBackstage(loc.NameOrUniqueName))
+                        backstage++;
+                    else if (TryEntryTile(loc, out var tile))
+                        ok++;
+                    else if (warpedInto.Contains(loc.NameOrUniqueName))
+                        bad.Add($"{SafeName(loc)} [{loc.NameOrUniqueName}] -> tile {tile.X}, {tile.Y}");
+                    else
+                        hidden.Add($"{SafeName(loc)} [{loc.NameOrUniqueName}]");
+                }
+                catch (Exception ex)
+                {
+                    bad.Add($"{loc.NameOrUniqueName}: error {ex.Message}");
+                }
+            }
+            log.Log($"Teleport check: {ok} places fine, {custom} with your own arrival spot, {backstage} behind-the-scenes rooms and stages left out, {hidden.Count} more cutscene-only maps left out of the list, {bad.Count} that need a look.", LogLevel.Info);
+            foreach (string line in hidden)
+                log.Log("  left out: " + line, LogLevel.Info);
+            foreach (string line in bad)
+                log.Log("  needs a look: " + line, LogLevel.Warn);
         }
 
         /************ unlock places ************/

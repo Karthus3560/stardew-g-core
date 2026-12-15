@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
@@ -64,7 +65,171 @@ namespace ValleyTools.Features
             }
 
             if (On(KeyMachines) && obj != null && obj is not IndoorPot)
+            {
                 this.DescribeMachine(obj);
+                if (this.hoverTitle != null)
+                    return;
+            }
+
+            if (Val(KeyTrees, 1) != 0)
+            {
+                Bush? potBush = (obj as IndoorPot)?.bush.Value;
+                if (potBush != null)
+                    this.DescribeBush(potBush);
+                else if (location.terrainFeatures.TryGetValue(tile, out var tf) && tf is FruitTree fruit)
+                    this.DescribeFruitTree(fruit);
+                else if (location.terrainFeatures.TryGetValue(tile, out tf) && tf is Tree tree)
+                    this.DescribeTree(tree);
+                else
+                {
+                    var spot = new Rectangle((int)tile.X * 64 + 32, (int)tile.Y * 64 + 32, 1, 1);
+                    foreach (var feature in location.largeTerrainFeatures)
+                    {
+                        if (feature is Bush bush && feature.getBoundingBox().Intersects(spot))
+                        {
+                            this.DescribeBush(bush);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        /************ prices ************/
+
+        private static bool ShowPrices => Val(KeyPrices, 1) != 0;
+
+        /// <summary>"Sells for 120g" for one of the item, with your professions counted; null if it can't be sold.</summary>
+        private static string? PriceLine(string? itemId, int stack = 1)
+        {
+            if (!ShowPrices || string.IsNullOrWhiteSpace(itemId))
+                return null;
+            try
+            {
+                if (ItemRegistry.Create(itemId, 1, allowNull: true) is not SObject item)
+                    return null;
+                int each = item.sellToStorePrice();
+                if (each <= 0)
+                    return null;
+                return stack > 1 ? $"Sells for {each}g each ({each * stack}g)" : $"Sells for {each}g";
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /************ trees and bushes ************/
+
+        private static readonly string[] TreeStages = { "Seed", "Sprout", "Sapling", "Bush", "Young tree", "Tree" };
+
+        private void DescribeTree(Tree tree)
+        {
+            string? seedId = null;
+            try
+            {
+                seedId = tree.GetData()?.SeedItemId;
+            }
+            catch
+            {
+                // modded tree without data
+            }
+            string seedName = seedId != null ? ItemRegistry.GetData(seedId)?.DisplayName ?? "" : "";
+            this.hoverTitle = tree.treeType.Value switch
+            {
+                Tree.bushyTree => "Oak tree",
+                Tree.leafyTree => "Maple tree",
+                Tree.pineTree => "Pine tree",
+                Tree.mahoganyTree => "Mahogany tree",
+                Tree.mushroomTree => "Mushroom tree",
+                Tree.palmTree or Tree.palmTree2 => "Palm tree",
+                _ => seedName.Length > 0 ? $"Tree ({seedName})" : "Tree",
+            };
+            var lines = new List<string>();
+            if (tree.stump.Value)
+                lines.Add("Stump");
+            else
+            {
+                int stage = Math.Clamp(tree.growthStage.Value, 0, TreeStages.Length - 1);
+                lines.Add(stage >= Tree.treeStage ? "Fully grown" : $"{TreeStages[stage]} (stage {stage + 1} of {Tree.treeStage + 1})");
+                if (tree.fertilized.Value)
+                    lines.Add("Fertilized");
+                if (tree.tapped.Value)
+                    lines.Add("Tapped");
+                if (tree.hasSeed.Value && stage >= Tree.treeStage)
+                    lines.Add("Has a seed to shake");
+            }
+            this.hoverText = string.Join("\n", lines);
+        }
+
+        private void DescribeFruitTree(FruitTree tree)
+        {
+            string? sapling = ItemRegistry.GetData("(O)" + tree.treeId.Value)?.DisplayName;
+            string? fruitId = null;
+            try
+            {
+                fruitId = tree.GetData()?.Fruit?.FirstOrDefault()?.ItemId;
+            }
+            catch
+            {
+                // modded tree without data
+            }
+            string? fruitName = fruitId != null ? ItemRegistry.GetData(fruitId)?.DisplayName : null;
+            this.hoverTitle = fruitName != null ? $"{fruitName} tree" : sapling?.Replace(" Sapling", " tree") ?? "Fruit tree";
+            var lines = new List<string>();
+            if (tree.stump.Value)
+                lines.Add("Stump");
+            else
+            {
+                int days = tree.daysUntilMature.Value;
+                if (tree.growthStage.Value < FruitTree.treeStage && days > 0)
+                    lines.Add(days == 1 ? "Mature tomorrow" : $"Mature in {days} days");
+                else
+                {
+                    // fruit gets better each year after the tree matures
+                    int age = -Math.Min(0, days);
+                    string quality = age >= 336 ? "Iridium" : age >= 224 ? "Gold" : age >= 112 ? "Silver" : "Normal";
+                    int next = age >= 336 ? 0 : 112 - age % 112;
+                    lines.Add(next > 0 ? $"{quality} fruit ({next} days to the next quality)" : $"{quality} fruit");
+                    lines.Add(tree.fruit.Count > 0 ? $"{tree.fruit.Count} fruit on the tree" : tree.IsInSeasonHere() ? "In season" : "Out of season");
+                }
+                string? price = PriceLine(fruitId);
+                if (price != null)
+                    lines.Add(price);
+            }
+            this.hoverText = string.Join("\n", lines);
+        }
+
+        private const string CustomBushKey = "furyx639.CustomBush/Id";
+
+        private void DescribeBush(Bush bush)
+        {
+            // only planted bushes: tea and modded bushes that work like it; wild berry bushes are left out
+            if (bush.size.Value != Bush.greenTeaBush)
+                return;
+            bool custom = bush.modData.TryGetValue(CustomBushKey, out string? customId) && !string.IsNullOrWhiteSpace(customId);
+            string name = "Tea bush";
+            string? productId = "(O)815";
+            if (custom)
+            {
+                name = ItemRegistry.GetData(customId)?.DisplayName ?? TeleportFeatures.Prettify(customId!);
+                productId = null;
+            }
+            this.hoverTitle = name;
+            var lines = new List<string>();
+            int age = bush.getAge();
+            if (!custom && age < 20)
+                lines.Add(20 - age == 1 ? "Mature tomorrow" : $"Mature in {20 - age} days");
+            else if (bush.tileSheetOffset.Value == 1)
+                lines.Add("Ready to pick");
+            else if (!custom)
+                lines.Add(bush.IsSheltered() || bush.Location?.IsGreenhouse == true ? "Leaves on days 22-28 (any season here)" : "Leaves on days 22-28");
+            else
+                lines.Add($"{age} days old");
+            string? price = PriceLine(productId);
+            if (price != null)
+                lines.Add(price);
+            this.hoverText = string.Join("\n", lines);
         }
 
         /************ crops ************/
@@ -87,6 +252,9 @@ namespace ValleyTools.Features
                     lines.Add(dirt.isWatered() ? "Watered today" : "Not watered today");
                 if (data != null && data.RegrowDays > 0)
                     lines.Add($"Regrows every {data.RegrowDays} day{(data.RegrowDays == 1 ? "" : "s")}");
+                string? price = PriceLine(crop.forageCrop.Value ? null : crop.indexOfHarvest.Value);
+                if (price != null)
+                    lines.Add(price);
             }
             this.hoverText = string.Join("\n", lines);
         }
@@ -125,6 +293,9 @@ namespace ValleyTools.Features
             this.hoverTitle = machine.DisplayName;
             string what = product.Stack > 1 ? $"{product.DisplayName} x{product.Stack}" : product.DisplayName;
             this.hoverText = what + "\n" + TimeLeft(machine);
+            string? price = PriceLine(product.QualifiedItemId, product.Stack);
+            if (price != null && product.Quality == 0)
+                this.hoverText += "\n" + price;
         }
 
         private static string TimeLeft(SObject machine)

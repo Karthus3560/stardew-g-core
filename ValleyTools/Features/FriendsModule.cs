@@ -121,6 +121,7 @@ namespace ValleyTools.Features
             yield return Toggle(Tastes, "Gift tastes on hover", "Point at a villager to see how they feel about the item you hold, or what they love.",
                 "gift taste love like hover tooltip", icon: "eye");
             yield return this.VillagerMapRow();
+            yield return this.MapMarksRow();
 
             yield return new HeaderOption("Villagers");
             if (!Context.IsWorldReady)

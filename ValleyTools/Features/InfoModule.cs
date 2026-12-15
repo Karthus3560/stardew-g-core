@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
@@ -16,6 +17,10 @@ namespace ValleyTools.Features
         private const string KeyBirthdays = "info.birthdays";
         private const string KeyBirthdaysTomorrow = "info.birthdaystomorrow";
         private const string KeyBundles = "info.bundles";
+        private const string KeyTv = "info.queenofsauce";
+        private const string KeyTrees = "info.trees";
+        private const string KeyPrices = "info.prices";
+        private const string KeyCart = "info.travelingcart";
 
         public override string Id => "info";
         public override string Name => "Info & View";
@@ -29,19 +34,34 @@ namespace ValleyTools.Features
         public override void Patch(Harmony harmony)
         {
             // no Harmony patches: the menu overlay needs its own draw event, which the module base doesn't forward
+            this.HookIconRow();
+            this.HookXp();
+            this.HookAnimalMarks();
             Mod.Helper.Events.Display.RenderedActiveMenu += (_, e) =>
             {
-                if (Context.IsWorldReady && On(KeyBundles))
-                    this.SafeDraw("bundle hints", () => this.DrawBundleHint(e.SpriteBatch));
+                if (Context.IsWorldReady && AnyMarkOn)
+                {
+                    var menu = Game1.activeClickableMenu;
+                    var (item, shop) = MenuHoveredItem(menu);
+                    this.SafeDraw("item notes", () => this.DrawItemCard(e.SpriteBatch, item, shop, menu));
+                }
+                if (Context.IsWorldReady && (HeartFillOn || GiftMarkOn))
+                    this.SafeDraw("social tab", () => this.DrawSocialExtras(e.SpriteBatch));
+            };
+            Mod.Helper.Events.Display.RenderedHud += (_, e) =>
+            {
+                if (Context.IsWorldReady && AnyMarkOn && Game1.activeClickableMenu == null)
+                    this.SafeDraw("item notes", () => this.DrawItemCard(e.SpriteBatch, ToolbarHoveredItem(), false, null));
             };
         }
 
         public override void Update(uint ticks)
         {
-            if (On(KeyCrops) || On(KeyMachines))
+            if (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0)
                 this.UpdateHover(ticks);
             if (On(KeyBadge) && ticks % 60 == 0)
                 this.RefreshBadge();
+            this.UpdateXp(ticks);
         }
 
         public override void DayStarted()
@@ -50,15 +70,24 @@ namespace ValleyTools.Features
             this.bundleCacheMenu = null;
             if (On(KeyBirthdays))
                 AnnounceBirthdays(On(KeyBirthdaysTomorrow));
+            this.SafeDraw("reminders", () => AnnounceShows(On(KeyTv), On(KeyCart)));
         }
 
         public override void RenderedHud(SpriteBatch b)
         {
             if (Game1.eventUp || !Game1.displayHUD)
                 return;
+            this.badgeBounds.Value = Rectangle.Empty;
             if (On(KeyBadge))
                 this.DrawBadge(b);
-            if (On(KeyCrops) || On(KeyMachines))
+            if (RowOn)
+                this.SafeDraw("icon row", () => this.DrawIconRow(b));
+            if (XpAnyOn)
+            {
+                this.SafeDraw("XP bar", () => this.DrawXpBar(b));
+                this.SafeDraw("level-up popup", () => this.DrawLevelPopup(b));
+            }
+            if (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0)
                 this.DrawHover(b);
         }
 
@@ -73,9 +102,26 @@ namespace ValleyTools.Features
             yield return Toggle(KeyMachines, "Machine info on hover",
                 "Point at a working machine to see what it's making and how long is left.",
                 "machine keg jar furnace hover tooltip time ready", icon: "keg");
+            yield return new ToggleOption(KeyTrees, "Tree and bush info on hover", () => Val(KeyTrees, 1) != 0, v => Set(KeyTrees, v))
+            {
+                Description = "Point at a tree, fruit tree, tea bush or modded bush (Cornucopia and the like), in the ground or in a garden pot. You see its growth stage, days until mature, fruit quality and whether it's ready. Wild berry bushes are left out.",
+                Keywords = "tree fruit tree tea bush hover tooltip growth stage mature quality cornucopia",
+                Icon = "treeinfo",
+            };
+            yield return new ToggleOption(KeyPrices, "Sell prices on hover", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
+            {
+                Description = "The crop, tree, bush and machine tooltips add what the harvest or product sells for, with your professions counted. It's a line inside G-Core's own tooltip, so it never stacks with another mod's price box.",
+                Keywords = "price sell value gold money hover tooltip harvest",
+                Icon = "sellprice",
+            };
             yield return Toggle(KeyBundles, "Bundle hints on items",
                 "Point at an item in your inventory or a chest: if an unfinished Community Center bundle still needs it, a small note names the bundle.",
                 "bundle community center needed hover inventory chest", icon: IconOr("bundle", "basket"));
+
+            foreach (var row in this.ItemCardRows())
+                yield return row;
+            foreach (var row in this.SocialRows())
+                yield return row;
 
             yield return new HeaderOption("Daily notes");
             yield return Toggle(KeyBadge, "Luck and weather badge",
@@ -87,6 +133,18 @@ namespace ValleyTools.Features
             yield return Toggle(KeyBirthdaysTomorrow, "Also tomorrow's birthdays",
                 "The morning reminder also mentions birthdays coming up tomorrow.",
                 "birthday tomorrow reminder", icon: "gift", available: () => On(KeyBirthdays));
+            yield return Toggle(KeyTv, "Queen of Sauce reminder",
+                "On Sundays (new recipe) and Wednesdays (rerun), a morning message reminds you to watch The Queen of Sauce on TV.",
+                "queen of sauce tv cooking recipe sunday wednesday reminder", icon: "tvreminder");
+            yield return Toggle(KeyCart, "Traveling Cart reminder",
+                "On days the Traveling Cart is in Cindersap Forest (Fridays, Sundays and the Night Market), a morning message tells you.",
+                "traveling cart merchant forest friday sunday night market reminder", icon: "cartreminder");
+            foreach (var row in this.IconRowRows())
+                yield return row;
+            foreach (var row in this.XpRows())
+                yield return row;
+            foreach (var row in this.AnimalMarkRows())
+                yield return row;
         }
 
         /************ helpers ************/

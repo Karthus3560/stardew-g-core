@@ -34,6 +34,7 @@ namespace ValleyTools
             new MachinesModule(),
             new RestJumpModule(),
             new FarmExtrasModule(),
+            new ChoresModule(),
             new MinesCombatExtras(),
             new PlayerExtrasModule(),
             new CookingModule(),
@@ -50,7 +51,6 @@ namespace ValleyTools
 
         private readonly HashSet<string> loggedOnce = new();
         private readonly HashSet<string> failedFeatures = new();
-        private Rectangle gameMenuButton;
 
         public override void Entry(IModHelper helper)
         {
@@ -67,6 +67,25 @@ namespace ValleyTools
             helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
             helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
             helper.Events.GameLoop.SaveLoaded += (_, _) => PlayerFeatures.ResetState();
+            // autorun.txt in the mod folder: G-Core console commands to run once after a save loads (one per line), then the file is removed
+            helper.Events.GameLoop.SaveLoaded += (_, _) =>
+            {
+                string file = System.IO.Path.Combine(helper.DirectoryPath, "autorun.txt");
+                if (!System.IO.File.Exists(file))
+                    return;
+                string[] lines = System.IO.File.ReadAllLines(file);
+                System.IO.File.Delete(file);
+                foreach (string line in lines)
+                {
+                    string[] words = line.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    switch (words.FirstOrDefault())
+                    {
+                        case "gcore_weather": TimeFeatures.WeatherCommand(words.Skip(1).ToArray(), this.Monitor); break;
+                        case "gcore_warpcheck": TeleportFeatures.CheckAll(this.Monitor); break;
+                        case "gcore_dumpworld": Framework.WorldDump.Run(helper, this.Monitor); break;
+                    }
+                }
+            };
             helper.Events.GameLoop.DayStarted += (_, _) =>
             {
                 // one-time welcome so new players know where the menu is
@@ -76,7 +95,11 @@ namespace ValleyTools
                 this.SaveConfig();
                 Game1.addHUDMessage(new HUDMessage(Framework.Tr.T("Stardew G-Core is ready: press") + " " + this.Config.OpenMenuKey + " " + Framework.Tr.T("to open it."), HUDMessage.newQuest_type) { timeLeft = 8000 });
             };
+            helper.ConsoleCommands.Add("gcore_dumpworld", "Writes every location, NPC, event and shop the game has loaded (vanilla and modded) to world_dump.json in the G-Core folder.", (_, _) => Framework.WorldDump.Run(this.Helper, this.Monitor));
+            helper.ConsoleCommands.Add("gcore_weather", "Lists every weather, the game's and any from weather mods like Weather Wonders. Add a name or id to set tomorrow's weather, for example: gcore_weather Mist", (_, args) => TimeFeatures.WeatherCommand(args, this.Monitor));
+            helper.ConsoleCommands.Add("gcore_warpcheck", "Checks the teleport arrival tile of every location (modded ones too) and lists any that aren't solid, walkable ground. Load a save first.", (_, _) => TeleportFeatures.CheckAll(this.Monitor));
             helper.Events.GameLoop.DayStarted += (_, _) => PlayerFeatures.ResetState();
+            helper.Events.GameLoop.DayStarted += (_, _) => TeleportFeatures.ResetReachable();
             helper.Events.GameLoop.ReturnedToTitle += (_, _) => TeleportFeatures.Selected = null;
             helper.Events.Input.ButtonsChanged += this.OnButtonsChanged;
             helper.Events.Input.ButtonPressed += this.OnButtonPressed;
@@ -251,7 +274,9 @@ namespace ValleyTools
             };
             yield return key;
             yield return new ToggleOption("settings.gamebutton", "Button in game menu", () => this.Config.ShowGameMenuButton, v => this.Config.ShowGameMenuButton = v)
-            { Description = "Show a Stardew G-Core button beside the game's pause menu." };
+            { Description = "Show a Stardew G-Core button on the left side of the game's pause menu." };
+            yield return new ToggleOption("settings.boardbuttons", "Calendar and board buttons", () => this.Config.ShowBoardButtons, v => this.Config.ShowBoardButtons = v)
+            { Description = "Under the G-Core button, buttons that open the Calendar, the Help Wanted board, and the Special Orders boards (once you've unlocked them) from anywhere. Closing one brings you back to the menu.", Keywords = "calendar billboard help wanted quest special orders qi board sidebar" };
             yield return new ToggleOption("settings.lastpage", "Remember last page", () => this.Config.RememberLastPage, v => this.Config.RememberLastPage = v)
             { Description = "Reopen the menu on the page you used last." };
             yield return new ChoiceOption("settings.theme", "Menu style", new[] { "Classic", "Book" }, () => Math.Clamp(this.Config.MenuTheme, 0, 1), v =>
@@ -478,47 +503,25 @@ namespace ValleyTools
                     this.Guard($"{module.Name} buttons", () => module.ButtonPressed(e));
             }
 
-            if (!this.Config.ShowGameMenuButton || Game1.activeClickableMenu is not GameMenu || this.gameMenuButton == Rectangle.Empty)
+            if (Game1.activeClickableMenu is not GameMenu)
                 return;
             if (e.Button != SButton.MouseLeft && e.Button != SButton.ControllerA)
                 return;
-            if (this.gameMenuButton.Contains(Game1.getMouseX(true), Game1.getMouseY(true)))
-            {
+            if (MenuSidebar.Click(Game1.getMouseX(true), Game1.getMouseY(true)))
                 this.Helper.Input.Suppress(e.Button);
-                this.OpenMenu();
-            }
         }
 
         private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
         {
-            if (!this.Config.ShowGameMenuButton || Game1.activeClickableMenu is not GameMenu menu)
+            bool boards = this.Config.ShowBoardButtons;
+            // the world map fills the whole screen, so the side buttons step aside there
+            if (Game1.activeClickableMenu is not GameMenu menu || menu.currentTab == GameMenu.mapTab || (!this.Config.ShowGameMenuButton && !boards))
             {
-                this.gameMenuButton = Rectangle.Empty;
+                MenuSidebar.Clear();
                 return;
             }
-
-            // a tab at the end of the game menu's own tab row, like the vanilla tabs
-            int right = 0, top = menu.yPositionOnScreen + 16;
-            foreach (var tab in menu.tabs)
-            {
-                if (tab.bounds.Right > right)
-                {
-                    right = tab.bounds.Right;
-                    top = tab.bounds.Y;
-                }
-            }
-            if (right == 0)
-                right = menu.xPositionOnScreen + menu.width - 128;
-            this.gameMenuButton = new Rectangle(right + 4, top, 64, 64);
-            var b = e.SpriteBatch;
-            bool hover = this.gameMenuButton.Contains(Game1.getMouseX(true), Game1.getMouseY(true));
-            int lift = hover ? -4 : 0;
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(384, 373, 18, 18),
-                this.gameMenuButton.X, this.gameMenuButton.Y + lift, 64, 64, hover ? Color.Wheat : Color.White, 4f, false);
-            Ui.IconAt(b, "logo", this.gameMenuButton.X + 10, this.gameMenuButton.Y + 10 + lift, 44);
-            if (hover)
-                IClickableMenu.drawHoverText(b, $"Stardew G-Core ({this.Config.OpenMenuKey})", Game1.smallFont);
-            menu.drawMouse(b);
+            MenuSidebar.Draw(e.SpriteBatch, menu, this.Config.ShowGameMenuButton, boards, this.OpenMenu, $"Stardew G-Core ({this.Config.OpenMenuKey})");
+            menu.drawMouse(e.SpriteBatch);
         }
     }
 }

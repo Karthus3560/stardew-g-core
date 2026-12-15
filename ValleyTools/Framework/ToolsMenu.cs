@@ -207,7 +207,7 @@ namespace ValleyTools.Framework
             Game1.playSound("bigSelect");
         }
 
-        public bool IsTyping => this.search.Selected || this.capturing != null;
+        public bool IsTyping => this.search.Selected || this.capturing != null || TextInputOption.Active != null;
         private MenuPage Page => this.pages[this.pageIndex];
 
         /// <summary>Id of the page on screen.</summary>
@@ -926,6 +926,7 @@ namespace ValleyTools.Framework
                 return;
             int old = this.pageIndex;
             this.pageIndex = index;
+            TextInputOption.Active?.Stop();
             this.search.Text = "";
             this.lastQuery = "";
             this.wantSearch = false;
@@ -1273,6 +1274,8 @@ namespace ValleyTools.Framework
                 this.exitThisMenu();
                 return;
             }
+            if (TextInputOption.Active is { } typing && !typing.Bounds.Contains(x, y))
+                typing.Stop();
             if (BookTheme)
                 this.EnsurePlaced();
 
@@ -1513,6 +1516,12 @@ namespace ValleyTools.Framework
                 return;
             }
 
+            if (TextInputOption.Active is { } input)
+            {
+                input.Key(key);
+                return; // typed characters go to the row's text box
+            }
+
             if (this.search.Selected)
             {
                 if (key is Keys.Escape or Keys.Enter or Keys.Tab)
@@ -1582,7 +1591,9 @@ namespace ValleyTools.Framework
                         this.ToggleFavourite(this.rows[this.focus]);
                     break;
                 case Buttons.B:
-                    if (this.search.Selected)
+                    if (TextInputOption.Active is { } input)
+                        input.Stop();
+                    else if (this.search.Selected)
                     {
                         this.wantSearch = false;
                         this.search.Selected = false;
@@ -1593,11 +1604,12 @@ namespace ValleyTools.Framework
             }
         }
 
-        public override bool readyToClose() => this.capturing == null && !this.search.Selected;
+        public override bool readyToClose() => this.capturing == null && !this.search.Selected && TextInputOption.Active == null;
 
         protected override void cleanupBeforeExit()
         {
             this.closing = true;
+            TextInputOption.Active?.Stop();
             this.wantSearch = false;
             this.search.Selected = false;
             foreach (var page in this.pages)
@@ -1609,6 +1621,13 @@ namespace ValleyTools.Framework
         public override void update(GameTime time)
         {
             base.update(time);
+            if (TextInputOption.Active is { } input)
+            {
+                if (this.closing || !this.rows.Contains(input))
+                    input.Stop();
+                else
+                    input.Update();
+            }
             // something in the game's click handling can drop the keyboard subscriber; take it back while the box is wanted
             if (this.wantSearch && !this.closing && (!this.search.Selected || Game1.keyboardDispatcher.Subscriber != this.search))
             {

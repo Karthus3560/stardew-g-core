@@ -25,6 +25,8 @@ namespace ValleyTools.Features
         private const string BulletKey = "specials.bullettime";
         private const string BulletStrengthKey = "specials.bulletstrength";
         private const string BurstKey = "specials.seedburst";
+        private const string BurstShapeKey = "specials.seedburstshape";
+        private static readonly string[] BurstShapes = { "Auto", "Square", "Line" };
         private const string PhotoKey = "specials.photo";
         private const string LuckKey = "specials.luckyday";
         private const string NightKey = "specials.nightvision";
@@ -389,6 +391,13 @@ namespace ValleyTools.Features
             yield return Slider(BurstKey, "Seed burst", 0, 4, 0, v => v == 0 ? "Off" : $"{v * 2 + 1}x{v * 2 + 1}",
                 "Planting one seed also plants it in the empty tilled soil around it. Uses a seed per tile and stops when you run out.",
                 "plant sow area seeds farm", icon: "seedburst", available: () => self.IsPatched(BurstKey));
+            yield return new ChoiceOption(BurstShapeKey, "Seed burst shape", BurstShapes, () => Math.Clamp(Val(BurstShapeKey), 0, BurstShapes.Length - 1), v => Set(BurstShapeKey, v))
+            {
+                Description = "Auto: trellis crops (beans, hops, grapes...) go in a line, everything else in a square. Line: seeds follow the row away from you, as many tiles as the square would cover, and stop at the first gap in the tilled soil.",
+                Keywords = "seed burst shape line row trellis square plant",
+                Icon = "seedline",
+                Available = () => self.IsPatched(BurstKey) && Val(BurstKey) > 0,
+            };
             yield return Toggle(PhotoKey, "Photo mode",
                 "Hide the HUD and fly the camera with WASD, arrows or the left stick while you stay put. Turns off when a menu opens or the day ends.",
                 "camera screenshot hud hide free cam", icon: "camera");
