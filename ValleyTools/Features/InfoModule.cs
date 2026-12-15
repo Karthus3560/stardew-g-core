@@ -108,16 +108,12 @@ namespace ValleyTools.Features
                 Keywords = "tree fruit tree tea bush hover tooltip growth stage mature quality cornucopia",
                 Icon = "treeinfo",
             };
-            yield return new ToggleOption(KeyPrices, "Sell prices on hover", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
+            yield return new ToggleOption(KeyPrices, "Value in world tooltips", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
             {
                 Description = "The crop, tree, bush and machine tooltips add what the harvest or product sells for, with your professions counted. It's a line inside G-Core's own tooltip, so it never stacks with another mod's price box.",
                 Keywords = "price sell value gold money hover tooltip harvest",
                 Icon = "sellprice",
             };
-            yield return Toggle(KeyBundles, "Bundle hints on items",
-                "Point at an item in your inventory or a chest: if an unfinished Community Center bundle still needs it, a small note names the bundle.",
-                "bundle community center needed hover inventory chest", icon: IconOr("bundle", "basket"));
-
             foreach (var row in this.ItemCardRows())
                 yield return row;
             foreach (var row in this.SocialRows())
@@ -127,12 +123,14 @@ namespace ValleyTools.Features
             yield return Toggle(KeyBadge, "Luck and weather badge",
                 "A small badge under the clock with today's luck and tomorrow's weather.",
                 "luck weather tomorrow forecast hud badge", icon: "clover");
-            yield return Toggle(KeyBirthdays, "Birthday reminder",
-                "Each morning, a message names today's birthdays and the loved gifts you're carrying for them.",
-                "birthday reminder gift loved morning", icon: "calendar");
-            yield return Toggle(KeyBirthdaysTomorrow, "Also tomorrow's birthdays",
-                "The morning reminder also mentions birthdays coming up tomorrow.",
-                "birthday tomorrow reminder", icon: "gift", available: () => On(KeyBirthdays));
+            yield return new ChoiceOption("info.birthdaymsg", "Birthday message", new[] { "Off", "Today", "Today and tomorrow" },
+                () => !On(KeyBirthdays) ? 0 : On(KeyBirthdaysTomorrow) ? 2 : 1,
+                v => { Set(KeyBirthdays, v > 0 ? 1 : 0); Set(KeyBirthdaysTomorrow, v > 1 ? 1 : 0); })
+            {
+                Description = "Each morning, a message names today's birthdays (and tomorrow's, if you like) and the loved gifts you're carrying. The birthday faces in the icon row show the same people all day, until you've given them a gift.",
+                Keywords = "birthday reminder gift loved morning tomorrow message",
+                Icon = "birthdaymsg",
+            };
             yield return Toggle(KeyTv, "Queen of Sauce reminder",
                 "On Sundays (new recipe) and Wednesdays (rerun), a morning message reminds you to watch The Queen of Sauce on TV.",
                 "queen of sauce tv cooking recipe sunday wednesday reminder", icon: "tvreminder");

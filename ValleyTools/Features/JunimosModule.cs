@@ -302,7 +302,7 @@ namespace ValleyTools.Features
                 "With mining on, also break big boulders, meteorites and large mine rocks.",
                 "junimo boulder meteorite large rock", hostOnly: true, icon: "boulder");
             yield return Toggle(WaterKey, "Water crops",
-                "Water dry crops in the work area.",
+                "Water dry crops in the work area. Other ways: Auto-water every morning (Farm), Watering aura (Tools & Reach).",
                 "junimo water crops watering can", hostOnly: true, icon: "wateringcan");
             yield return Toggle(HarvestKey, "Harvest crops",
                 "Harvest ripe crops. Flowers stay for your bees.",

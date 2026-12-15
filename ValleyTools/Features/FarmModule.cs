@@ -311,6 +311,8 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Buildings");
             yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse).",
                 "crafting cooking chests materials ingredients fridge", hostOnly: true, icon: "chestcraft", available: () => this.IsPatched(CraftFromChests));
+            yield return Toggle(InstantBuild, "Instant construction", "Anything Robin builds or upgrades is finished as soon as you order it (farmhouse upgrades finish once you step outside).",
+                "robin build upgrade instant", hostOnly: true, icon: "logo_cottage");
             yield return new ActionsOption("farm.build", "Finish construction", Do("Finish now", () => FarmActions.Notify(FarmActions.FinishConstruction(quiet: false)), "axchop"))
             {
                 Description = "Buildings under construction or upgrade, and your farmhouse upgrade, are completed right away.",
@@ -318,8 +320,6 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "hammer",
             };
-            yield return Toggle(InstantBuild, "Instant construction", "Anything Robin builds or upgrades is finished as soon as you order it (farmhouse upgrades finish once you step outside).",
-                "robin build upgrade instant", hostOnly: true, icon: "logo_cottage");
             yield return Toggle(InstantTools, "Instant tool upgrades", "Tools you leave with Clint are upgraded right away: pay, close the shop, and the tool is back in your backpack (also from the Shops page).",
                 "clint blacksmith tool upgrade instant copper steel gold iridium", icon: "toolupgrade");
         }

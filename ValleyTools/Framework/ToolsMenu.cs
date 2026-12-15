@@ -233,7 +233,7 @@ namespace ValleyTools.Framework
                 foreach (var option in page.Build())
                 {
                     option.PageId = page.Id;
-                    option.Icon ??= RowIcons.For(option.Id);
+                    option.Icon = RowIcons.Override(option.Id) ?? option.Icon ?? RowIcons.For(option.Id);
                     page.Options.Add(option);
                 }
             }

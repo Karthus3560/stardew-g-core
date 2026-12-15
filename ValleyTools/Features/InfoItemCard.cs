@@ -207,6 +207,8 @@ namespace ValleyTools.Features
                 "museum donate artifact mineral gunther collection", IconOr("museummark", "museum"));
             yield return RowToggle(KeyMarkShip, "Never shipped", "Items you've never shipped (and that count for the shipping collection) say so.",
                 "ship shipped collection shipping bin never", IconOr("shipmark", "chest"));
+            yield return RowToggleOff(KeyBundles, "Bundle hints", "If an unfinished Community Center bundle still needs the item, the card names the bundle.",
+                "bundle community center needed hover inventory chest", IconOr("bundle", "basket"));
         }
     }
 }

@@ -170,7 +170,7 @@ namespace ValleyTools.Features
             yield return Toggle(FreeShop, "Free shopping",
                 "Everything in shops costs nothing, including items that normally cost other items.",
                 "shop buy price free store", hostOnly: true, icon: "pricetag");
-            yield return Slider(SellMult, "Sell price", 1, 40, 4, v => v == 4 ? "Normal" : $"x{v / 4f:0.##}",
+            yield return Slider(SellMult, "Sell price multiplier", 1, 40, 4, v => v == 4 ? "Normal" : $"x{v / 4f:0.##}",
                 "Multiply what items sell for in shops and the shipping bin.",
                 "sell price money ship multiplier", hostOnly: true, icon: "money", available: () => this.IsPatched(PatchSell));
 

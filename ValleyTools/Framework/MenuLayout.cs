@@ -22,6 +22,9 @@ namespace ValleyTools.Framework
             ("player", "player.speed"),       // same setting as Movement > Move speed
             ("player", "player.magnet"),      // same setting as Tools & Reach > Pickup radius
             ("specials", "specials.morning"), // same as Time & Weather > Set time > 6 AM
+            ("teleport", "tp.unlock.skull"),        // same as Progress > Unlocks > Skull Key
+            ("teleport", "tp.unlock.sewers"),       // same as Progress > Unlocks > Rusty Key
+            ("world", "world.pick"),          // second picker for the same villager as Find villager
         };
 
         /// <summary>Favourites that pointed at a dropped row now point at the row that stayed.</summary>
@@ -30,6 +33,15 @@ namespace ValleyTools.Framework
             ["player.speed"] = "move.speed",
             ["player.magnet"] = "reach.magnet",
             ["specials.morning"] = "time.set",
+            ["tp.unlock.skull"] = "player.special.skullkey",
+            ["tp.unlock.sewers"] = "player.special.rustykey",
+            ["world.pick"] = "world.find",
+            ["farm.animals.care"] = "animals.herd",
+            ["farm.animals.collect"] = "animals.herd",
+            ["fishing.autoreel"] = "fishing.minigame",
+            ["fishing.instantcatch"] = "fishing.minigame",
+            ["info.birthdays"] = "info.birthdaymsg",
+            ["info.birthdaystomorrow"] = "info.birthdaymsg",
         };
 
         private static readonly Move[] Moves =
@@ -74,7 +86,6 @@ namespace ValleyTools.Framework
             // Villagers (the old Friends page) gets the villager controls from World
             new("friends", "friends.mapvillagers", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.none", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.find", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.find", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.pick", "friends", "Find & control", Before: "Villagers"),
             new("world", "world.npc", "friends", "Find & control", Before: "Villagers"),
@@ -158,7 +169,8 @@ namespace ValleyTools.Framework
             }
             foreach (var move in Moves.Where(m => m.To == pageId))
             {
-                var incoming = SourceRows(move.From).Where(r => r is not HeaderOption && Matches(move.Match, r.Id)).ToList();
+                var incoming = SourceRows(move.From).Where(r => r is not HeaderOption && Matches(move.Match, r.Id)
+                    && !Dropped.Any(d => d.Page == move.From && d.Id == r.Id)).ToList(); // a dropped row stays dropped after a move
                 if (incoming.Count > 0)
                     Insert(rows, move, incoming);
             }

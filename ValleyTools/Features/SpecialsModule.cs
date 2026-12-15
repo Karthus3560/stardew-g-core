@@ -362,14 +362,6 @@ namespace ValleyTools.Features
                 Description = "Change the weather right now where you are. Rain waters every outdoor crop in this area, like a real rainy day. Winter gets snow.",
                 Keywords = "weather rain storm snow water crops sky",
             };
-            yield return new ActionsOption("specials.morning", "Back to morning", Do("Rewind to 6 AM", BackToMorning))
-            {
-                HostOnly = true,
-                Icon = "rewind",
-                Description = "Only the clock goes back: anything you did today (harvests, gifts, shop stock) stays done.",
-                Keywords = "time clock rewind reset day",
-            };
-
             yield return new SliderOption(LuckKey, "Lucky day", 0, LuckNames.Length - 1, LuckPosition, SetLuckPosition, v => LuckNames[Math.Clamp(v, 0, LuckNames.Length - 1)])
             {
                 Description = "Holds today's daily luck at the chosen level every day, for everyone on the farm (Max is above any natural roll). The fortune teller on TV agrees.",

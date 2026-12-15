@@ -99,12 +99,13 @@ namespace ValleyTools.Features
         {
             yield return new HeaderOption("Herd");
             yield return new ActionsOption("animals.herd", "Every farm animal",
-                Do("Pet all", () =>
+                Do("Pet & feed", () =>
                 {
-                    int n = AnimalsHerd.All().Count(a => AnimalsHerd.Pet(a.Animal, a.Location));
-                    FarmActions.Notify(n > 0 ? $"Petted {n} animals." : "Every animal was already petted today.");
+                    int n = FarmActions.CareForAnimals(pet: true);
+                    FarmActions.Notify(n > 0 ? $"Petted and fed {n} animals." : "No farm animals found.");
                 }, "give_gift"),
-                Do("Collect all", () => FarmActions.Notify(AnimalsHerd.CollectAll()), "coin"),
+                Do("Collect to bag", () => FarmActions.Notify(AnimalsHerd.CollectAll()), "coin"),
+                Do("Collect to chest", () => FarmActions.CollectAnimalProduce(quiet: false), "coin"),
                 Do("Max all", () =>
                 {
                     var all = AnimalsHerd.All();
@@ -113,23 +114,12 @@ namespace ValleyTools.Features
                     FarmActions.Notify(all.Count > 0 ? $"{all.Count} animals at full hearts and happiness." : "No farm animals found.");
                 }, "achievement"))
             {
-                Description = "Pet all: pets every animal not yet petted today. Collect all: milk, wool and truffles still on the animals, plus eggs and other produce lying in coops, barns and the farm, go into your bag. Max all: full hearts and happiness.",
+                Description = "Pet & feed: every animal is petted (if not yet today) and fed until full. Collect to bag: milk, wool and truffles still on the animals, plus eggs and other produce lying in coops, barns and the farm, go into your bag. Collect to chest: the same, into the harvest chest set on the Farm page. Max all: full hearts and happiness (Animals always happy keeps it that way).",
                 Keywords = "animals pet collect max hearts friendship happiness milk wool eggs bag herd",
                 HostOnly = true,
                 Icon = "cow",
             };
-            yield return new ActionsOption("farm.animals.care", "Pet & feed animals", Do("Pet & feed all", () =>
-            {
-                int n = FarmActions.CareForAnimals(pet: true);
-                FarmActions.Notify(n > 0 ? $"Petted and fed {n} animals." : "No farm animals found.");
-            }, "give_gift"))
-            {
-                Description = "Every farm animal is petted (if not yet today) and fed until full.",
-                Keywords = "animals pet feed hay",
-                HostOnly = true,
-                Icon = "wheat",
-            };
-            yield return Toggle(HappyAnimals, "Animals always happy", "Farm animals stay full, at max happiness and at max friendship.",
+            yield return Toggle(HappyAnimals, "Animals always happy", "Farm animals stay full, at max happiness and at max friendship. Max all on the Every farm animal row does the same once.",
                 "animals friendship happiness mood hearts", hostOnly: true, icon: "health");
             yield return Toggle(DailyProduce, "Produce every day", "Adult animals make produce every day (eggs, milk, wool, truffles...).",
                 "animals produce eggs milk wool daily", hostOnly: true, icon: "egg", available: () => this.IsPatched(DailyProduce));
@@ -137,13 +127,6 @@ namespace ValleyTools.Features
                 "animals pet collect eggs milk wool truffles grabber chest automatic", hostOnly: true, icon: "basket");
             yield return Toggle(CollectHourly, "Collect every hour", "Auto-pet & collect also runs every in-game hour, so truffles dug up during the day are picked up too.",
                 "hourly animals collect truffles", hostOnly: true, icon: "sundial", available: () => On(AutoCollect));
-            yield return new ActionsOption("farm.animals.collect", "Collect into harvest chest", Do("Collect now", () => FarmActions.CollectAnimalProduce(quiet: false), "coin"))
-            {
-                Description = "Pet all animals and move their produce into the harvest chest (set on the Farm page) right now.",
-                Keywords = "animals collect eggs milk wool truffles grabber chest",
-                HostOnly = true,
-                Icon = "chest",
-            };
 
             foreach (var row in this.ShopRows())
                 yield return row;

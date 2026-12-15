@@ -190,19 +190,13 @@ namespace ValleyTools.Features
             yield return new ToggleOption("player.energy", "Infinite energy", () => S().InfiniteEnergy, v => S().InfiniteEnergy = v)
             { Description = "Your energy stays full.", Keywords = "stamina" };
             yield return new ToggleOption("player.health", "Infinite health", () => S().InfiniteHealth, v => S().InfiniteHealth = v)
-            { Description = "Your health stays full. Works like god mode against monsters.", Keywords = "god hp" };
+            { Description = "Your health stays full. Works like god mode against monsters. For no hits or knockback at all, see Untouchable on the Combat page.", Keywords = "god hp" };
             yield return new ActionsOption("player.restore", "Restore now", Do("Heal & refill", () =>
             {
                 Game1.player.Stamina = Game1.player.MaxStamina;
                 Game1.player.health = Game1.player.maxHealth;
             }, "healSound"))
             { Description = "Refill energy and health once." };
-
-            yield return new HeaderOption("Movement");
-            yield return new SliderOption("player.speed", "Move speed", 4, 16, () => S().SpeedQuarters, v => S().SpeedQuarters = v, v => $"x{v / 4f:0.##}")
-            { Description = "Walk and run faster. Uses a hidden buff, so it stacks with coffee.", Keywords = "fast run walk" };
-            yield return new SliderOption("player.magnet", "Pickup radius", 0, 21, () => S().MagnetTiles, v => S().MagnetTiles = v, v => v == 0 ? "Normal" : v == 21 ? "Whole map" : $"+{v} tiles")
-            { Description = "Pull dropped items in from further away.", Keywords = "magnet magnetic" };
 
             yield return new HeaderOption("Skills");
             yield return new SliderOption("player.xp", "XP multiplier", 1, 40, () => S().XpQuarters, v => S().XpQuarters = v, v => $"x{v / 4f:0.##}")

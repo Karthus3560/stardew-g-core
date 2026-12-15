@@ -197,8 +197,15 @@ namespace ValleyTools.Features
                 yield return row;
 
             yield return new HeaderOption("Catching");
-            yield return Toggle(KeyAutoReel, "Auto-reel", "The green bar follows the fish by itself, so every catch is perfect.", "perfect catch minigame bobber bar", icon: "reel", available: () => this.IsPatched(BarPatch));
-            yield return Toggle(KeyInstantCatch, "Instant catch", "The fish is caught as soon as the minigame opens.", "skip minigame catch", icon: "speed", available: () => this.IsPatched(BarPatch));
+            yield return new ChoiceOption("fishing.minigame", "Catch minigame", new[] { "Normal", "Auto-reel", "Instant catch" },
+                () => On(KeyInstantCatch) ? 2 : On(KeyAutoReel) ? 1 : 0,
+                v => { Set(KeyAutoReel, v == 1); Set(KeyInstantCatch, v == 2); })
+            {
+                Description = "Normal: you play it. Auto-reel: the green bar follows the fish by itself, so every catch is perfect. Instant catch: the fish is caught as soon as the minigame opens (the bar and meter sliders below then do nothing).",
+                Keywords = "perfect catch minigame bobber bar auto reel instant skip",
+                Icon = "instantcatch",
+                Available = () => this.IsPatched(BarPatch),
+            };
             yield return Slider(KeyBarSize, "Catch bar size", 0, 6, 0, v => v == 0 ? "Normal" : $"{100 + 50 * v}%", "Makes the green bar taller, up to the full track.", "bigger bobber bar", icon: "barsize", available: () => this.IsPatched(BarPatch));
             yield return Slider(KeyFishSpeed, "Fish speed", 1, 10, 10, v => v >= 10 ? "Normal" : $"{v * 10}%", "Slows how fast the fish darts around the track.", "slower fish difficulty", icon: "fishslow", available: () => this.IsPatched(BarPatch));
             foreach (var row in RateRows())

@@ -318,6 +318,10 @@ namespace ValleyTools.Features
                 "birthday gift villager face portrait", IconOr("birthdaycake", "gift"));
         }
 
+        /// <summary>Like RowToggle, but off until the player turns it on (older options keep their default).</summary>
+        private static ToggleOption RowToggleOff(string key, string label, string description, string keywords, string icon)
+            => new(key, label, () => On(key), v => Set(key, v ? 1 : 0)) { Description = description, Keywords = keywords, Icon = icon };
+
         private static ToggleOption RowToggle(string key, string label, string description, string keywords, string icon)
             => new(key, label, () => Val(key, 1) != 0, v => Set(key, v)) { Description = description, Keywords = keywords, Icon = icon };
     }

@@ -28,19 +28,19 @@ namespace ValleyTools.Features
         {
             // town
             ["SeedShop"] = new(Town, "Pierre's General Store", "Pierre", "seedbag"),
-            ["Joja"] = new(Town, "JojaMart", null, "item:(O)167"),
+            ["Joja"] = new(Town, "JojaMart", null, "joja"),
             ["Saloon"] = new(Town, "Stardrop Saloon", "Gus", "money"),
             ["Blacksmith"] = new(Town, "Clint's Blacksmith", "Clint", "hammer"),
             ["ClintUpgrade"] = new(Town, "Clint's Tool Upgrades", "Clint", "toolbox"),
             ["FishShop"] = new(Town, "Willy's Fish Shop", "Willy", "fish"),
             ["Carpenter"] = new(Town, "Robin's Carpenter Shop", "Robin", "hammer"),
             ["Hospital"] = new(Town, "Harvey's Clinic", "Harvey", "health"),
-            ["IceCreamStand"] = new(Town, "Ice Cream Stand", null, "item:(O)233"),
+            ["IceCreamStand"] = new(Town, "Ice Cream Stand", null, "icecream"),
             ["Traveler"] = new(Town, "Traveling Cart", null, "shopbag"),
             ["Bookseller"] = new(Town, "Bookseller", null, "recipebook"),
             ["BooksellerTrade"] = new(Town, "Bookseller (trades)", null, "recipebook"),
             ["LostItems"] = new(Town, "Lost and Found", null, "chest"),
-            ["BoxOffice"] = new(Town, "Movie Theater Box Office", null, "item:(O)809"),
+            ["BoxOffice"] = new(Town, "Movie Theater Box Office", null, "cinema"),
             ["Concessions"] = new(Town, "Movie Theater Concessions", null, "money"),
 
             // animals & building
@@ -61,21 +61,21 @@ namespace ValleyTools.Features
             ["IslandTrade"] = new(Island, "Island Trader", null, "shopbag"),
             ["ResortBar"] = new(Island, "Island Resort Bar", "Gus", "money"),
             ["VolcanoShop"] = new(Island, "Volcano Dwarf", "Dwarf", "pickaxe"),
-            ["QiGemShop"] = new(Island, "Qi's Walnut Room", null, "item:(O)858"),
+            ["QiGemShop"] = new(Island, "Qi's Walnut Room", null, "qiwalnut"),
 
             // special
             ["ShadowShop"] = new(Special, "Krobus (Sewers)", "Krobus", "ghost"),
-            ["HatMouse"] = new(Special, "Hat Mouse", null, "item:(H)0"),
+            ["HatMouse"] = new(Special, "Hat Mouse", null, "hatmouse"),
             ["Raccoon"] = new(Special, "Raccoon Shop", "Raccoon", "chest"),
 
             // catalogues
-            ["Catalogue"] = new(Catalogues, "Wallpaper & Floor Catalogue", null, "item:(F)1308"),
-            ["Furniture Catalogue"] = new(Catalogues, "Furniture Catalogue", null, "item:(F)1226"),
-            ["JojaFurnitureCatalogue"] = new(Catalogues, "Joja Catalogue", null, "item:(F)JojaCatalogue"),
-            ["WizardFurnitureCatalogue"] = new(Catalogues, "Wizard's Catalogue", null, "item:(F)WizardCatalogue"),
-            ["JunimoFurnitureCatalogue"] = new(Catalogues, "Junimo Catalogue", null, "item:(F)JunimoCatalogue"),
-            ["RetroFurnitureCatalogue"] = new(Catalogues, "Retro Catalogue", null, "item:(F)RetroCatalogue"),
-            ["TrashFurnitureCatalogue"] = new(Catalogues, "Trash Catalogue", null, "item:(F)TrashCatalogue"),
+            ["Catalogue"] = new(Catalogues, "Wallpaper & Floor Catalogue", null, "catalogue_wall"),
+            ["Furniture Catalogue"] = new(Catalogues, "Furniture Catalogue", null, "catalogue_furniture"),
+            ["JojaFurnitureCatalogue"] = new(Catalogues, "Joja Catalogue", null, "catalogue_joja"),
+            ["WizardFurnitureCatalogue"] = new(Catalogues, "Wizard's Catalogue", null, "catalogue_wizard"),
+            ["JunimoFurnitureCatalogue"] = new(Catalogues, "Junimo Catalogue", null, "catalogue_junimo"),
+            ["RetroFurnitureCatalogue"] = new(Catalogues, "Retro Catalogue", null, "catalogue_retro"),
+            ["TrashFurnitureCatalogue"] = new(Catalogues, "Trash Catalogue", null, "catalogue_trash"),
 
             // festivals
             ["Festival_EggFestival_Pierre"] = new(Festivals, "Egg Festival (Pierre)", "Pierre", "egg"),

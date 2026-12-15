@@ -63,3 +63,22 @@ Kept by the fixes session. Copy into CHANGELOG.md when the update ships. Nothing
 
 - Teleport > Locations no longer lists cutscene-only maps from expansions (picture backdrops and the like, 9 with the expansions above), which had no floor to stand on.
 - **Teleport** no longer drops you outside the map or inside walls on some maps (mostly modded ones). The arrival tile is checked for solid, walkable ground, and the nearest good tile is used if it isn't. Reported by ziva002.
+
+## Duplicate clean-up and new icons (from the duplicate and icon audit)
+- Removed rows that did the same thing as another row. Favourites pinned on them now point at the row that stayed:
+  - Teleport "Skull Cavern" and "Sewers" unlocks: use Progress > Unlocks > Skull Key / Rusty Key.
+  - The second villager picker under Find & control.
+- Merged rows:
+  - "Birthday message" is now one choice: Off / Today / Today and tomorrow.
+  - "Catch minigame" is now one choice: Normal / Auto-reel / Instant catch.
+  - "Pet & feed" and "Collect to chest" are now buttons on the Every farm animal row.
+- Renamed and moved:
+  - "Sell price multiplier" (Shops) and "Value in world tooltips" (Info) no longer share the name "Sell price".
+  - Bundle hints moved into Item notes (off by default for new players).
+  - Finish construction now sits under Instant construction.
+- Descriptions now cross-reference related rows:
+  - The watering rows list the other ways to water.
+  - Infinite health points to Untouchable.
+  - Animals always happy points to Max all.
+- About 150 rows that shared an icon or used a game-item sprite now have their own cozy icon. This includes all shop catalogue rows, masteries, special items, the Junimo rows, the Mines rows and the Settings rows.
+- Removed old hidden rows (duplicate move speed, pickup radius and back-to-morning).
