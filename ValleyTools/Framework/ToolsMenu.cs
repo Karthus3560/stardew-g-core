@@ -78,7 +78,9 @@ namespace ValleyTools.Framework
         /// <summary>Room for the scrollbar at the right page's outer edge (mirrored as margin on the left page).</summary>
         private const int ScrollRoom = 52;
         /// <summary>Narrowest column that still gets the two-page spread; below it the book falls back to one page of rows.</summary>
-        private const int MinColumnWidth = 430;
+        private const int MinColumnWidth = 600;
+        /// <summary>Room the clock, gold box and energy bars take at the right edge of the screen.</summary>
+        private const int HudRoom = 320;
         /// <summary>The slim "Bookmarked" line under the title, shown only when the left column keeps this much height.</summary>
         private const int BookmarkHeight = 44;
         private const int BookmarkSlot = 40;
@@ -98,6 +100,11 @@ namespace ValleyTools.Framework
         /// <summary>Favourites strip (Classic) / bookmarked slots on the left page (Book).</summary>
         private readonly List<(Rectangle Rect, MenuOption Option)> chips = new();
         private readonly List<MenuOption> favCache = new();
+
+        /// <summary>A favourite chip pressed but not yet released: a click opens it, a drag moves it along the strip.</summary>
+        private MenuOption? chipPressed;
+        private Point chipPressAt;
+        private bool chipDragging;
         private readonly int[] tabSlot;
         private readonly Rectangle[] tabRects;
         private readonly int topCount;
@@ -381,9 +388,17 @@ namespace ValleyTools.Framework
         {
             var vp = Game1.uiViewport;
             int sideRoom = this.sideCount > 0 ? SideOut + 6 : 0; // the right-edge ribbons
-            this.width = Math.Min(1440, vp.Width - 64 - sideRoom);
+            // big screens get a wider book, so each page's labels and buttons have room to be read in full;
+            // the extra width stops short of the clock and energy bars, which the game draws over menus
+            int full = vp.Width - 64 - sideRoom;
+            int clearOfHud = full - HudRoom;
+            this.width = Math.Min(1440, full);
+            if (clearOfHud > this.width)
+                this.width = Math.Min(1840, clearOfHud);
             this.height = Math.Min(960, vp.Height - 140);
             this.xPositionOnScreen = (vp.Width - this.width - sideRoom) / 2;
+            if (this.width > 1440)
+                this.xPositionOnScreen = Math.Max(32, Math.Min(this.xPositionOnScreen, vp.Width - HudRoom - sideRoom - this.width));
             this.yPositionOnScreen = (vp.Height - this.height) / 2 + 24; // room for the ribbons above
             this.initializeUpperRightCloseButton();
 
@@ -948,6 +963,43 @@ namespace ValleyTools.Framework
 
         private void ToggleFavourite(MenuOption option) => this.ToggleFavourite(option.Id);
 
+        /// <summary>Drop a dragged favourite onto another one's place: it takes that spot and the rest shift along.</summary>
+        private void DropFavourite(MenuOption option, int x, int y)
+        {
+            int target = -1;
+            for (int i = 0; i < this.chips.Count; i++)
+            {
+                var r = this.chips[i].Rect;
+                if (r.Contains(x, y) || (y >= r.Y - 24 && y <= r.Bottom + 24 && x >= r.X && x <= r.Right))
+                {
+                    target = i;
+                    break;
+                }
+            }
+            if (target < 0 || this.chips[target].Option == option)
+                return;
+            var favs = this.mod.Config.Favourites;
+            string to = this.chips[target].Option.Id;
+            int from = favs.IndexOf(option.Id), at = favs.IndexOf(to);
+            if (from < 0 || at < 0)
+                return;
+            favs.RemoveAt(from);
+            favs.Insert(at, option.Id);
+            this.mod.SaveConfig();
+            Game1.playSound("coin");
+            var fav = this.pages.FirstOrDefault(p => p.Id == FavouritesId);
+            if (fav != null)
+            {
+                fav.Options.Clear();
+                fav.Options.AddRange(this.FavouriteOptions());
+                if (this.Page == fav && !this.Searching)
+                    this.RefreshRows(keepScroll: true);
+            }
+            this.RefreshFavCache();
+            if (BookTheme)
+                this.RefreshPageCaches();
+        }
+
         private void ToggleFavourite(string id)
         {
             var favs = this.mod.Config.Favourites;
@@ -1335,10 +1387,10 @@ namespace ValleyTools.Framework
             {
                 if (!rect.Contains(x, y))
                     continue;
-                if (!option.Enabled)
-                    Game1.playSound("cancel");
-                else if (!option.QuickActivate())
-                    this.GoToOption(option);
+                // act on release, so the chip can be dragged to a new place first
+                this.chipPressed = option;
+                this.chipPressAt = new Point(x, y);
+                this.chipDragging = false;
                 return;
             }
 
@@ -1447,11 +1499,34 @@ namespace ValleyTools.Framework
                 }
                 return;
             }
+            if (this.chipPressed != null)
+            {
+                if (!this.chipDragging && Math.Abs(x - this.chipPressAt.X) + Math.Abs(y - this.chipPressAt.Y) > 12)
+                {
+                    this.chipDragging = true;
+                    Game1.playSound("pickUpItem");
+                }
+                return;
+            }
             this.held?.OnHeld(x, y);
         }
 
         public override void releaseLeftClick(int x, int y)
         {
+            if (this.chipPressed != null)
+            {
+                var option = this.chipPressed;
+                bool dragged = this.chipDragging;
+                this.chipPressed = null;
+                this.chipDragging = false;
+                if (dragged)
+                    this.DropFavourite(option, x, y);
+                else if (!option.Enabled)
+                    Game1.playSound("cancel");
+                else if (!option.QuickActivate())
+                    this.GoToOption(option);
+                return;
+            }
             this.draggingThumb = false;
             this.dragPane = -1;
             this.held?.OnRelease();
@@ -1673,6 +1748,11 @@ namespace ValleyTools.Framework
                     this.hoverText = custom.HoverText(x, y);
                     return;
                 }
+                if (row is NoteOption { Cut: true } note && row.Bounds.Contains(x, y))
+                {
+                    this.hoverText = note.DisplayLabel; // a shortened note: show all of it
+                    return;
+                }
                 if (row.Bounds != Rectangle.Empty && row.Bounds.Contains(x, y) && row.Description.Length > 0)
                 {
                     this.hoverText = row.Enabled ? Tr.T(row.Description) : $"{Tr.T(row.Description)}\n({row.DisabledReason})";
@@ -1706,7 +1786,19 @@ namespace ValleyTools.Framework
 
             this.upperRightCloseButton?.draw(b);
 
-            if (this.hoverText != null && this.held == null)
+            if (this.chipDragging && this.chipPressed != null)
+            {
+                // a gap marker where the favourite will land, and the favourite itself under the cursor
+                foreach (var (rect, option) in this.chips)
+                {
+                    if (option != this.chipPressed && mouse.X >= rect.X && mouse.X <= rect.Right && mouse.Y >= rect.Y - 24 && mouse.Y <= rect.Bottom + 24)
+                        Ui.Fill(b, new Rectangle(rect.X - 6, rect.Y, 4, rect.Height), Ui.Highlight);
+                }
+                string text = Ui.Fit(this.chipPressed.DisplayLabel, 190);
+                int w = Ui.ButtonWidth(text) + (this.chipPressed.Icon != null ? 40 : 0);
+                Ui.Button(b, new Rectangle(mouse.X - w / 2, mouse.Y - 24, w, 48), text, true, true, false, this.chipPressed.Icon);
+            }
+            else if (this.hoverText != null && this.held == null)
                 drawHoverText(b, Game1.parseText(this.hoverText, Game1.smallFont, 420), Game1.smallFont);
 
             this.drawMouse(b);

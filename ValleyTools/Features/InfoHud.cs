@@ -46,7 +46,7 @@ namespace ValleyTools.Features
         {
             Mod.Helper.Events.Input.ButtonPressed += (_, e) =>
             {
-                if (!Context.IsWorldReady || !RowOn || Game1.activeClickableMenu != null || e.Button != SButton.MouseLeft)
+                if (!Context.IsWorldReady || !RowOn || !Game1.displayHUD || Game1.eventUp || Game1.activeClickableMenu != null || e.Button != SButton.MouseLeft)
                     return;
                 int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true); // the row is drawn in UI space
                 foreach (var icon in this.rowIcons.Value)

@@ -37,6 +37,10 @@ namespace ValleyTools.Framework
                 C().HorseKey = fresh.HorseKey;
                 C().StashKey = fresh.StashKey;
                 C().MinecartKey = fresh.MinecartKey;
+                C().LookupKey = fresh.LookupKey;
+                C().EventSkipKey = fresh.EventSkipKey;
+                C().EventStopKey = fresh.EventStopKey;
+                C().PhoneKey = fresh.PhoneKey;
                 C().ShowGameMenuButton = fresh.ShowGameMenuButton;
                 C().RememberLastPage = fresh.RememberLastPage;
                 C().MenuTheme = fresh.MenuTheme;
@@ -54,6 +58,10 @@ namespace ValleyTools.Framework
             api.AddKeybindList(m, () => C().HorseKey, v => C().HorseKey = v, () => T("Horse whistle key"));
             api.AddKeybindList(m, () => C().StashKey, v => C().StashKey = v, () => T("Stash to chests key"));
             api.AddKeybindList(m, () => C().MinecartKey, v => C().MinecartKey = v, () => T("Minecart key"));
+            api.AddKeybindList(m, () => C().LookupKey, v => C().LookupKey = v, () => T("Lookup key"));
+            api.AddKeybindList(m, () => C().EventSkipKey, v => C().EventSkipKey = v, () => T("Skip event key"));
+            api.AddKeybindList(m, () => C().EventStopKey, v => C().EventStopKey = v, () => T("Stop stuck event key"));
+            api.AddKeybindList(m, () => C().PhoneKey, v => C().PhoneKey = v, () => T("Pocket phone key"));
 
             api.AddSectionTitle(m, () => T("Menu"));
             api.AddBoolOption(m, () => C().ShowGameMenuButton, v => C().ShowGameMenuButton = v, () => T("Button in game menu"),
@@ -67,7 +75,9 @@ namespace ValleyTools.Framework
                 () => T("Play a short page turn when you switch pages (Book style only)."));
 
             api.AddSectionTitle(m, () => T("Title screen"));
-            api.AddBoolOption(m, () => C().Title.SkipIntro, v => C().Title.SkipIntro = v, () => T("Skip the intro"),
+            api.AddBoolOption(m, () => C().Title.ShowButton, v => C().Title.ShowButton = v, () => T("Settings button on title screen"),
+                () => T("Show Stardew G-Core's Settings button above the title buttons. These title options stay here and on the G-Core Settings page."));
+            api.AddBoolOption(m, () => C().Title.SkipIntro, v => { C().Title.SkipIntro = v; StardewValley.Menus.TitleMenu.SkipSplashScreens = v || TitleScreen.GameSkipSplash; }, () => T("Skip the intro"),
                 () => T("Go straight to the title buttons when the game starts."));
             api.AddBoolOption(m, () => C().Title.QuietTitle, v => C().Title.QuietTitle = v, () => T("Quiet title screen"),
                 () => T("No music on the title screen."));

@@ -48,10 +48,19 @@ namespace ValleyTools.Features
                 can.WaterLeft = can.waterCanMax;
 
             // no-clip
-            if (s.NoClip)
+            if (s.NoClip && !Game1.eventUp)
             {
                 player.ignoreCollisions = true;
                 noClipApplied = true;
+                // never walk off the edge of the map
+                var map = player.currentLocation?.Map?.Layers[0];
+                if (map != null)
+                {
+                    float maxX = map.LayerWidth * 64f - 64f, maxY = map.LayerHeight * 64f - 64f;
+                    var pos = player.Position;
+                    if (pos.X < 0 || pos.Y < 0 || pos.X > maxX || pos.Y > maxY)
+                        player.Position = new Vector2(Math.Clamp(pos.X, 0, maxX), Math.Clamp(pos.Y, 0, maxY));
+                }
             }
             else if (noClipApplied)
             {
@@ -497,7 +506,7 @@ namespace ValleyTools.Features
             yield return new ToggleOption(KeySkipGrass, "Scythe skips grass", () => S.Get(KeySkipGrass) != 0, v => S.Set(KeySkipGrass, v ? 1 : 0))
             { Description = "Scythe swings leave grass standing (save it for hay) but still clear weeds and harvest.", Keywords = "grass hay keep ignore skip" };
             yield return new ToggleOption(KeyDigNoHoe, "Dig spots without a hoe", () => S.Get(KeyDigNoHoe) != 0, v => S.Set(KeyDigNoHoe, v ? 1 : 0))
-            { Description = "Artifact spots and seed spots are dug up by the scythe sweep, or with the action button (right-click), no hoe needed. Off: they need the hoe, as normal.", Keywords = "artifact spot seed spot dig hoe worms" };
+            { Description = "Artifact spots and seed spots are dug up with the action button (right-click), no hoe needed; with Scythe sweep on, your scythe swing digs them too. Off: they need the hoe, as normal.", Keywords = "artifact spot seed spot dig hoe worms" };
 
             yield return new HeaderOption("Destruction");
             yield return new ToggleOption("tools.onehit", "One-hit destroy", () => S.OneHitDestroy, v => S.OneHitDestroy = v)
@@ -572,7 +581,7 @@ namespace ValleyTools.Features
             yield return new SliderOption("move.speed", "Move speed", 4, 16, () => S.SpeedQuarters, v => S.SpeedQuarters = v, v => $"x{v / 4f:0.##}")
             { Description = "Walk and run faster.", Keywords = "fast run speed" };
             yield return new ToggleOption("move.noclip", "No-clip", () => S.NoClip, v => S.NoClip = v)
-            { Description = "Walk through walls, water, fences and furniture. You can still use doors and map exits.", Keywords = "ghost walls collision" };
+            { Description = "Walk through walls, water, fences and furniture. You can still use doors and map exits. Off during cutscenes, and you can't leave the map edge.", Keywords = "ghost walls collision" };
 
             yield return new HeaderOption("Quick travel");
             yield return new SliderOption("move.dash", "Dash", 0, 10, () => S.DashTiles, v => S.DashTiles = v, v => v == 0 ? "Off" : $"{v} tiles")

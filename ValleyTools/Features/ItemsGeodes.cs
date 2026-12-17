@@ -160,7 +160,6 @@ namespace ValleyTools.Features
 
         private IEnumerable<MenuOption> GeodeRows()
         {
-            yield return new HeaderOption("Geodes");
             yield return Toggle(GeodeHold, "Hold to open",
                 "At Clint's, hold the button on a geode stack in your bag to crack them one after another. "
                 + "Each one costs the normal price. Stops when you let go, run out of geodes or money, or your bag is full.",

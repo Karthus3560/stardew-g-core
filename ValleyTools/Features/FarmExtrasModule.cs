@@ -563,7 +563,7 @@ namespace ValleyTools.Features
                 "giant crop cauliflower melon pumpkin powdermelon chance", hostOnly: true, icon: "item:(O)276", available: () => this.IsPatched(GiantChance));
             yield return Toggle(AutoWater, "Auto-water every morning", "Every morning all tilled soil with a crop is watered, in every location, garden pots too. Other ways: Watering aura (Tools & Reach) waters as you walk; Junimos can water their work area.",
                 "water watering can sprinkler morning automatic pots", hostOnly: true, icon: "item:(T)WateringCan");
-            yield return Toggle(Ranges, "Show ranges", "While you hold a sprinkler, scarecrow, bee house, mushroom log or bomb, or point at a placed one or a Junimo hut, the tiles it reaches light up in its own colour. When you hold one, the ones already placed show too (or hold Ctrl while pointing at one), and tiles two of them would cover turn red with a little x. Includes Bigger sprinklers and nozzles.",
+            yield return Toggle(Ranges, "Range overlay", "While you hold a sprinkler, scarecrow, bee house, mushroom log or bomb, or point at a placed one or a Junimo hut, the tiles it reaches light up in its own colour. When you hold one, the ones already placed show too (or hold Ctrl while pointing at one), and tiles two of them would cover turn red with a little x. Includes Bigger sprinklers and nozzles.",
                 "sprinkler scarecrow bee house honey flower mushroom log bomb junimo hut range radius area overlay show coverage", icon: "farmranges");
             yield return new ToggleOption(RangeBombs, "Bomb blast area", () => Val(RangeBombs, 1) != 0, v => Set(RangeBombs, v))
             {

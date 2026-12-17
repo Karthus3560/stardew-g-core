@@ -168,8 +168,18 @@ namespace ValleyTools.Features
                 return;
             if (On(AutoGates))
                 Safe("Auto gates", UpdateGates);
+            else if (openedGates.Count > 0)
+                Safe("Auto gates", CloseOpenedGates); // switched off while gates stood open: shut them so animals stay in
             if (On(AutoDoors) && Context.IsMainPlayer && ticks % 60 == 0)
                 Safe("Auto animal doors", () => UpdateDoors(Game1.timeOfDay));
+        }
+
+        private static void CloseOpenedGates()
+        {
+            foreach (var (_, gate) in openedGates)
+                if (gate.gatePosition.Value != 0)
+                    gate.toggleGate(false, false, Game1.player);
+            openedGates.Clear();
         }
 
         private static void Safe(string what, Action action)

@@ -80,3 +80,51 @@ All of this was forwarded to gcore-fixes, with a request for a test checklist fo
 ## Also seen, no reply needed
 - Bajaman123, 14 Dec 2026, 11:12AM: "Thank you so much :)" (thanks for the any-season reply).
 - K4rthus, 15 Dec 2026, 2:49PM: the user's own Player Handbook announcement.
+
+---
+
+# 16 Dec 2026: 1.6.0 release round (user approved replying to every post)
+
+New since last check:
+- **Zileac, 15 Dec 2026, 11:31PM (new post, Spanish):** loves the mod; noticed no version works on Android; asks if an Android version is planned. Type: question. Unanswered.
+- **UltraLeonix, 16 Dec 2026, 10:51AM (new post):** hopes summon villager gets a search function; likes the mod. The user already replied at 11:36AM ("Bro you are in for a treat…"). Type: feature request (already built: Find villager).
+
+Drafts below were POSTED on 16 Dec 2026 after 1.6.0 went live (main file 1.6.0, optional file now Player Handbook (PDF) 1.6.0):
+- ziva002 thread: comment-181869300
+- BansheePanda thread: comment-181869285
+- Bajaman123 thread: comment-181869267
+- UltraLeonix thread: comment-181869192
+- Zileac thread: comment-181869168
+- Own handbook sticky (comment-181797462) has no Reply button, so it was EDITED instead: retitled "1.6.0 edition", 80 pages, single PDF, list of 1.6.0 additions, and a "Heads up: brand new tool, feedback welcome" note.
+
+Original drafts:
+
+**ziva002 thread:**
+> 1.6.0 is out! Everything from your lists is in, including the two you added last time: separate Grow switches for crops, fruit trees and bushes/planters (Farm > Growth), and fruit tree quality (Farm > Fruit trees & cave). For the warp spots, teleports now check the arrival tile on modded maps, and there's a new Use my spot button (Teleport > Locations) so you can set your own arrival point for any place. There's also a Player Handbook PDF in Optional files that explains every option. It's a brand new tool, so if anything acts up, tell me. Thanks again, a big part of this update is your ideas!
+
+**BansheePanda thread:**
+> Also, 1.6.0 is out now, and the section headers got a few new friends. There's a Player Handbook PDF in the Optional files too, if you want to see every option explained.
+
+**Bajaman123 thread:**
+> Quick update: 1.6.0 is out, and Plant in any season is still there (Farm tab). There's also a Player Handbook PDF in the Optional files that explains every option. It's a brand new tool, so if anything acts up, let me know!
+
+**UltraLeonix thread:**
+> And it's here: 1.6.0 adds Find villager on the Villagers tab. Type part of a name (modded villagers too), then Enter to go to them or Shift+Enter to summon them. Tab jumps to the next match. Everything else is explained in the Player Handbook PDF in the Optional files. It's a brand new tool, so if something acts up, let me know!
+
+**Zileac thread (Spanish, with English below):**
+> ¡Gracias, me alegra mucho que te guste! G-Core es un mod de SMAPI para PC (Windows, Mac y Linux). Por ahora no lo he probado en Android y no hay una versión para Android planeada, porque el menú está hecho para ratón y teclado. Si en el futuro SMAPI para Android funciona bien con él, lo avisaré aquí. En la sección Optional files hay un Player Handbook en PDF que explica cada opción.
+> (English: Thanks! G-Core is a SMAPI mod for PC. I haven't tested it on Android and there's no Android version planned for now, since the menu is built for mouse and keyboard. If SMAPI for Android ever runs it well, I'll post it here. There's a Player Handbook PDF in the Optional files.)
+
+**Own handbook post (comment-181797462), add a reply:**
+> Updated for 1.6.0: the handbook in Optional files is now a single PDF covering every new tab and option.
+
+Tags added 16 Dec: Overhaul, Visual Effects/Particles, Water, Weather, Foliage (Plants), Camera, NPC Behaviours (AI). (Already had: Gameplay, Quality of Life, Cheating, User Interface, Utilities for Players, SMAPI, Version 1.6 Compatible, English, AI Assisted, AI Media.)
+
+# 17 Dec 2026: post-1.6.0 feedback round (user: send to gcore-fixes, then upload the fix update and reply)
+
+- **ziva002, 16 Dec 6:52PM (comment-181871493):** praise for 1.6.0 (expansion configs, QoL). Type: praise. Reply with the fix update.
+- **ziva002, 17 Dec 10:24AM (comment-181913559):** map fade set to Fast or Very Fast turns the screen black; game not stuck, no SMAPI errors. Type: bug.
+- **ravenlovespasta, 17 Dec 8:33AM (comment-181909887):** drag-and-drop to reorder Favourites (e.g. starred Beach before own farm, has to un-star/re-star). Type: feature.
+- **Bajaman123, 16 Dec 10:52PM (comment-181883886):** Auto pet & collect (Animals tab) also harvests some crops; plays SVE Frontier Farm, wants crops/trees on one map and animal produce on the other. Ideas: Silo capacity option; auto pet separate from auto collect; auto feed animals. Minor bug: Calendar and Board side buttons sometimes overlap the vanilla menu, especially with the in-game mod settings open. Type: bug + features.
+
+Status: forwarded to gcore-fixes 17 Dec. Upload + replies once fixed and tested.

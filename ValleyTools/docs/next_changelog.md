@@ -1,8 +1,74 @@
+# G-Core 1.6.1 (from Nexus feedback)
+
+## Fixed
+- Fixed: "Map fades" set to Fast or Very fast left the screen black after changing maps.
+- Fixed: Auto collect only takes animal products now (eggs, milk, wool, truffles...), never crops, fruit or forage lying on the farm.
+- Fixed: the Calendar and board buttons beside the game menu no longer cover it. They hide while a mod's settings page or a pop-up is open, and when there's no room beside the menu.
+
+## New
+- Favourites: drag a shortcut along the favourites strip to change the order (a plain click still opens it).
+- Auto pet and Auto collect produce are now two separate switches (Animals > Herd). If you had "Auto pet & collect" on, both stay on.
+- Animal chest (Animals > Herd): mark a chest for animal produce, so crops keep going to the harvest chest. Handy on two-map farms like SVE's Frontier Farm.
+- Auto feed (Animals > Herd): each morning empty troughs in coops and barns get hay from your silos.
+- Silo capacity (Animals > Herd): each silo holds up to 10 times more hay.
+
 # Next G-Core update: changes so far
 
 Kept by the fixes session. Copy into CHANGELOG.md when the update ships. Nothing below has been tested in the game yet.
 
 ## New
+- **Water reflections** (Info > Camera & view; Soft by default, or Clear or Off): you, villagers, pets, horses, farm animals and monsters show upside down in lakes, rivers, the sea and rain puddles, rippling with the water. Made by G-Core itself (idea from Dynamic Reflections, none of its files).
+- **Rain puddles** (Info > Camera & view, on by default): when it rains, puddles gather on dirt and stone paths in every outdoor place, modded ones too. Each has its own shape and size, from little splashes to big puddles over a few tiles, and they grow through the first hours of rain and dry up by late morning the next day. They take the sky's colour (blue by day, warm at dusk, dark at night, white in a lightning flash), raindrops ring them with ripples, walking through one sends out rings, and running splashes droplets.
+- **Cut down any bush** (Farm > Bushes, off by default): the axe, even the basic one, cuts down any bush anywhere. Small bushes drop 2 wood, medium 4, large 8, with foraging XP. Golden walnut bushes are left alone. **Cut bushes grow back** (default 3 days, or Never): bushes cut away from your farm grow back in the same spot; ones on the farm stay gone. (Idea from Destroyable Bushes.)
+- **Stash button in the inventory** (Tools > Chests, on by default): a button under the inventory's sort button puts backpack items into nearby chests that already hold them, the same as the stash key. (Idea from Convenient Inventory.)
+- **Mail & phone (new tab):** a post system with letters you open from the mailbox, items attached.
+  - **Delivered by mail** (each on by default): Clint mails your upgraded tool the morning it's done; the lost and found box is mailed to you; finished quests' gold comes in a letter from Lewis.
+  - **Send by mail:** mail a gift to any villager you've met (counts like handing it over, with their usual gift limits, and they write back the next morning); mail things to sell to a shop that buys them (paid by letter the next day); mail geodes to Clint (25g each, the contents come back the next day). You pack a parcel box, and only things that fit are allowed in.
+  - **Letter paper:** each sender writes on their own simple paper, a soft colour with a small mark in the corner (Clint, Lewis, the shops, the Adventurer's Guild, Willy, villagers, lost and found, the post office); modded people and shops share one design. Can be switched off.
+  - **Phone:** two new numbers. "Order from a shop" lists every shop, modded ones too, grouped by kind; the shopkeeper answers with their portrait, the shop opens, and what you buy comes by mail the next morning (or right away, a setting). "Post office" opens this tab. **Pocket phone** key (LeftAlt + P) opens the phone anywhere.
+  - **One minecart network:** every minecart goes to every minecart stop, the game's and each expansion's own lines (SVE, Ridgeside, East Scarp...). Each stop opens as its own mod says, or "Every stop open" opens them all. Buses, trains and boats keep their own stations; "Mix in trains, buses and boats" (off) joins them with Central Station.
+  - **Ticket board:** minecarts and Central Station's bus, train and boat ticket machines show their stops as a board of cards, each with a picture of where it goes, prices under the names.
+- **Comfort switches** (all off by default, each with its own icon):
+  - **Farm page > Farm care:** lightning spares the farm (rods still charge), no new debris on the farm, wild trees don't spread seeds, tilled soil never decays, sprinklers water sand too (Beach farm and modded farms), animal doors kept clear every morning, grass grows back from grazing, grass spreading (Normal, More, Lots).
+  - **Player page > Comfort:** keep items and gold when you faint or pass out at 2am, faster animations (eating, drinking, fishing casts), faster tool charging (2x, 3x, instant), instant dialogue text, shorter map fades.
+  - **Info page > Sounds:** mute seagulls, crows, dogs, cats or chickens.
+  - **Fishing:** legendary fish can be caught again. **Shops:** self serve (buy at the counter while the keeper is away, opening hours still apply). **Movement:** click the game's own map (M) to travel, modded areas too.
+  - **Events > Festivals:** leave the festival now. **World > This map:** reset this map's natural features (asks first), for maps that an update changed mid-save.
+  - **Hearts never go down** now also keeps the friendship of your pets and farm animals (your spouse was already covered).
+- **Arcade cheats** (Specials > Arcade cheats, all off by default): for the saloon's Journey of the Prairie King and Junimo Kart. Press the G-Core key (F7) while playing for a cheat panel; the game pauses while it's open.
+  - **Prairie King:** can't die, best gear (boots, gun, ammo and spread pistol), one-shot kills (bosses too), freeze enemies, power-ups always on (rapid fire, then spread, then speed). Panel buttons: +50 coins, +3 lives, nuke, zombie mode, skip wave.
+  - **Junimo Kart:** never crash (ride through obstacles; a fall puts you back at the checkpoint without losing a life, endless mode too), higher jumps. Panel buttons: +3 lives, finish this level.
+  - **Game speed** for both: 50% to 150%.
+- **Living world** (Info > Living world): the outdoors moves.
+  - **Wind** (Gentle by default; Off, Calm, Gentle, Breezy, Windy or Stormy; works on its own with the other effects off): gusts sweep across the screen and sway grass, crops, bushes and trees as they pass, with a soft leaf rustle near you. Stronger in autumn and on windy, rainy or stormy days; calm indoors, in the desert and in the mines.
+  - **Season effects:** autumn leaves fall from the trees and drift on the wind; spring blows pink petals and fresh leaves; summer has yellow petals, pollen and dandelion fluff; winter has light snow motes on dry days. They land, lie for a moment and fade, and dim at dusk.
+  - **Fallen leaves:** in autumn, leaves lie scattered over the ground, paths and farm building roofs, thicker under trees and as the month goes on (a few in late summer, petals in spring). Falling leaves land and stay, gusts push them along, and walking through them kicks them aside.
+  - **Sun rays:** on clear mornings and late afternoons, soft beams of light slant across the outdoors, warm in summer and amber in autumn.
+  - **Fireflies:** on dry summer nights they wander and glow near the trees.
+  - **Fruit falls:** a strong gust can shake one ripe fruit off a fruit tree to the ground, at most once per tree a day.
+- **New icons** for the Mail & phone tab and its rows, and 16 destination pictures for the ticket board; icons for the Living world rows.
+- **New icons** for the Events tab and every row on it, the stash button, the bush rows, water reflections and the backpack rows.
+
+- **Events (new tab):** everything about cutscenes in one place (ideas from Event Repeater and Event Lookup, built on the game's own event data, so modded events are included).
+  - **While an event plays:** skip any event, even ones the game won't let you skip (Left Alt + S), stop a frozen event and go home to bed (Left Ctrl + S; it can happen again), and show each event's ID when it starts. Both keys can be changed in the key settings.
+  - **Heart events:** pick a villager to list their heart events: the hearts needed, where it happens, seen or not, and every condition in plain words with whether you meet it.
+  - **Ready now:** unseen events you've unlocked, with what's still needed at the moment (the hour, who's around, the weather...).
+  - Every event row can **Watch** it right now from anywhere, **Forget** it so it happens again, **Mark seen**, or **Repeat** it every day. Watch again replays the last event you saw.
+  - **Find:** search events by ID, place or villager; find mail to send now or tomorrow, forget or mark received; forget or add dialogue replies; find quests to add or complete.
+
+- **Extra backpack rows (Items page):** up to three more rows past the game's 36 slots (48, 60 and 72).
+  - **Sold at Pierre's** (the default): once you own the Deluxe Pack, click the pack spot on Pierre's counter like before. He sells the Big Pack (25,000g), then the Huge Pack (60,000g), then the Iridium Pack (120,000g), each shown on the counter in its own colour.
+  - **Unlocked**: all 72 slots right away. **Off**: nothing new is sold (rows you already have stay).
+  - Small up/down arrows beside your backpack (inventory, crafting, chests and shops) scroll the rows under the toolbar; the toolbar row stays put. The game's own Tab still cycles the toolbar through every row.
+
+- **Lookup (Info page):** point at almost anything and press **L** (change it in Settings > Power keys). A window opens with everything worth knowing:
+  - **Items:** sell price at each quality, energy and health, how the seed grows, where and when a fish bites, what recipes it's made from and used in, which machines it goes into or comes out of, who loves, likes, dislikes and hates it as a gift, the museum, shipping and bundles, and how many you have in your backpack and chests.
+  - **Villagers:** birthday, hearts and points to the next heart, talked and gifts today, where they are now, and every loved and liked gift (the ones you're carrying are green).
+  - **Farm animals and pets:** age, hearts, mood, petted and fed today, produce and sell price.
+  - **Monsters:** health, damage, defense, XP, drops with their chances, and how many you've slain.
+  - **Crops, trees, bushes and machines:** growth and days left, seasons, harvest, seed, what a machine is making and when it's ready.
+  - Works in the world, on the toolbar, in the inventory, chests and shops. Click any item or villager in the window to look it up too; Back (or right-click) returns.
+
 - **Map marks** (Friends > "Talk, birthday and quest marks", with Villagers on the map on): villagers you've already talked to today turn grey with a little check, so you can see who's left to visit. A cake marks a birthday, and a bobbing gold ! marks the villager your quest is for. Point at a head: "Harvey - your quest", "Abigail - talked today".
 - **Animal markers** (Info > Animal markers):
   - **Not petted yet**: a little heart-hand bobs over farm animals and pets you haven't petted today. "Skip best friends" hides it once friendship is full.
@@ -55,6 +121,35 @@ Kept by the fixes session. Copy into CHANGELOG.md when the update ships. Nothing
 - **gcore_warpcheck** (SMAPI console): checks the teleport arrival tile of every location, modded ones included, and lists any that aren't solid, walkable ground.
 
 ## Fixed
+- **Arcade cheats and "Reset this map's natural features" were not shown anywhere.** The arcade rows now sit under Info & View > Arcade cheats, and the reset button under Tools & Reach > Convenience.
+- **Extra backpack arrows:** clicking in the world where the arrows had been no longer gets swallowed or shuffles your inventory rows after the menu is closed.
+- **Keep items and gold on death:** your gold now always comes back, even if another mod makes the rescue event fail.
+- **Map click travel** is ignored during events and festivals (it could leave the event running with nobody in it).
+- **Map fades** can no longer push the screen fade outside its range.
+- **Fallen leaves** no longer look up tiles outside the map edge.
+- **Keep animal doors clear** now only works on the farm and leaves grown trees, saplings you planted and giant crops alone (it clears stones, twigs, weeds, stumps, logs, boulders and new tree sprouts).
+- **Sprinklers water sand too** now only takes over on tiles the map marks as no-sprinkler; everywhere else the game (and other sprinkler mods) water as usual.
+- **Junimo Kart higher jumps** no longer touches the jump height while the switch is off, and gives the game's own value back when you turn it off.
+- **Living world** effects are cleared when you return to the title screen, so nothing from one save drifts into the next; fireflies are fewer and softer.
+- The comfort switches can no longer stop the rest of the Specials features if one of them fails.
+- The reset-map messages are now translatable.
+- **Legendary fish** row renamed to "Legendary fish: no catch limit" so it doesn't read like the "Any fish, any time" row.
+- **Bomb blast area** and **Mark dry soil** (Info & View > Camera & view) were missing from the menu; they show now.
+- **Mail parcels:** if a parcel's letter can't be shown, its items and gold are handed to you directly instead of being lost.
+- **Cut bushes grow back:** setting it to Never no longer forgets the bushes you've cut; they grow back once you turn it on again. The basic axe always gets its real level back after cutting a bush.
+- **A broken config.json** no longer stops G-Core loading: it starts with default settings, tells you in the SMAPI log, and leaves your file alone so you can fix it.
+- **No-clip** is off during cutscenes and can no longer take you past the edge of the map.
+- **Multiplayer:** wind sway no longer sends tree shake directions from every player, and only the host can set tomorrow's weather with gcore_weather.
+- **Clearer row notes:** Extra backpack rows (empty slots 37+ before removing G-Core), Instant dialogue text (how it differs from the game's Dialogue Typing option), Hearts never go down (animals and pets get losses back overnight), Unlock every elevator floor (can't be undone), Freeze time (festivals and the 2am pass-out), Grass spreading and Cut bushes grow back (host's setting counts in multiplayer).
+- **"Reset this map's natural features"** confirmation no longer opens half off the left edge of the screen; its text now wraps.
+- **Book theme on big screens:** the book grows wider (up to 1840 px), staying clear of the clock and energy bars, so labels and buttons read in full instead of being cut to a few letters. Slider values ("Normal", "Off") have room too. On narrow screens it falls back to one page of rows sooner.
+- **Shortened notes** (one-line hints under a heading) show the whole text when you point at them.
+- "Back to Stardew G-Core after shopping" is now "Back to G-Core after shopping", so it fits.
+- **Dusk light** for drifting things now uses the real clock minutes (it misjudged half-hour times).
+- **Plant in any season** only applies for the host in multiplayer (a farmhand's out-of-season seeds died overnight).
+- **Config safety:** a hand-edited config.json can no longer freeze the game with huge values for move speed, magnet, hoe and watering-can area, scythe sweep, long reach, auras or crit power. They are held to the slider ranges.
+- **Shops opened from the Shops page now show their shopkeeper's portrait and greeting.** The game looked for the shopkeeper where you were standing, found nobody and opened the shop with no owner. Now the shop's own owner is used: villagers, custom shopkeeper portraits (SVE's Joja and vendors, Aquarium, East Scarp) and shops named after their keeper (RSV's Jeric, Lola, Malaya...). The Shops page rows show those portraits too. (The game hides shop portraits when the window is too narrow.)
+- **Show fish swimming:** the fish now move exactly like the ones in fish tanks: their own idle and dart animations, the tank's darts and long glides, and the body bending with the tail swishing (eels wave along the whole body, squid push and sink). They also face the way they swim; before, they slid around stiffly and some swam backwards.
 
 - **Expansion places and villagers read properly.** With Ridgeside Village, East Scarp, Stardew Aquarium, Downhill Project, Adventurer's Guild Expanded and Distant Lands, every place name in Teleport was checked in the live game: no codes, underscores or stray dots are left. Places that share a name now say which one they are ("Scarp Inn (Bath)", "Spa (Bath House Pool)").
 - **Teleport > Locations** leaves out the expansions' behind-the-scenes rooms (where villagers wait until their story starts) and their date and festival stages: 66 with the expansions above.
@@ -82,3 +177,81 @@ Kept by the fixes session. Copy into CHANGELOG.md when the update ships. Nothing
   - Animals always happy points to Max all.
 - About 150 rows that shared an icon or used a game-item sprite now have their own cozy icon. This includes all shop catalogue rows, masteries, special items, the Junimo rows, the Mines rows and the Settings rows.
 - Removed old hidden rows (duplicate move speed, pickup radius and back-to-morning).
+
+## Fruit trees & cave (Farm page, new section)
+- Fruit a tree can hold: 1 to 12 (normal 3). Every fruit shows on the branches.
+- New fruit each day: up to 12 per tree every morning.
+- Fruit in every season: mature trees fruit all year, winter included.
+- Sapling growth speed: up to x28, so saplings are ready the next day.
+- Extra cave fruit each day: up to +30 items on the fruit bat cave floor.
+- What the cave spawns: wild fruit, every fruit (modded too), fruit and mushrooms, or any forage.
+- Fruit in the mushroom cave too: the mushroom cave also gets fruit.
+- All of this works on modded fruit trees and modded fruit too.
+
+## Fish in the water (Fishing page, new section)
+- Show fish swimming (off by default): the fish you could catch right now swim under the water surface, across the whole lake, river or sea.
+  - Each spot shows what really bites there now, using the game's own catch roll (season, time, weather, depth and fishing level).
+  - Fish use their animated fish-tank sprites; modded fish with tank sprites show too.
+  - They drift, then dart, then rest, at random sizes, and fade in and out.
+- How many fish: 5% to 50% of the water tiles (default 20%).
+- The Fish finder and Show fish swimming point to each other.
+- Glow: rare fish (legendary, or difficulty 80 and up) shine gold through the water, with a sparkle. Optionally, fish you've never caught shine violet.
+
+## Every feature can be switched off (second audit)
+- "Turn everything off" now really turns everything off, including the Info & View helpers that start on (tree info, item notes, icon row, XP bar, animal markers and more). Loading an old preset no longer turns those back on.
+- Junimo crew: switching a chore off stops jobs already in progress. New "Crew uses my tool cheats" (off by default): your One-hit destroy, Chain chop and Ignore tool level no longer work for the crew's swings unless you turn it on.
+- Auto gates: switching it off closes the gates it had opened, so animals stay in.
+- Railroad: the early unlock now has "Close again" (before the game opens it in Summer).
+- Weather: new "Use my weather plan" switch; off, the game decides every day again and your plan is kept.
+- Title screen: new "Settings button on title screen" switch (G-Core Settings page and Generic Mod Config Menu). Turning "Skip the intro" off now really brings the intro back.
+- Golden touch at Off no longer does any work on harvests and pickups.
+- The icon row can't be clicked while the HUD is hidden or during events.
+- Infested floor: a jump that never arrived no longer leaves a later floor infested.
+- Fruit trees & cave: "Extra cave fruit each day" now works with either cave (the separate mushroom-cave row is gone, and so is its hidden +3). "Fruit in every season" is greyed out while Plant in any season is on, since that already covers fruit trees. Renamed "Sapling growth speed" to "Fruit sapling growth". "New fruit each day" shows when the fruit-a-tree-can-hold limit caps it.
+- Removed leftover code of rows dropped in the first audit (Skull Cavern and Sewers unlocks, second villager picker).
+
+## Tidier menu (layout audit)
+- New tab order. Top: Player, Movement, Teleport, Tools & Reach, Combat, Time & Weather. Side: Monsters, Mines, Farm, Animals, Fishing, Villagers, Items, Machines, Cooking, Bundles.
+- Villagers has a heart-friend icon instead of the gift.
+- Rows moved to where you'd look first:
+  - Monster pull and Peaceful mines: Monsters > Spawning.
+  - Range overlay, monster health bars and bigger damage numbers: Info & View > Camera & view.
+  - Fruit tree quality: Farm > Fruit trees & cave.
+  - Scarecrow aura: Farm > Crops.
+  - Instant tool upgrades: Tools & Reach > Convenience.
+  - Shockwave and Blast now: Combat > Damage.
+  - Lucky day: Time & Weather > Weather & luck.
+- Fewer, clearer sections:
+  - Fishing has 4 sections: Auto fishing, Bite & minigame, Catches & treasure, Fish finder & view.
+  - Farm's Crops section is split into Growth and Crops.
+  - Items has one "Supplies & geodes" section.
+  - On the Villagers tab, the per-villager list is now called "Per villager".
+  - One-row sections are gone.
+- The Teleport tab notes that unlocking places is on Progress > Unlocks.
+- Renamed: "Show ranges" is now "Range overlay", and "Auto-pet & collect" is now "Auto pet & collect".
+
+## Note for the Nexus page (with this upload)
+- **Key changes:** the Shockwave key is now **V** for new installs (it was G). G is G Squad's orders key. If you already have G-Core, your saved key stays: change it in the F7 menu or in Generic Mod Config Menu.
+- **Tip for Downhill Project users:** Downhill's reset key (F8) is the same as G Squad's menu key. Set Downhill's reset key to F9 in Generic Mod Config Menu.
+- **Mod settings (SVE, Ridgeside Village, East Scarp, Weather Wonders, Tractor Mod, Automate, Adventurer's Guild Expanded, Distant Lands: Witch Swamp, Stardew Aquarium), how it works:**
+  - G-Core doesn't change or ship any files of these mods. For each one you have installed, the title screen's **Settings** button gets its own entry, with its settings on small pages with icons.
+  - A change is saved where that mod keeps it, exactly as Generic Mod Config Menu does it: SVE, East Scarp, Weather Wonders, Adventurer's Guild Expanded, the Witch Swamp and Stardew Aquarium through Content Patcher (into their own `config.json`); Ridgeside Village, Tractor Mod and Automate into their own config, and Tractor Mod and Automate then apply it with their own "settings changed" step. So GMCM and G-Core can be used side by side and always show the same values.
+  - Needs: just the expansion itself. GMCM is optional.
+  - Best changed on the title screen, before you load a save (Weather Wonders asks for this too). "SVE bundles" and "Hard SVE bundles" only count on a new save, which is SVE's own rule.
+  - Not on G-Core's pages: East Scarp's spouse patio exit (a typed-in value), and Tractor Mod's and Automate's keys, garage materials list, and per-chest and per-machine options; use GMCM for those.
+  - If an expansion update adds new settings, they show up in GMCM first and come to G-Core's pages with a G-Core update.
+  - If an update ever stops G-Core from reaching an expansion's settings, that entry is hidden, the SMAPI log says why, and GMCM still works.
+
+## Expansion settings in G-Core
+- The title screen's Settings button now has an entry for each of these you have installed, with plain names, short hints and their own icons:
+  - **Stardew Valley Expanded**: all 32 settings on 5 pages (Look, Kitchens & portraits, Map, Challenge, Other).
+  - **Ridgeside Village**: all 16 settings on 3 pages (Story & people, Cable car & map, Odd jobs).
+  - **East Scarp**: every setting but the spouse patio exit, as 36 switches on 5 pages (Farm & map, Crops & farm cave, Villagers, Friends, Romance). The friend and romance lists are simple on/off switches per character.
+  - **Weather Wonders**: all 44 settings on 6 pages (Rain, Storms, Heat & mist, Blood moon, Blue & harvest moon, Look & sound).
+  - **Tractor Mod**: 65 settings on 8 pages (Tractor, Garage & sound, Tools it uses, Axe: trees, Axe & hoe, Pickaxe, Scythe: harvest, Scythe & weapons).
+  - **Automate**: 9 settings on 2 pages (Automation, Junimo huts).
+  - **Adventurer's Guild Expanded**: 8 settings on 2 pages (General, Monster basement).
+  - **Distant Lands: Witch Swamp**: 6 settings on one page.
+  - **Stardew Aquarium**: its 2 settings on one page (fish animation, portraits). A mod with a single page now opens its settings straight away.
+- Changes are saved the same way Generic Mod Config Menu saves them, so GMCM isn't needed for these.
+- Settings have their own icons: every weather type, moon, music and sound row, tractor tool, Junimo hut item and expansion feature gets a picture that matches it (45 new icons).

@@ -111,6 +111,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.HookVisibleFish(harmony);
             this.TryPatch(BarPatch, () =>
             {
                 var ctor = AccessTools.Constructor(typeof(BobberBar), new[] { typeof(string), typeof(float), typeof(bool), typeof(List<string>), typeof(string), typeof(bool), typeof(string), typeof(bool) })
@@ -189,14 +190,9 @@ namespace ValleyTools.Features
                 Available = () => this.IsPatched(JunkPatch),
             };
 
-            yield return new HeaderOption("Biting");
+            yield return new HeaderOption("Bite & minigame");
             yield return Toggle(KeyBite, "Instant bite", "A fish bites a moment after your bobber lands.", "fast hook nibble wait", icon: "quickbite");
             yield return Toggle(KeyAnyFish, "Any fish, any time", "Season, weather and time limits are ignored, as with Magic Bait. Legendary fish included.", "legendary season weather rain magic bait", icon: "magicbait", available: () => this.IsPatched(AnyFishPatch));
-            yield return new HeaderOption("Fish finder");
-            foreach (var row in FinderRows())
-                yield return row;
-
-            yield return new HeaderOption("Catching");
             yield return new ChoiceOption("fishing.minigame", "Catch minigame", new[] { "Normal", "Auto-reel", "Instant catch" },
                 () => On(KeyInstantCatch) ? 2 : On(KeyAutoReel) ? 1 : 0,
                 v => { Set(KeyAutoReel, v == 1); Set(KeyInstantCatch, v == 2); })
@@ -227,6 +223,12 @@ namespace ValleyTools.Features
                 Available = () => this.IsPatched(LootPatch),
             };
             foreach (var row in CatchRows())
+                yield return row;
+
+            yield return new HeaderOption("Fish finder & view");
+            foreach (var row in FinderRows())
+                yield return row;
+            foreach (var row in this.VisibleFishRows())
                 yield return row;
         }
 

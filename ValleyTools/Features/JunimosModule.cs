@@ -37,6 +37,7 @@ namespace ValleyTools.Features
         private const string RadiusKey = "junimos.radius";
         private const string ChestKey = "junimos.chest";
         private const string MatchKey = "junimos.matchtools";
+        private const string SharePowersKey = "junimos.sharepowers";
 
         private const int DefaultCount = 3;
         private const int DefaultSpeed = 5;
@@ -57,6 +58,7 @@ namespace ValleyTools.Features
 
         /// <summary>"Match my tools": the crew is only as strong and quick as your own axe and pickaxe.</summary>
         private static bool MatchTools => On(MatchKey);
+        private static bool SharePowers => On(SharePowersKey);
 
         /// <summary>Your best axe / pickaxe upgrade level (0 basic .. 4 iridium), or -1 if you don't carry one.</summary>
         private static int AxeLevel = 4, PickLevel = 4;
@@ -275,6 +277,10 @@ namespace ValleyTools.Features
                 + "work at that tool's pace (basic is slow, iridium is fast), and skip what your tools can't break yet: "
                 + "large stumps need copper, hollow logs and boulders need steel, meteorites need gold. No axe or pickaxe on you means no chopping or mining.",
                 "junimo tools level upgrade fair balance weak strong", icon: IconOr("axe", "falltree"));
+            yield return Toggle(SharePowersKey, "Crew uses my tool cheats",
+                "Off: the crew's hits are their own. On: your One-hit destroy, Chain chop and Ignore tool level also work for every Junimo swing "
+                + "(Chain chop then fells whole groves at once).",
+                "junimo cheats chain chop one hit tool level share powers", icon: IconOr("axe", "falltree"));
             yield return ToggleOn(VariedKey, "Own pace each",
                 "Each Junimo gets its own pace, a bit faster or slower than the rest.",
                 "junimo speed random different", IconOr("dice", "clover"));

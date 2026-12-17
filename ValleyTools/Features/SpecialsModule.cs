@@ -44,6 +44,7 @@ namespace ValleyTools.Features
         {
             this.FlushGoldenBonuses();
             this.UpdatePhotoMode();
+            this.UpdateQol(ticks);
             SpecialsZoom.Update();
             if (ticks % 15 == 0)
                 this.UpdateLuck();
@@ -53,6 +54,7 @@ namespace ValleyTools.Features
         {
             golden.Clear();
             this.luckBefore = null; // a fresh roll
+            this.QolDayStarted();
             this.UpdateLuck();
             if (On(PhotoKey) || this.photoActive)
             {
@@ -396,6 +398,14 @@ namespace ValleyTools.Features
             yield return Toggle(NightKey, "Night vision",
                 "No darkness anywhere: mines, caves, nights and dark rooms are drawn fully lit. Only on your screen.",
                 "light dark mines cave night bright see", icon: "nightvision", available: () => self.IsPatched(NightKey));
+            foreach (var row in self.ReflectionRows())
+                yield return row;
+            foreach (var row in self.AmbienceRows())
+                yield return row;
+            foreach (var row in self.ArcadeRows())
+                yield return row;
+            foreach (var row in self.QolRows())
+                yield return row;
 
             foreach (var option in SpecialsZoom.Build())
                 yield return option;

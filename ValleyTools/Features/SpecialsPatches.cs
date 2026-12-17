@@ -21,6 +21,10 @@ namespace ValleyTools.Features
         public override void Patch(Harmony harmony)
         {
             HarmonyMethod H(string name) => new(AccessTools.Method(typeof(SpecialsModule), name));
+            this.PatchReflections(harmony);
+            this.PatchAmbience();
+            this.PatchArcade(harmony);
+            this.PatchQol(harmony);
 
             this.TryPatch(GoldenKey, () =>
             {
@@ -138,8 +142,12 @@ namespace ValleyTools.Features
             }
         }
 
+        private static bool GoldenOff => Val(GoldenKey) <= 0;
+
         private static void Harvest_Prefix()
         {
+            if (GoldenOff)
+                return;
             inHarvest = true;
             harvestedItem = null;
         }
@@ -165,18 +173,22 @@ namespace ValleyTools.Features
         private static void AddItem_Prefix(Farmer __instance, Item item)
         {
             // only the crop handed straight to the player; extra crops drop as debris and roll on pickup
-            if (inHarvest && harvestedItem == null && item != null && __instance.IsLocalPlayer)
+            if (!GoldenOff && inHarvest && harvestedItem == null && item != null && __instance.IsLocalPlayer)
                 harvestedItem = Copy(item);
         }
 
-        private static void CheckAction_Prefix() => checkActionDepth++;
+        private static void CheckAction_Prefix()
+        {
+            if (!GoldenOff)
+                checkActionDepth++;
+        }
 
         private static void CheckAction_Finalizer() => checkActionDepth = Math.Max(0, checkActionDepth - 1);
 
         private static void Forage_Postfix(Farmer who, SObject forage)
         {
             // only hand-picked forage: the hoe/scythe paths drop debris, which rolls when collected
-            if (checkActionDepth <= 0 || who == null || !who.IsLocalPlayer || forage == null)
+            if (GoldenOff || checkActionDepth <= 0 || who == null || !who.IsLocalPlayer || forage == null)
                 return;
             Guard(self, GoldenKey, () =>
             {

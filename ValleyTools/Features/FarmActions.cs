@@ -17,6 +17,7 @@ namespace ValleyTools.Features
     {
         /// <summary>modData key set on the chest the player marked for auto-harvest (saved with the game).</summary>
         private const string ChestMark = "ValleyTools/HarvestChest";
+        internal const string AnimalChestMark = "ValleyTools/AnimalChest";
 
         private static IMonitor Monitor => ModEntry.Instance.Monitor;
 
@@ -187,7 +188,12 @@ namespace ValleyTools.Features
 
         /************ auto-harvest ************/
 
-        public static string MarkNearbyChest(Farmer player)
+        public static string MarkNearbyChest(Farmer player) => MarkNearbyChest(player, ChestMark, "Harvest chest marked.");
+
+        /// <summary>Mark the chest next to the player as the animal chest: animal produce goes there instead of the harvest chest.</summary>
+        public static string MarkNearbyAnimalChest(Farmer player) => MarkNearbyChest(player, AnimalChestMark, "Animal chest marked.");
+
+        private static string MarkNearbyChest(Farmer player, string mark, string done)
         {
             var location = player.currentLocation;
             if (location == null)
@@ -212,14 +218,14 @@ namespace ValleyTools.Features
             {
                 foreach (var obj in loc.objects.Values)
                 {
-                    if (obj is Chest c && c.modData.ContainsKey(ChestMark))
-                        c.modData.Remove(ChestMark);
+                    if (obj is Chest c && c.modData.ContainsKey(mark))
+                        c.modData.Remove(mark);
                 }
                 return true;
             });
-            best.modData[ChestMark] = "1";
+            best.modData[mark] = "1";
             best.shakeTimer = 300;
-            return "Harvest chest marked.";
+            return done;
         }
 
         public static string DescribeHarvestChest()
@@ -274,6 +280,40 @@ namespace ValleyTools.Features
 
         /// <summary>The harvest chest (marked, or the one nearest the farmhouse), or null. Used by the Junimo crew.</summary>
         internal static Chest? HarvestChest() => FindHarvestChest().chest;
+
+        /// <summary>The marked animal chest, if there is one; otherwise the harvest chest.</summary>
+        internal static (Chest? chest, GameLocation? location) FindAnimalChest()
+        {
+            Chest? found = null;
+            GameLocation? foundIn = null;
+            Utility.ForEachLocation(loc =>
+            {
+                foreach (var obj in loc.objects.Values)
+                {
+                    if (obj is Chest c && c.modData.ContainsKey(AnimalChestMark) && IsStorageChest(c))
+                    {
+                        found = c;
+                        foundIn = loc;
+                        return false;
+                    }
+                }
+                return true;
+            });
+            if (found != null)
+                return (found, foundIn);
+            var (chest, location, _) = FindHarvestChest();
+            return (chest, location);
+        }
+
+        public static string DescribeAnimalChest()
+        {
+            if (!Context.IsWorldReady)
+                return "-";
+            var (chest, location) = FindAnimalChest();
+            if (chest == null || location == null)
+                return "none yet";
+            return chest.modData.ContainsKey(AnimalChestMark) ? $"marked ({location.DisplayName})" : "same as harvest chest";
+        }
 
         /// <summary>Put an item into a chest if it fits. Returns what's left (null when it all went in).</summary>
         internal static Item? StoreInChest(Chest chest, Item item) => HasRoom(chest, item) ? chest.addItem(item) : item;

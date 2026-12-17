@@ -92,6 +92,9 @@ namespace ValleyTools.Features
             });
         }
 
+        /// <summary>A jump that never reached its floor must not make a later visit (or another save) infested.</summary>
+        public override void DayStarted() => forceInfestedLevel = 0;
+
         public override void Update(uint ticks)
         {
             var location = Game1.currentLocation;

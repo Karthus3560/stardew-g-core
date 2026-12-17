@@ -61,7 +61,7 @@ namespace ValleyTools.Features
                 Vector2 pos = debris.Chunks[0].position.Value + new Vector2(32, 32);
                 var tile = new Vector2((int)(pos.X / Game1.tileSize), (int)(pos.Y / Game1.tileSize));
                 if (around.Contains((int)tile.X, (int)tile.Y))
-                    this.candidates.Add(new Job { Kind = JobKind.Debris, Tile = tile, Pixel = pos, Reach = 6f, Thing = debris });
+                    this.candidates.Add(new Job { Kind = JobKind.Debris, Tile = tile, Pixel = pos, Reach = 6f, Thing = debris, Plan = true });
             }
             return true;
         }
@@ -72,7 +72,7 @@ namespace ValleyTools.Features
             int open = 0;
             void Add(JobKind kind, Vector2 tile, Vector2 pixel, float reach, object thing)
             {
-                this.candidates.Add(new Job { Kind = kind, Tile = tile, Pixel = pixel, Reach = reach, Thing = thing });
+                this.candidates.Add(new Job { Kind = kind, Tile = tile, Pixel = pixel, Reach = reach, Thing = thing, Plan = true });
                 if (!(this.blacklist.TryGetValue(thing, out int until) && until > Game1.ticks))
                     open++;
             }

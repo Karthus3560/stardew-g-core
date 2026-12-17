@@ -46,6 +46,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.PatchBackpack(harmony);
             this.TryPatch(PatchSell, () => harmony.Patch(
                 Require(AccessTools.Method(typeof(SObject), nameof(SObject.sellToStorePrice))),
                 postfix: new HarmonyMethod(typeof(ItemsModule), nameof(SellPrice_Postfix))));
@@ -174,7 +175,7 @@ namespace ValleyTools.Features
                 "Multiply what items sell for in shops and the shipping bin.",
                 "sell price money ship multiplier", hostOnly: true, icon: "money", available: () => this.IsPatched(PatchSell));
 
-            yield return new HeaderOption("Backpack & supplies");
+            yield return new HeaderOption("Supplies & geodes");
             yield return new ActionsOption("items.backpack", "Bigger backpack",
                 new Act(() => CanUpgradeBackpack ? "Upgrade to 36 slots" : "Already full size", UpgradeBackpack, () => CanUpgradeBackpack, "coin"))
             {
@@ -182,6 +183,7 @@ namespace ValleyTools.Features
                 Keywords = "inventory backpack slots space",
                 Icon = "backpack",
             };
+            yield return this.BigPackRow();
             yield return Toggle(Endless, "Seeds, bait and tackle never run out",
                 "Planting a seed keeps it in your hand, and fishing never uses up bait or wears out tackle.",
                 "infinite seeds bait tackle endless", icon: "seedbag", available: () => this.IsPatched(PatchSeeds) || this.IsPatched(PatchBait));

@@ -19,12 +19,6 @@ namespace ValleyTools.Framework
         /// <summary>Rows that are no longer shown anywhere (duplicates of another row).</summary>
         private static readonly (string Page, string Id)[] Dropped =
         {
-            ("player", "player.speed"),       // same setting as Movement > Move speed
-            ("player", "player.magnet"),      // same setting as Tools & Reach > Pickup radius
-            ("specials", "specials.morning"), // same as Time & Weather > Set time > 6 AM
-            ("teleport", "tp.unlock.skull"),        // same as Progress > Unlocks > Skull Key
-            ("teleport", "tp.unlock.sewers"),       // same as Progress > Unlocks > Rusty Key
-            ("world", "world.pick"),          // second picker for the same villager as Find villager
         };
 
         /// <summary>Favourites that pointed at a dropped row now point at the row that stayed.</summary>
@@ -47,19 +41,19 @@ namespace ValleyTools.Framework
         private static readonly Move[] Moves =
         {
             // Time & Weather: weather now and luck join the weather plan
-            new("specials", "specials.raindance", "time", "Weather", Top: true),
-            new("specials", "specials.luckyday", "time", "Luck", Before: "Date"),
+            new("specials", "specials.raindance", "time", "Weather & luck", Top: true),
+            new("specials", "specials.luckyday", "time", "Weather & luck"),
 
             // Tools & Reach (the old Reach & Aura page is merged in)
             new("specials", "specials.seedburst", "tools", "Area tools"),
             new("specials", "specials.seedburstshape", "tools", "Area tools"),
             new("reach", "reach.", "tools", "Reach & auras", Before: "Convenience"),
-            new("farm", "farm.instanttools", "tools", "Upgrades"),
+            new("farm", "farm.instanttools", "tools", "Convenience"),
 
             // Combat
             new("specials", "specials.bullettime", "combat", "Defence & control"),
             new("specials", "specials.bulletstrength", "combat", "Defence & control"),
-            new("mines", "mines.monsters", "combat", "Defence & control"),
+            new("mines", "mines.monsters", "monsters", "Spawning"),
 
             // Progress: permanent unlocks in one place
             new("player", "player.special.", "progress", "Unlocks", Before: "Island parrots"),
@@ -70,6 +64,28 @@ namespace ValleyTools.Framework
             new("specials", "specials.photo", "info", "Camera & view"),
             new("specials", "specials.nightvision", "info", "Camera & view"),
             new("specials", "specials.zoom", "info", "Camera & view"),
+            new("specials", "specials.reflections", "info", "Camera & view"),
+            new("specials", "specials.puddles", "info", "Camera & view"),
+            new("specials", "specials.wind", "info", "Living world"),
+            new("specials", "specials.seasonfx", "info", "Living world"),
+            new("specials", "specials.sunrays", "info", "Living world"),
+            new("specials", "specials.fireflies", "info", "Living world"),
+            new("specials", "specials.fruitfall", "info", "Living world"),
+            new("specials", "specials.leaflitter", "info", "Living world"),
+            new("specials", "qol.sound.", "info", "Sounds"),
+            new("specials", "qol.farm.", "farm", "Farm care"),
+            new("specials", "qol.player.", "player", "Comfort"),
+            new("specials", "qol.fish.", "fishing", "Legendary fish"),
+            new("specials", "qol.shops.", "shops", "At the counter"),
+            new("specials", "qol.travel.", "movement", "Map travel"),
+            new("specials", "qol.events.", "events", "Festivals"),
+            new("specials", "qol.world.", "tools", "Convenience"),
+            new("specials", "arcade.", "info", "Arcade cheats"),
+            // display-only overlays from other pages
+            new("farmextras", "farm.ranges", "info", "Camera & view"),
+            new("farmextras", "farm.ranges.", "info", "Camera & view"),
+            new("minescombat", "combat.hpbars", "info", "Camera & view"),
+            new("minescombat", "combat.bignumbers", "info", "Camera & view"),
 
             // Shops: price options join the shop settings
             new("shops", "shops.festivals", "shops", "Shop options", Before: "*first"),
@@ -79,17 +95,18 @@ namespace ValleyTools.Framework
 
             // Farm: every building cheat in one section, golden touch with the harvest options
             new("specials", "specials.golden", "farm", "Harvest & water"),
+            new("farm", "farm.fruitquality", "farm", "Fruit trees & cave"),
+            new("farm", "farm.nocrows", "farm", "Crops"),
             new("world", "world.house", "farm", "Buildings"),
             new("world", "world.buildanywhere", "farm", "Buildings"),
             new("world", "world.freebuild", "farm", "Buildings"),
 
             // Villagers (the old Friends page) gets the villager controls from World
-            new("friends", "friends.mapvillagers", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.none", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.find", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.pick", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.npc", "friends", "Find & control", Before: "Villagers"),
-            new("world", "world.freeze", "friends", "Find & control", Before: "Villagers"),
+            new("friends", "friends.mapvillagers", "friends", "Find & control", Before: "Per villager"),
+            new("world", "world.none", "friends", "Find & control", Before: "Per villager"),
+            new("world", "world.find", "friends", "Find & control", Before: "Per villager"),
+            new("world", "world.npc", "friends", "Find & control", Before: "Per villager"),
+            new("world", "world.freeze", "friends", "Find & control", Before: "Per villager"),
 
             // Fishing: junk catches apply to all fishing, not only auto fishing
             new("fishing", "fishing.junk", "fishing", "Catches & treasure", Top: true),
@@ -104,7 +121,6 @@ namespace ValleyTools.Framework
             new("farmextras", "farm.giantchance", "farm", "Crops"),
             new("farmextras", "farm.replant", "farm", "Harvest & water"),
             new("farmextras", "farm.autowater", "farm", "Harvest & water"),
-            new("farmextras", "farm.ranges", "farm", "Harvest & water"),
             new("farmextras", "farm.fences", "farm", "Buildings"),
             new("farmextras", "animals.growup", "animals", "Herd"),
             new("farmextras", "animals.births", "animals", "Herd"),
@@ -118,11 +134,11 @@ namespace ValleyTools.Framework
             new("minescombat", "mines.xray", "mines", "Digging & loot"),
             new("minescombat", "mines.automine", "mines", "Digging & loot"),
             new("minescombat", "mines.elevator", "mines", "Floor jump"),
-            new("minescombat", "mines.peaceful", "mines", "Monsters"),
+            new("minescombat", "mines.peaceful", "monsters", "Spawning"),
             new("minescombat", "combat.lifesteal", "combat", "Damage"),
             new("minescombat", "combat.aura", "combat", "Damage"),
-            new("minescombat", "combat.hpbars", "combat", "Defence & control"),
-            new("minescombat", "combat.bignumbers", "combat", "Defence & control"),
+            new("combat", "combat.shockwave", "combat", "Damage"),
+            new("combat", "combat.blast", "combat", "Damage"),
 
             // player, movement, chests and romance extras (page-less PlayerExtrasModule, RestJumpModule)
             new("playerextras", "player.buff.", "player", "Buff maker"),
@@ -135,9 +151,9 @@ namespace ValleyTools.Framework
             new("playerextras", "tools.stash", "tools", "Chests"),
             new("playerextras", "tools.stashradius", "tools", "Chests"),
             new("playerextras", "tools.chests", "tools", "Chests"),
-            new("playerextras", "friends.romancepick", "friends", "Romance", Before: "Villagers"),
-            new("playerextras", "friends.romance", "friends", "Romance", Before: "Villagers"),
-            new("playerextras", "friends.kids", "friends", "Romance", Before: "Villagers"),
+            new("playerextras", "friends.romancepick", "friends", "Romance", Before: "Per villager"),
+            new("playerextras", "friends.romance", "friends", "Romance", Before: "Per villager"),
+            new("playerextras", "friends.kids", "friends", "Romance", Before: "Per villager"),
 
             // Animals: pet breed joins the other pet options
             new("player", "player.pet.", "animals", "Pets"),

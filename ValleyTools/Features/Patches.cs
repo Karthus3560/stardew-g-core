@@ -48,8 +48,8 @@ namespace ValleyTools.Features
             Try(Scythe, () => h.Patch(AccessTools.Method(typeof(MeleeWeapon), nameof(MeleeWeapon.DoDamage)), postfix: Hook(nameof(DoDamage_Postfix))));
             Try(SkipGrass, () => h.Patch(AccessTools.Method(typeof(Grass), nameof(Grass.performToolAction)), prefix: Hook(nameof(Grass_Prefix))));
             Try(Trees, () => h.Patch(AccessTools.Method(typeof(Tree), nameof(Tree.performToolAction)), prefix: Hook(nameof(Tree_Prefix))));
-            Try(Clumps, () => h.Patch(AccessTools.Method(typeof(ResourceClump), nameof(ResourceClump.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), postfix: Hook(nameof(Hardness_Postfix))));
-            Try(GiantCrops, () => h.Patch(AccessTools.Method(typeof(GiantCrop), nameof(GiantCrop.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), postfix: Hook(nameof(Hardness_Postfix))));
+            Try(Clumps, () => h.Patch(AccessTools.Method(typeof(ResourceClump), nameof(ResourceClump.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), finalizer: Hook(nameof(Hardness_Finalizer))));
+            Try(GiantCrops, () => h.Patch(AccessTools.Method(typeof(GiantCrop), nameof(GiantCrop.performToolAction)), prefix: Hook(nameof(Hardness_Prefix)), finalizer: Hook(nameof(Hardness_Finalizer))));
             Try(Stones, () => h.Patch(AccessTools.Method(typeof(Pickaxe), nameof(Pickaxe.DoFunction)), prefix: Hook(nameof(Pickaxe_Prefix))));
             Try(Damage, () => h.Patch(
                 AccessTools.Method(typeof(GameLocation), nameof(GameLocation.damageMonster), new[] { typeof(Rectangle), typeof(int), typeof(int), typeof(bool), typeof(float), typeof(int), typeof(float), typeof(float), typeof(bool), typeof(Farmer), typeof(bool) }),
@@ -160,6 +160,9 @@ namespace ValleyTools.Features
 
         private static bool chaining;
 
+        /// <summary>Set while a Junimo of the crew swings its tool and "Crew uses my tool cheats" is off: your tool cheats then leave the hit alone.</summary>
+        internal static bool CrewSwing;
+
         private static void Tree_Prefix(Tree __instance, Tool t, int explosion, Vector2 tileLocation)
         {
             Guard(Trees, () =>
@@ -167,7 +170,7 @@ namespace ValleyTools.Features
                 if (t == null || explosion > 0 || __instance.health.Value <= -99f)
                     return;
                 var who = t.getLastFarmerToUse();
-                if (who == null || !who.IsLocalPlayer)
+                if (who == null || !who.IsLocalPlayer || CrewSwing)
                     return;
 
                 if (S.OneHitDestroy && __instance.health.Value > 1f)
@@ -200,7 +203,7 @@ namespace ValleyTools.Features
             Guard(key, () =>
             {
                 var who = t.getLastFarmerToUse();
-                if (who != null && !who.IsLocalPlayer)
+                if (who != null && !who.IsLocalPlayer || CrewSwing)
                     return;
                 if (S.IgnoreToolTier || S.OneHitDestroy)
                 {
@@ -221,10 +224,11 @@ namespace ValleyTools.Features
             __state = saved;
         }
 
-        private static void Hardness_Postfix(Tool t, int __state)
+        private static Exception? Hardness_Finalizer(Tool t, int __state, Exception? __exception)
         {
             if (t != null && __state >= 0)
                 t.UpgradeLevel = __state;
+            return __exception;
         }
 
         /************ one-hit stones ************/
@@ -233,7 +237,7 @@ namespace ValleyTools.Features
         {
             Guard(Stones, () =>
             {
-                if (!S.OneHitDestroy || who == null || !who.IsLocalPlayer)
+                if (!S.OneHitDestroy || who == null || !who.IsLocalPlayer || CrewSwing)
                     return;
                 if (location.Objects.TryGetValue(new Vector2(x / 64, y / 64), out var obj) && obj.IsBreakableStone() && obj.MinutesUntilReady > 1)
                     obj.MinutesUntilReady = 1;

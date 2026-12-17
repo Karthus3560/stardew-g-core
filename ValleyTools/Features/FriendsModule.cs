@@ -28,7 +28,7 @@ namespace ValleyTools.Features
 
         public override string Id => "friends";
         public override string Name => "Villagers";
-        public override string Icon => "gift";
+        public override string Icon => "bestfriend";
 
         public FriendsModule()
         {
@@ -42,10 +42,33 @@ namespace ValleyTools.Features
             this.TryPatch(NoDecay, () => harmony.Patch(
                 AccessTools.Method(typeof(Farmer), nameof(Farmer.changeFriendship)),
                 prefix: new HarmonyMethod(typeof(FriendsModule), nameof(ChangeFriendship_Prefix))));
+            this.TryPatch(NoDecay + ".animals", () =>
+            {
+                var keep = (prefix: new HarmonyMethod(typeof(FriendsModule), nameof(AnimalDay_Prefix)), postfix: new HarmonyMethod(typeof(FriendsModule), nameof(AnimalDay_Postfix)));
+                harmony.Patch(AccessTools.Method(typeof(FarmAnimal), nameof(FarmAnimal.dayUpdate)), prefix: keep.prefix, postfix: keep.postfix);
+                harmony.Patch(AccessTools.Method(typeof(Pet), nameof(Pet.dayUpdate)), prefix: new HarmonyMethod(typeof(FriendsModule), nameof(PetDay_Prefix)), postfix: new HarmonyMethod(typeof(FriendsModule), nameof(PetDay_Postfix)));
+            });
             this.PatchVillagerMap(harmony);
         }
 
         /// <summary>Skip any friendship loss while "Hearts never go down" is on.</summary>
+        /// <summary>Farm animals and pets lose friendship overnight when left alone: give it back while hearts never go down.</summary>
+        private static void AnimalDay_Prefix(FarmAnimal __instance, out int __state) => __state = __instance.friendshipTowardFarmer.Value;
+
+        private static void AnimalDay_Postfix(FarmAnimal __instance, int __state)
+        {
+            if (On(NoDecay) && __instance.friendshipTowardFarmer.Value < __state)
+                __instance.friendshipTowardFarmer.Value = __state;
+        }
+
+        private static void PetDay_Prefix(Pet __instance, out int __state) => __state = __instance.friendshipTowardFarmer.Value;
+
+        private static void PetDay_Postfix(Pet __instance, int __state)
+        {
+            if (On(NoDecay) && __instance.friendshipTowardFarmer.Value < __state)
+                __instance.friendshipTowardFarmer.Value = __state;
+        }
+
         private static bool ChangeFriendship_Prefix(int amount)
         {
             bool skip = false;
@@ -116,14 +139,14 @@ namespace ValleyTools.Features
             };
             yield return Toggle(GiftsAnyDay, "Gift any day", "No daily or weekly gift limit: give as many gifts as you like.",
                 "gift limit weekly daily", icon: "gift");
-            yield return Toggle(NoDecay, "Hearts never go down", "Friendship never drops, not from ignoring people nor from bad gifts.",
+            yield return Toggle(NoDecay, "Hearts never go down", "Friendship never drops, not from ignoring people nor from bad gifts. Your spouse, pets and farm animals keep theirs too (for animals and pets, any loss during the day is given back overnight).",
                 "decay friendship loss", icon: "shield", available: () => this.IsPatched(NoDecay));
             yield return Toggle(Tastes, "Gift tastes on hover", "Point at a villager to see how they feel about the item you hold, or what they love.",
                 "gift taste love like hover tooltip", icon: "eye");
             yield return this.VillagerMapRow();
             yield return this.MapMarksRow();
 
-            yield return new HeaderOption("Villagers");
+            yield return new HeaderOption("Per villager");
             if (!Context.IsWorldReady)
             {
                 yield return new NoteOption("friends.none", "Load a save to see villagers.");

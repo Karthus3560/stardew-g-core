@@ -18,7 +18,7 @@ namespace ValleyTools.Features
     /// <summary>Player extras with no page of their own (rows are placed by <see cref="MenuLayout"/>): the buff maker and auto-eat
     /// (Player), horse speed and minecarts from anywhere (Movement), stash to nearby chests and the chest finder (Tools), and
     /// instant dating, marriage and grown-up children (Villagers).</summary>
-    internal sealed class PlayerExtrasModule : FeatureModule
+    internal sealed partial class PlayerExtrasModule : FeatureModule
     {
         public override string Id => "playerextras";
         public override string Name => "Player extras";
@@ -607,6 +607,12 @@ namespace ValleyTools.Features
                 Description = "Press the stash key to put backpack items into nearby chests that already hold the same item. Your toolbar row is left alone.",
                 Keywords = "stash quick stack chest deposit store nearby",
                 Icon = "chest",
+            };
+            yield return new ToggleOption(StashButtonKey, "Stash button in the inventory", () => StashButtonOn, v => Set(StashButtonKey, v ? 1 : 0))
+            {
+                Description = "A button under the inventory's sort button does the same as the stash key: backpack items go into nearby chests that already hold them.",
+                Keywords = "stash quick stack chest button inventory convenient",
+                Icon = "stashbutton",
             };
             yield return Slider(StashRadiusKey, "Stash radius", 1, 15, 5, v => $"{v} tiles",
                 "How far away a chest can be for the stash key.", "stash chest radius range distance", icon: "chest",

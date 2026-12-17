@@ -389,7 +389,7 @@ namespace ValleyTools.Features
                 "xray see ore node gem geode coal iridium copper iron gold radioactive", icon: "xrayrocks");
             yield return new ActionsOption(KeyElevator, "Unlock every elevator floor", Do("Unlock", UnlockElevator, "wand"))
             {
-                Description = "The mine elevator stops at every floor down to 120. Never lowers your progress.",
+                Description = "The mine elevator stops at every floor down to 120. Never lowers your progress. This can't be undone.",
                 Keywords = "elevator floors unlock deepest level mines 120",
                 HostOnly = true,
                 Icon = "minefloor",

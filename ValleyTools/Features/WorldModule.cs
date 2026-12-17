@@ -188,8 +188,7 @@ namespace ValleyTools.Features
             }
             else
             {
-                var names = WorldVillagers.Refresh();
-                string[] labels = names.Count > 0 ? names.ConvertAll(p => p.Display).ToArray() : new[] { "(none)" };
+                WorldVillagers.Refresh(); // the villager list the find box searches
                 yield return new TextInputOption("world.find", "Find villager", WorldVillagers.Query, WorldVillagers.Find, WorldVillagers.Submit, WorldVillagers.NextMatch)
                 {
                     DynamicLabel = WorldVillagers.FindLabel,
@@ -197,12 +196,6 @@ namespace ValleyTools.Features
                     Description = "Type part of a name to pick that villager (modded ones too). Enter goes to them, Shift+Enter summons them (host only), Tab jumps to the next match.",
                     Keywords = "npc villager search find name type summon teleport",
                     Icon = "findvillager",
-                };
-                yield return new ChoiceOption("world.pick", "Villager", labels, WorldVillagers.SelectedIndex, WorldVillagers.Select)
-                {
-                    Description = "Choose who Summon and Go to work on.",
-                    Keywords = "npc villager pick choose",
-                    Icon = "search",
                 };
                 yield return new ActionsOption("world.npc", "Selected villager",
                     new Act(() => "Summon", WorldVillagers.Summon, () => Ui.IsHost, "wand"),

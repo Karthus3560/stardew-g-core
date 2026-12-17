@@ -23,6 +23,11 @@ namespace ValleyTools.Features
         public static void WeatherCommand(string[] args, StardewModdingAPI.IMonitor monitor)
         {
             RefreshWeatherList();
+            if (args.Length > 0 && Context.IsWorldReady && !Context.IsMainPlayer)
+            {
+                monitor.Log("Only the host can set tomorrow's weather.", LogLevel.Warn);
+                return;
+            }
             if (args.Length == 0)
             {
                 for (int i = 0; i < WeatherIds.Length; i++)
@@ -56,6 +61,9 @@ namespace ValleyTools.Features
         /// <summary>Per-save weather plan on the main player's mod data: "totalDay=weatherId" pairs joined by '|'.</summary>
         private const string PlanKey = "ValleyTools.WeatherPlan";
         private const int PlanDays = 7;
+        /// <summary>Master switch for the weather plan (on by default): off, the game rolls every day's weather itself.</summary>
+        private const string UsePlanKey = "time.weather.useplan";
+        private static bool UsePlan => ModEntry.Instance.Config.Cheats.Get(UsePlanKey, 1) != 0;
         private static int planCheckedDay = -1;
         private static ulong planCheckedGame;
 
@@ -177,6 +185,8 @@ namespace ValleyTools.Features
                 return;
             planCheckedDay = today;
             planCheckedGame = Game1.uniqueIDForThisGame;
+            if (!UsePlan)
+                return;
             RefreshWeatherList(); // so a planned modded weather isn't dropped as unknown
             var plan = ReadPlan();
             WritePlan(plan); // drops days that have passed
@@ -265,7 +275,7 @@ namespace ValleyTools.Features
 
             yield return new HeaderOption("Clock");
             yield return new ToggleOption("time.freeze", "Freeze time", () => S().FreezeTime, v => S().FreezeTime = v)
-            { HostOnly = true, Description = "Stop the clock. Days never end until you turn this off.", Keywords = "stop pause clock" };
+            { HostOnly = true, Description = "Stop the clock. Days never end until you turn this off. On festival days the festival won't start while the clock is stopped, and you won't pass out at 2am.", Keywords = "stop pause clock" };
             yield return new SliderOption("time.speed", "Time speed", 0, SpeedSteps.Length - 1, () => S().TimeSpeedIndex, v => S().TimeSpeedIndex = v,
                 v => SpeedSteps[v] switch { 1f => "Normal", < 1f => $"x{SpeedSteps[v]:0.##} slower", _ => $"x{SpeedSteps[v]:0.##} faster" })
             { HostOnly = true, Description = "How fast in-game minutes pass (normal: 10 minutes every 7 seconds).", Keywords = "clock slow fast" };
@@ -282,7 +292,13 @@ namespace ValleyTools.Features
                 Keywords = "clock hour",
             };
 
-            yield return new HeaderOption("Weather");
+            yield return new HeaderOption("Weather & luck");
+            yield return new ToggleOption(UsePlanKey, "Use my weather plan", () => UsePlan, v => S().Set(UsePlanKey, v ? 1 : 0))
+            {
+                HostOnly = true,
+                Description = "On: the days you plan below get that weather. Off: the game decides every day again; your plan is kept for when you turn it back on.",
+                Keywords = "weather plan forecast off game decides",
+            };
             RefreshWeatherList();
             bool modded = WeatherIds.Length > VanillaWeatherIds.Length;
             yield return new ChoiceOption("time.weather", "Tomorrow's weather", WeatherNames, WeatherIndex, SetWeather)

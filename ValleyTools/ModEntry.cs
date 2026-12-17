@@ -26,6 +26,8 @@ namespace ValleyTools
         {
             new FarmModule(),
             new FriendsModule(),
+            new EventsModule(),
+            new MailModule(),
             new AnimalsModule(),
             new FishingModule(),
             new MinesModule(),
@@ -55,7 +57,17 @@ namespace ValleyTools
         public override void Entry(IModHelper helper)
         {
             Instance = this;
-            this.Config = helper.ReadConfig<ModConfig>();
+            try
+            {
+                this.Config = helper.ReadConfig<ModConfig>();
+            }
+            catch (Exception ex)
+            {
+                this.Monitor.Log($"config.json couldn't be read, so G-Core starts with default settings this time (your file is left as it is). Fix or delete it to get your settings back.\n{ex.Message}", LogLevel.Error);
+                this.Config = new ModConfig();
+                this.configUnreadable = true;
+            }
+            this.Config.Repair();
             this.MigrateFavourites();
             Framework.Tr.Init(helper);
             this.Guard("Title screen", () => this.TitleScreen = new Framework.TitleScreen(helper, this.Monitor));
@@ -122,7 +134,14 @@ namespace ValleyTools
 
         /************ helpers ************/
 
-        internal void SaveConfig() => this.Helper.WriteConfig(this.Config);
+        /// <summary>True when config.json couldn't be read: the defaults are used, and the user's file is never overwritten.</summary>
+        private bool configUnreadable;
+
+        internal void SaveConfig()
+        {
+            if (!this.configUnreadable)
+                this.Helper.WriteConfig(this.Config);
+        }
 
         internal void LogOnce(string key, string message, LogLevel level = LogLevel.Warn)
         {
@@ -187,7 +206,7 @@ namespace ValleyTools
                 raw[m.Id] = m.Build;
             Func<IEnumerable<MenuOption>> Rows(string id) => () => MenuLayout.Rows(id, raw);
 
-            return new List<MenuPage>
+            return InTabOrder(new List<MenuPage>
             {
                 new("favourites", "Favourites", "star", () => Enumerable.Empty<MenuOption>()),
                 new("player", "Player", "player", Rows("player")),
@@ -199,7 +218,24 @@ namespace ValleyTools
             }
             .Concat(this.ModulePages(Rows))
             .Append(new MenuPage("settings", "Settings", "settings", this.BuildSettings))
-            .ToList();
+            .ToList());
+        }
+
+        /// <summary>Tab order: you, then fighting, then places, then the farm, then people, then things, then the world.
+        /// Only these pages swap places among themselves; every other page (top tabs, add-ons, Settings) keeps its slot.</summary>
+        private static readonly string[] TabOrder =
+        {
+            "favourites", "player", "movement", "teleport", "tools", "combat", "time",
+            "monsters", "mines", "farm", "animals", "fishing", "friends", "items", "machines", "cooking", "bundles",
+        };
+
+        private static List<MenuPage> InTabOrder(List<MenuPage> pages)
+        {
+            var slots = Enumerable.Range(0, pages.Count).Where(i => Array.IndexOf(TabOrder, pages[i].Id) >= 0).ToList();
+            var sorted = slots.Select(i => pages[i]).OrderBy(p => Array.IndexOf(TabOrder, p.Id)).ToList();
+            for (int k = 0; k < slots.Count; k++)
+                pages[slots[k]] = sorted[k];
+            return pages;
         }
 
         /// <summary>The feature pages, then the add-on pages. G Squad (hiring helpers, which used to be G-Core's Hire Help) gets
@@ -242,7 +278,7 @@ namespace ValleyTools
                 changed = true;
             }
             if (changed)
-                this.Helper.WriteConfig(this.Config);
+                this.SaveConfig();
         }
 
         internal void OpenMenuAt(string pageId)
@@ -277,6 +313,8 @@ namespace ValleyTools
             { Description = "Show a Stardew G-Core button on the left side of the game's pause menu." };
             yield return new ToggleOption("settings.boardbuttons", "Calendar and board buttons", () => this.Config.ShowBoardButtons, v => this.Config.ShowBoardButtons = v)
             { Description = "Under the G-Core button, buttons that open the Calendar, the Help Wanted board, and the Special Orders boards (once you've unlocked them) from anywhere. Closing one brings you back to the menu.", Keywords = "calendar billboard help wanted quest special orders qi board sidebar" };
+            yield return new ToggleOption("settings.titlebutton", "Settings button on title screen", () => this.Config.Title.ShowButton, v => this.Config.Title.ShowButton = v)
+            { Description = "Show a Settings button above the title screen buttons (Skip the intro, Quiet title screen, Loading speed and add-on title pages). Off: those settings are still in Generic Mod Config Menu.", Keywords = "title screen start settings button" };
             yield return new ToggleOption("settings.lastpage", "Remember last page", () => this.Config.RememberLastPage, v => this.Config.RememberLastPage = v)
             { Description = "Reopen the menu on the page you used last." };
             yield return new ChoiceOption("settings.theme", "Menu style", new[] { "Classic", "Book" }, () => Math.Clamp(this.Config.MenuTheme, 0, 1), v =>
@@ -302,6 +340,10 @@ namespace ValleyTools
                 ("settings.key.horse", "Horse whistle key", () => this.Config.HorseKey, v => this.Config.HorseKey = v),
                 ("settings.key.stash", "Stash to chests key", () => this.Config.StashKey, v => this.Config.StashKey = v),
                 ("settings.key.minecart", "Minecart key", () => this.Config.MinecartKey, v => this.Config.MinecartKey = v),
+                ("settings.key.lookup", "Lookup key", () => this.Config.LookupKey, v => this.Config.LookupKey = v),
+                ("settings.key.eventskip", "Skip event key", () => this.Config.EventSkipKey, v => this.Config.EventSkipKey = v),
+                ("settings.key.eventstop", "Stop stuck event key", () => this.Config.EventStopKey, v => this.Config.EventStopKey = v),
+                ("settings.key.phone", "Pocket phone key", () => this.Config.PhoneKey, v => this.Config.PhoneKey = v),
             })
             {
                 KeybindOption? opt = null;
@@ -336,7 +378,7 @@ namespace ValleyTools
                     {
                         if (this.Config.Presets.TryGetValue(name, out var preset))
                         {
-                            this.Config.Cheats = preset.Clone();
+                            this.Config.Cheats = preset.LoadedOver(this.Config.Cheats);
                             PlayerFeatures.ResetState();
                             this.SaveConfig();
                             Game1.showGlobalMessage($"Loaded {name}");
@@ -360,11 +402,11 @@ namespace ValleyTools
             yield return new HeaderOption("Reset");
             yield return new ActionsOption("settings.reset", "All cheats", Do("Turn everything off", () =>
             {
-                this.Config.Cheats = new CheatSettings();
+                this.Config.Cheats = CheatSettings.AllOff();
                 PlayerFeatures.ResetState();
                 this.SaveConfig();
             }, "trashcan"))
-            { Description = "Set every toggle and slider back to normal. Favourites, presets and waypoints are kept." };
+            { Description = "Turn every feature off and set every slider back to normal, including the Info & View helpers that start on. Favourites, presets and waypoints are kept." };
         }
 
         /// <summary>The add-on API other mods get with <c>ModRegistry.GetApi</c>.</summary>
@@ -375,6 +417,7 @@ namespace ValleyTools
         private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
         {
             this.Guard("Generic Mod Config Menu", () => Framework.ConfigMenu.Register(this));
+            this.Guard("Expansion settings", () => Features.ExpansionSettings.Register(this.Helper, this.Monitor));
             foreach (string file in System.IO.Directory.GetFiles(System.IO.Path.Combine(this.Helper.DirectoryPath, "assets"), "*.png"))
             {
                 string name = System.IO.Path.GetFileNameWithoutExtension(file);
@@ -410,6 +453,8 @@ namespace ValleyTools
                 this.HandlePowerKeys();
             if (!this.Config.OpenMenuKey.JustPressed())
                 return;
+            if (Game1.currentMinigame is StardewValley.Minigames.AbigailGame or StardewValley.Minigames.MineCart)
+                return; // the arcade cheat panel takes the key there
 
             if (Game1.activeClickableMenu is ToolsMenu menu)
             {

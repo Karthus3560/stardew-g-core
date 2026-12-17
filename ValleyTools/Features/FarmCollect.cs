@@ -17,12 +17,12 @@ namespace ValleyTools.Features
         private const string AutoGrabberId = "(BC)165";
 
         /// <summary>Pet every farm animal and move their produce (floor items, tool produce, auto-grabbers) into the harvest chest.</summary>
-        public static string CollectAnimalProduce(bool quiet)
+        public static string CollectAnimalProduce(bool quiet, bool pet = true, bool collect = true)
         {
             var player = Game1.player;
             int petted = 0, collected = 0;
             bool full = false;
-            var (chest, _, _) = FindHarvestChest();
+            var chest = collect ? FindAnimalChest().chest : null;
             var produceIds = GetAnimalProduceIds();
 
             Utility.ForEachLocation(location =>
@@ -40,7 +40,7 @@ namespace ValleyTools.Features
                             continue;
                         try
                         {
-                            if (PetAnimal(animal, player, location))
+                            if (pet && PetAnimal(animal, player, location))
                                 petted++;
                             if (chest == null || animal.currentProduce.Value == null || !animal.isAdult()
                                 || animal.GetHarvestType() != FarmAnimalHarvestType.HarvestWithTool)
@@ -85,7 +85,8 @@ namespace ValleyTools.Features
                             }
                             if (!obj.IsSpawnedObject || obj is Chest || obj.bigCraftable.Value || obj.Type == "Crafting")
                                 continue;
-                            if (!animalHouse && !produceIds.Contains(obj.QualifiedItemId))
+                            // only animal produce: never crops, forage or anything else lying around
+                            if (!produceIds.Contains(obj.QualifiedItemId) && !(animalHouse && obj.Category is SObject.EggCategory or SObject.MilkCategory or SObject.sellAtPierresAndMarnies))
                                 continue;
                             if (PickUpFloorItem(location, pair.Key, obj, chest, player, animalHouse))
                                 collected++;
@@ -106,7 +107,9 @@ namespace ValleyTools.Features
             });
 
             string text;
-            if (chest == null)
+            if (!collect)
+                text = petted > 0 ? $"Petted {petted} animals." : "No animals to pet.";
+            else if (chest == null)
                 text = petted > 0 ? $"Petted {petted} animals. Place a chest on the farm to collect produce." : "Auto-collect: place a chest on the farm first.";
             else if (petted == 0 && collected == 0)
                 text = full ? "Animal produce waiting, but the harvest chest is full!" : "No animals to pet and nothing to collect.";

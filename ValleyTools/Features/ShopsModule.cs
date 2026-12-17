@@ -83,7 +83,7 @@ namespace ValleyTools.Features
                 Icon = "calendar",
             };
 
-            yield return new ToggleOption(KeyReturn, "Back to Stardew G-Core after shopping", () => Val(KeyReturn, 1) != 0, v => Set(KeyReturn, v))
+            yield return new ToggleOption(KeyReturn, "Back to G-Core after shopping", () => Val(KeyReturn, 1) != 0, v => Set(KeyReturn, v))
             {
                 Description = "When you close a shop you opened from here (Esc or the X), this menu opens again on the Shops tab.",
                 Keywords = "escape back return close shop menu",
@@ -120,7 +120,7 @@ namespace ValleyTools.Features
                     {
                         Description = info.Section == ShopsCatalog.Other ? $"Opens the shop \"{id}\"." : $"Opens {info.Name} wherever you are.",
                         Keywords = $"shop store buy {id} {info.Owner}",
-                        Icon = this.PortraitIcon(info.Owner) ?? info.Icon,
+                        Icon = this.PortraitIcon(info.Owner) ?? (data != null && PickOwner(shopId, data, out NPC? pickedNpc) is { } picked ? "portrait:" + (PortraitKey(picked) ?? pickedNpc?.Name) : null) ?? info.Icon,
                     });
                 }
             }
@@ -215,6 +215,66 @@ namespace ValleyTools.Features
             Game1.showRedMessage($"{name} can't open right now.");
         }
 
+        /// <summary>
+        /// What ShopMenu would show as this owner's portrait: a portrait image's asset name or a villager's name, or null
+        /// for none (the same rules as ShopMenu.TryLoadPortrait, minus the NPC who happens to be standing there).
+        /// </summary>
+        internal static string? PortraitKey(ShopOwnerData owner)
+        {
+            if (owner.Type == ShopOwnerType.None)
+                return null;
+            if (owner.Portrait != null)
+            {
+                if (string.IsNullOrWhiteSpace(owner.Portrait))
+                    return null; // the shop asks for no portrait
+                if (Game1.content.DoesAssetExist<Microsoft.Xna.Framework.Graphics.Texture2D>(owner.Portrait))
+                    return owner.Portrait;
+                if (Game1.getCharacterFromName(owner.Portrait)?.Portrait != null)
+                    return owner.Portrait;
+            }
+            if (owner.Type == ShopOwnerType.NamedNpc && !string.IsNullOrWhiteSpace(owner.Name) && Game1.getCharacterFromName(owner.Name)?.Portrait != null)
+                return owner.Name;
+            return null;
+        }
+
+        /// <summary>
+        /// The owner to show when the shop is opened from far away. The game looks for the owner in the location you're
+        /// standing in, finds nobody, and falls back to a "no owner" entry, so the portrait is lost; instead take the
+        /// first owner that has one (those that apply right now first, then any), skipping "closed" entries.
+        /// </summary>
+        internal static ShopOwnerData? PickOwner(string shopId, ShopData data, out NPC? npc)
+        {
+            npc = null;
+            var candidates = StardewValley.Internal.ShopBuilder.GetCurrentOwners(data).Concat(data.Owners ?? Enumerable.Empty<ShopOwnerData>());
+            foreach (var owner in candidates)
+            {
+                if (owner == null || owner.ClosedMessage != null || PortraitKey(owner) == null)
+                    continue;
+                if (owner.Type == ShopOwnerType.NamedNpc && !string.IsNullOrWhiteSpace(owner.Name))
+                    npc = Game1.getCharacterFromName(owner.Name);
+                return owner;
+            }
+
+            // "whoever is at the counter" shops (like RSVJericShop): the villager the shop is named after
+            var anyone = candidates.FirstOrDefault(o => o != null && o.ClosedMessage == null && o.Type is ShopOwnerType.Any or ShopOwnerType.AnyOrNone);
+            if (anyone != null && !shopId.Contains("Catalogue", StringComparison.OrdinalIgnoreCase)) // catalogues are furniture, not a shopkeeper
+            {
+                NPC? named = null;
+                Utility.ForEachVillager(v =>
+                {
+                    if (v.Name.Length >= 3 && v.Portrait != null && shopId.Contains(v.Name, StringComparison.OrdinalIgnoreCase) && (named == null || v.Name.Length > named.Name.Length))
+                        named = v;
+                    return true;
+                });
+                if (named != null)
+                {
+                    npc = named;
+                    return anyone;
+                }
+            }
+            return null;
+        }
+
         /// <summary>Open a Data/Shops shop without needing its owner nearby.</summary>
         private static void OpenShop(string shopId, string name, string? owner)
         {
@@ -222,6 +282,13 @@ namespace ValleyTools.Features
                 return;
             try
             {
+                // with its owner's portrait and lines, as if you'd walked up to the counter
+                if (DataLoader.Shops(Game1.content).TryGetValue(shopId, out var data) && PickOwner(shopId, data, out NPC? npc) is { } ownerData)
+                {
+                    Game1.activeClickableMenu = new ShopMenu(shopId, data, ownerData, npc);
+                    ArmReturn();
+                    return;
+                }
                 // forceOpen skips owners that would show a "closed" message and opens even with no owner around
                 bool opened = Utility.TryOpenShopMenu(shopId, Game1.currentLocation, null, null, forceOpen: true, playOpenSound: true, showClosedMessage: _ => { });
                 if (!opened)

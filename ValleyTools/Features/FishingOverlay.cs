@@ -54,7 +54,7 @@ namespace ValleyTools.Features
 
         private static IEnumerable<MenuOption> FinderRows()
         {
-            yield return Toggle(KeyFinder, "Fish finder", "Shows the fish you can catch here in the top-left corner: green if you've caught it before, red if not. Follows \"Any fish, any time\".",
+            yield return Toggle(KeyFinder, "Fish finder", "Shows the fish you can catch here in the top-left corner: green if you've caught it before, red if not. Follows \"Any fish, any time\". To see them in the water instead, use Show fish swimming.",
                 "fish list hud overlay location caught collection", icon: "fishfinder");
             yield return Slider(KeyFinderSize, "Fish finder size", 1, 4, 2, v => v switch { 1 => "Small", 2 => "Normal", 3 => "Large", _ => "Huge" },
                 "Size of the fish finder icons.", "fish finder scale bigger smaller", icon: "zoomout", available: () => On(KeyFinder));

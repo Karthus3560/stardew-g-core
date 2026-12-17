@@ -213,8 +213,14 @@ namespace ValleyTools.Framework
         public override int Height => 44;
         public override bool Favouritable => false;
         public override bool Focusable => false;
+        /// <summary>True when the last draw had to shorten the note; the menu then shows the whole note on hover.</summary>
+        public bool Cut { get; private set; }
         protected override void DrawLabel(SpriteBatch b, bool enabled)
-            => Ui.TextMid(b, Ui.Fit(this.DisplayLabel, this.Bounds.Width - 40), this.Bounds, 20, Ui.Disabled);
+        {
+            string shown = Ui.Fit(this.DisplayLabel, this.Bounds.Width - 40);
+            this.Cut = shown != this.DisplayLabel;
+            Ui.TextMid(b, shown, this.Bounds, 20, Ui.Disabled);
+        }
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled) { }
     }
 
@@ -289,7 +295,7 @@ namespace ValleyTools.Framework
         public Action? OnCommit { get; init; }
 
         private Rectangle Track => ToolsMenu.BookTheme
-            ? this.Centered(this.ControlX, Math.Max(80, Math.Min(320, this.ControlRight - this.ControlX - 110)), 24)
+            ? this.Centered(this.ControlX, Math.Max(80, Math.Min(320, this.ControlRight - this.ControlX - 160)), 24) // room for the value tag ("Normal", "Whole map")
             : this.Centered(this.ControlX, Math.Max(120, Math.Min(320, this.ControlRight - this.ControlX - 130)), 24);
 
         protected override void DrawControl(SpriteBatch b, Point mouse, bool enabled)
@@ -684,7 +690,7 @@ namespace ValleyTools.Framework
 
         public ActionsOption(string id, string label, params Act[] actions) : base(id, label)
         {
-            this.actions = new List<Act>(actions);
+            this.actions = new List<Act>(System.Linq.Enumerable.Where(actions, a => a != null)); // a builder may leave out an optional button with null
         }
 
         public static Act Do(string text, Action run, string sound = "smallSelect") => new(() => text, run, null, sound);

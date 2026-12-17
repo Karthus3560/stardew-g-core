@@ -15,7 +15,7 @@ using SObject = StardewValley.Object;
 namespace ValleyTools.Features
 {
     /// <summary>Farm page: crops, harvest, sprinklers, quality and buildings (animals have their own page, <see cref="AnimalsModule"/>). The heavy lifting lives in <see cref="FarmActions"/>.</summary>
-    internal sealed class FarmModule : FeatureModule
+    internal sealed partial class FarmModule : FeatureModule
     {
         private const string GrowEverywhere = "farm.grow.everywhere";
         private const string GrowRadius = "farm.grow.radius";
@@ -48,6 +48,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.PatchBushes(harmony);
             var scopePrefix = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Prefix));
             var scopeFinalizer = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Finalizer));
             this.TryPatch(SeasonProof, () =>
@@ -78,6 +79,7 @@ namespace ValleyTools.Features
             this.TryPatch(CraftFromChests, () => harmony.Patch(
                 AccessTools.Constructor(typeof(CraftingPage), new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(List<IInventory>) }),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(CraftingPage_Prefix))));
+            this.PatchFruit(harmony);
             this.TryPatch(NoCrows, () => harmony.Patch(
                 AccessTools.Method(typeof(Farm), nameof(Farm.addCrows)),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(AddCrows_Prefix))));
@@ -112,7 +114,7 @@ namespace ValleyTools.Features
 
         private static void SeedsIgnoreSeasons_Postfix(ref bool __result)
         {
-            if (!__result && On(AnySeason))
+            if (!__result && On(AnySeason) && Ui.IsHost)
                 __result = true;
         }
 
@@ -187,6 +189,23 @@ namespace ValleyTools.Features
         {
             if (!Context.IsMainPlayer)
                 return;
+
+            try
+            {
+                this.RegrowBushes();
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Bushes: morning regrow failed.\n{ex}", LogLevel.Warn);
+            }
+            try
+            {
+                this.FruitDayStarted();
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Fruit trees & cave: morning update failed.\n{ex}", LogLevel.Warn);
+            }
             if (On(AutoHarvest))
                 FarmActions.AutoHarvest();
         }
@@ -223,7 +242,7 @@ namespace ValleyTools.Features
 
         public override IEnumerable<MenuOption> Build()
         {
-            yield return new HeaderOption("Crops");
+            yield return new HeaderOption("Growth");
             yield return new ActionsOption("farm.grow", "Grow everything", Do("Grow now", () =>
             {
                 int n = FarmActions.GrowAll(On(GrowEverywhere));
@@ -244,7 +263,7 @@ namespace ValleyTools.Features
             };
             yield return new ToggleOption("farm.grow.fruittrees", "Grow: fruit trees", () => Val("farm.grow.fruittrees", 1) != 0, v => Set("farm.grow.fruittrees", v))
             {
-                Description = "Grow everything and Grow around me grow fruit trees to full size and fill them with fruit when in season.",
+                Description = "Grow everything and Grow around me grow fruit trees to full size and fill them with fruit when in season. Buttons only; Fruit sapling growth (Fruit trees & cave) speeds them up every night instead.",
                 Keywords = "grow fruit trees only choose type",
                 HostOnly = true,
                 Icon = "growfruit",
@@ -278,9 +297,10 @@ namespace ValleyTools.Features
             };
             yield return Slider(GrowRadius, "Grow radius", 1, 30, 8, v => $"{v} tiles", "How far 'Grow around me' reaches from where you stand.",
                 "radius range", hostOnly: true, icon: "reach");
+            yield return new HeaderOption("Crops");
             yield return Toggle(SeasonProof, "Crops survive seasons", "Crops stay alive when the season changes and keep growing out of season.",
                 "season change wither die winter", hostOnly: true, icon: "season", available: () => this.IsPatched(SeasonProof));
-            yield return Toggle(AnySeason, "Plant in any season", "Seeds can be planted in any season, outdoors too, like in the Greenhouse, and the crops keep growing through season changes. Works for modded crops.",
+            yield return Toggle(AnySeason, "Plant in any season", "Seeds can be planted in any season, outdoors too, like in the Greenhouse, and the crops keep growing through season changes. Fruit trees bear in every season too. Works for modded crops.",
                 "plant seeds season winter out of season greenhouse modded crops", hostOnly: true, icon: "anyseason", available: () => this.IsPatched(AnySeason));
 
             yield return new HeaderOption("Harvest & water");
@@ -307,6 +327,11 @@ namespace ValleyTools.Features
             yield return Slider(FruitQuality, "Fruit tree quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
                 "New fruit on fruit trees gets extra chances to come out silver, gold or iridium, on top of the quality the tree's age already gives. Never guaranteed, like Better quality.",
                 "fruit tree quality silver gold iridium chance", hostOnly: true, icon: "fruitquality", available: () => this.IsPatched(FruitQuality));
+
+            foreach (var row in this.FruitRows())
+                yield return row;
+            foreach (var row in this.BushRows())
+                yield return row;
 
             yield return new HeaderOption("Buildings");
             yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse).",

@@ -94,6 +94,8 @@ namespace ValleyTools.Framework
         /// <summary>Set when the add-on wants its own tab: the tab's name and icon.</summary>
         public string? PageName { get; set; }
         public string PageIcon { get; set; } = "";
+        /// <summary>For a sub-page: the page that closing it goes back to.</summary>
+        public Addon? Back { get; set; }
     }
 
     /// <summary>Every add-on that registered with G-Core.</summary>

@@ -405,6 +405,7 @@ namespace ValleyTools.Features
                 yield return row;
 
             yield return new HeaderOption("Locations");
+            yield return new NoteOption("tp.progressnote", "Opening new places early (railroad, island boat, desert bus and more) is on the Progress tab, under Unlocks.");
             yield return new ActionsOption("tp.arrival", "Arrival spot here",
                 Do("Use my spot", () =>
                 {
@@ -534,18 +535,6 @@ namespace ValleyTools.Features
                 () => MasterMail("ccVault"),
                 () => MailEveryone("ccVault"),
                 "Repairs the bus (Pam drives from tomorrow). The game uses the Vault reward flag for this, so the Vault counts as rewarded; its bundles stay as they are. Can't be undone."),
-            new Place("skull", "Skull Cavern", "skull",
-                () => Game1.player.hasSkullKey,
-                () =>
-                {
-                    Game1.player.hasSkullKey = true;
-                    Game1.player.addQuest("19");
-                },
-                "Gives the Skull Key, like reaching floor 120 of the mines. You still need the bus to reach the desert. Can't be undone."),
-            new Place("sewers", "Sewers", "key",
-                () => Game1.player.hasRustyKey,
-                () => Game1.player.hasRustyKey = true,
-                "Gives the Rusty Key, like donating 60 museum items. The sewer grate opens the first time you use it. Can't be undone."),
             new Place("island", "Ginger Island boat", "unlock",
                 () => MasterMail("willyBoatFixed") && Game1.player.mailReceived.Contains("willyBackRoomInvitation"),
                 () =>
@@ -568,7 +557,7 @@ namespace ValleyTools.Features
                     if (block != null)
                         block.Value = false;
                 },
-                "Clears the rocks on the mountain path, like the Summer 3 earthquake. Kept open on this save by Stardew G-Core until the game opens it for good."),
+                "Clears the rocks on the mountain path, like the Summer 3 earthquake. Kept open on this save by Stardew G-Core until the game opens it for good; Close again blocks it until then."),
             new Place("woods", "Secret Woods", "axe",
                 () => SecretWoodsLog() == null,
                 () =>
@@ -612,6 +601,17 @@ namespace ValleyTools.Features
                 "Repairs the mountain bridge. The game uses the Crafts Room reward flag for this, so the Crafts Room counts as rewarded; its bundles stay as they are. Can't be undone."),
         };
 
+        /// <summary>"Close again": undo our early railroad unlock (only before the game opens the railroad itself).</summary>
+        private static ActionsOption.Act RelockRailroad() => new(() => "Close again", () =>
+        {
+            Game1.player.mailReceived.Remove(RailroadFlag);
+            Game1.player.team.RequestSetMail(PlayerActionTarget.All, RailroadFlag, MailType.Received, add: false);
+            var block = RailroadBlock();
+            if (block != null)
+                block.Value = true;
+            Game1.addHUDMessage(new HUDMessage("The railroad path is blocked again.") { noIcon = true });
+        }, () => MasterMail(RailroadFlag) && Game1.stats.DaysPlayed < 31);
+
         private static IEnumerable<MenuOption> UnlockRows()
         {
             yield return new HeaderOption("Unlock places");
@@ -633,7 +633,8 @@ namespace ValleyTools.Features
                             Game1.showRedMessage($"Couldn't unlock {p.Name}.");
                             ModEntry.Instance.Monitor.Log($"Unlocking {p.Name} failed:\n{ex}", LogLevel.Error);
                         }
-                    }, () => !Safe(p.Unlocked), "secret1"))
+                    }, () => !Safe(p.Unlocked), "secret1"),
+                    p.Key == "railroad" ? RelockRailroad() : null!)
                 {
                     Icon = p.Icon,
                     HostOnly = true,

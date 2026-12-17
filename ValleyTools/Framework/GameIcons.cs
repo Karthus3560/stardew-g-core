@@ -100,6 +100,9 @@ namespace ValleyTools.Framework
                 try
                 {
                     tex = npc?.Portrait;
+                    // not a villager: a portrait image (a shop owner's custom portrait, for example)
+                    if (tex == null && npc == null && (npcName.Contains('/') || npcName.Contains('\\')) && Game1.content.DoesAssetExist<Texture2D>(npcName))
+                        tex = Game1.content.Load<Texture2D>(npcName);
                 }
                 catch
                 {

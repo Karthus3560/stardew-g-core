@@ -18,6 +18,12 @@ namespace ValleyTools.Features
         private const string DailyProduce = "farm.animals.produce";
         private const string AutoCollect = "farm.animals.autocollect";
         private const string CollectHourly = "farm.animals.autocollect.hourly";
+        private const string AutoPet = "farm.animals.autopet";
+        private const string AutoFeed = "farm.animals.autofeed";
+        private const string SiloSize = "farm.animals.silo";
+
+        /// <summary>Auto pet has its own switch now; until it's set, it follows Auto collect (which used to do both).</summary>
+        private static bool PetOn => Val(AutoPet, -1) is int v && (v < 0 ? On(AutoCollect) : v != 0);
 
         private const string FillBowl = "animals.pets.bowl";
         private const string PetDaily = "animals.pets.pet";
@@ -44,6 +50,46 @@ namespace ValleyTools.Features
                 AccessTools.Method(typeof(FarmAnimal), nameof(FarmAnimal.dayUpdate)),
                 prefix: new HarmonyMethod(typeof(AnimalsModule), nameof(AnimalDayUpdate_Prefix))));
             this.PatchShop(harmony);
+            this.TryPatch(SiloSize, () => harmony.Patch(
+                AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetHayCapacity)),
+                postfix: new HarmonyMethod(typeof(AnimalsModule), nameof(HayCapacity_Postfix))));
+        }
+
+        private static void HayCapacity_Postfix(ref int __result)
+        {
+            int times = Math.Clamp(Val(SiloSize, 1), 1, 10);
+            if (times > 1)
+                __result *= times;
+        }
+
+        /// <summary>Morning: fill every empty trough in coops and barns with hay from the silos, as if you'd done it by hand.</summary>
+        private static int FeedAnimals()
+        {
+            int placed = 0;
+            Utility.ForEachLocation(location =>
+            {
+                if (location is not AnimalHouse house || house.animals.Count() == 0)
+                    return true;
+                var layer = house.Map?.GetLayer("Back");
+                if (layer == null)
+                    return true;
+                for (int x = 0; x < layer.LayerWidth; x++)
+                {
+                    for (int y = 0; y < layer.LayerHeight; y++)
+                    {
+                        var tile = new Microsoft.Xna.Framework.Vector2(x, y);
+                        if (house.doesTileHaveProperty(x, y, "Trough", "Back") == null || house.objects.ContainsKey(tile))
+                            continue;
+                        var hay = GameLocation.GetHayFromAnySilo(house);
+                        if (hay == null)
+                            return false; // the silos are empty
+                        house.objects.Add(tile, hay);
+                        placed++;
+                    }
+                }
+                return true;
+            });
+            return placed;
         }
 
         private static void AnimalDayUpdate_Prefix(FarmAnimal __instance)
@@ -62,7 +108,7 @@ namespace ValleyTools.Features
                 return;
             if (On(HappyAnimals))
                 FarmActions.CareForAnimals(pet: false);
-            if (On(AutoCollect) && On(CollectHourly) && Game1.activeClickableMenu == null && !Game1.eventUp)
+            if ((On(AutoCollect) || PetOn) && On(CollectHourly) && Game1.activeClickableMenu == null && !Game1.eventUp)
             {
                 int hour = Game1.timeOfDay / 100;
                 if (lastCollectHour < 0)
@@ -70,7 +116,7 @@ namespace ValleyTools.Features
                 else if (hour != lastCollectHour)
                 {
                     lastCollectHour = hour;
-                    FarmActions.CollectAnimalProduce(quiet: true);
+                    FarmActions.CollectAnimalProduce(quiet: true, pet: PetOn, collect: On(AutoCollect));
                 }
             }
         }
@@ -82,8 +128,14 @@ namespace ValleyTools.Features
             if (On(HappyAnimals))
                 FarmActions.CareForAnimals(pet: false);
             lastCollectHour = -1;
-            if (On(AutoCollect))
-                FarmActions.CollectAnimalProduce(quiet: false);
+            if (On(AutoFeed))
+            {
+                int fed = FeedAnimals();
+                if (fed > 0)
+                    Monitor.Log($"Auto feed: put out {fed} hay.", LogLevel.Trace);
+            }
+            if (On(AutoCollect) || PetOn)
+                FarmActions.CollectAnimalProduce(quiet: false, pet: PetOn, collect: On(AutoCollect));
             if (On(FillBowl))
                 AnimalsHerd.FillPetBowls();
             if (On(PetDaily))
@@ -123,10 +175,31 @@ namespace ValleyTools.Features
                 "animals friendship happiness mood hearts", hostOnly: true, icon: "health");
             yield return Toggle(DailyProduce, "Produce every day", "Adult animals make produce every day (eggs, milk, wool, truffles...).",
                 "animals produce eggs milk wool daily", hostOnly: true, icon: "egg", available: () => this.IsPatched(DailyProduce));
-            yield return Toggle(AutoCollect, "Auto-pet & collect", "Each morning every animal is petted and its produce (eggs, milk, wool, truffles, auto-grabbers) goes into your harvest chest. If the chest is full, the rest stays put.",
-                "animals pet collect eggs milk wool truffles grabber chest automatic", hostOnly: true, icon: "basket");
-            yield return Toggle(CollectHourly, "Collect every hour", "Auto-pet & collect also runs every in-game hour, so truffles dug up during the day are picked up too.",
-                "hourly animals collect truffles", hostOnly: true, icon: "sundial", available: () => On(AutoCollect));
+            yield return new ToggleOption(AutoPet, "Auto pet", () => PetOn, v => Set(AutoPet, v))
+            {
+                Description = "Each morning every farm animal is petted, the same as doing it by hand (friendship, mood and XP).",
+                Keywords = "animals pet petting automatic friendship",
+                HostOnly = true,
+                Icon = "hand",
+            };
+            yield return Toggle(AutoCollect, "Auto collect produce", "Each morning animal produce (eggs, milk, wool, truffles, auto-grabbers) goes into the animal chest, or the harvest chest if you haven't marked one. Only animal products are taken, never crops or forage. If the chest is full, the rest stays put.",
+                "animals collect eggs milk wool truffles grabber chest automatic produce", hostOnly: true, icon: "basket");
+            yield return new ActionsOption("farm.animals.chest", "Animal chest",
+                Do("Mark nearby chest", () => FarmActions.Notify(FarmActions.MarkNearbyAnimalChest(Game1.player)), "dwop"))
+            {
+                DynamicLabel = () => "Animal chest: " + FarmActions.DescribeAnimalChest(),
+                Description = "Stand next to a chest and mark it: animal produce goes there, crops keep going to the harvest chest. Handy on farms with two maps, like SVE's Frontier Farm.",
+                Keywords = "chest animal produce mark separate",
+                HostOnly = true,
+                Icon = "pin",
+                Available = () => On(AutoCollect),
+            };
+            yield return Toggle(CollectHourly, "Collect every hour", "Auto pet and auto collect also run every in-game hour, so truffles dug up during the day are picked up too.",
+                "hourly animals collect truffles", hostOnly: true, icon: "sundial", available: () => On(AutoCollect) || PetOn);
+            yield return Toggle(AutoFeed, "Auto feed", "Each morning every empty trough in your coops and barns gets hay from your silos, like filling them by hand. When the silos run out, the rest stay empty.",
+                "animals feed hay trough silo automatic", hostOnly: true, icon: "wheat");
+            yield return Slider(SiloSize, "Silo capacity", 1, 10, 1, v => v == 1 ? "Normal" : $"x{v}",
+                "Each silo holds this many times more hay (240 normally).", "silo hay capacity storage", hostOnly: true, icon: "wheat", available: () => this.IsPatched(SiloSize));
 
             foreach (var row in this.ShopRows())
                 yield return row;

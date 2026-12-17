@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using StardewModdingAPI.Utilities;
 
 namespace ValleyTools
@@ -10,9 +12,11 @@ namespace ValleyTools
         public bool InfiniteEnergy { get; set; }
         public bool InfiniteHealth { get; set; }
         /// <summary>Movement speed in quarter steps: 4 = x1.0, 8 = x2.0.</summary>
-        public int SpeedQuarters { get; set; } = 4;
+        public int SpeedQuarters { get => this._SpeedQuarters; set => this._SpeedQuarters = Math.Clamp(value, 4, 16); }
+        private int _SpeedQuarters = 4;
         /// <summary>Extra item pickup radius in tiles.</summary>
-        public int MagnetTiles { get; set; }
+        public int MagnetTiles { get => this._MagnetTiles; set => this._MagnetTiles = Math.Clamp(value, 0, 21); }
+        private int _MagnetTiles = 0;
         /// <summary>XP multiplier in quarter steps: 4 = x1.0.</summary>
         public int XpQuarters { get; set; } = 4;
 
@@ -23,11 +27,14 @@ namespace ValleyTools
 
         // Tool powers
         /// <summary>0 = normal, 1..4 = 3x3 .. 9x9.</summary>
-        public int HoeArea { get; set; }
-        public int WaterArea { get; set; }
+        public int HoeArea { get => this._HoeArea; set => this._HoeArea = Math.Clamp(value, 0, 4); }
+        private int _HoeArea = 0;
+        public int WaterArea { get => this._WaterArea; set => this._WaterArea = Math.Clamp(value, 0, 4); }
+        private int _WaterArea = 0;
         public bool InfiniteWater { get; set; }
         /// <summary>Extra scythe sweep radius in tiles (0 = normal).</summary>
-        public int ScytheRadius { get; set; }
+        public int ScytheRadius { get => this._ScytheRadius; set => this._ScytheRadius = Math.Clamp(value, 0, 15); }
+        private int _ScytheRadius = 0;
         public bool ScytheHarvestAll { get; set; }
         public bool OneHitDestroy { get; set; }
         public bool IgnoreToolTier { get; set; }
@@ -35,9 +42,12 @@ namespace ValleyTools
         public bool AutoTool { get; set; }
 
         // Reach & aura
-        public int ReachTiles { get; set; }
-        public int WaterAura { get; set; }
-        public int GrowthAura { get; set; }
+        public int ReachTiles { get => this._ReachTiles; set => this._ReachTiles = Math.Clamp(value, 0, 15); }
+        private int _ReachTiles = 0;
+        public int WaterAura { get => this._WaterAura; set => this._WaterAura = Math.Clamp(value, 0, 10); }
+        private int _WaterAura = 0;
+        public int GrowthAura { get => this._GrowthAura; set => this._GrowthAura = Math.Clamp(value, 0, 10); }
+        private int _GrowthAura = 0;
         public bool ForageSense { get; set; }
 
         // Combat
@@ -45,7 +55,8 @@ namespace ValleyTools
         public int DamageMultiplier { get; set; } = 1;
         public int CritChanceBonus { get; set; }
         /// <summary>Crit damage multiplier in quarter steps: 4 = x1.0.</summary>
-        public int CritPowerQuarters { get; set; } = 4;
+        public int CritPowerQuarters { get => this._CritPowerQuarters; set => this._CritPowerQuarters = Math.Clamp(value, 4, 20); }
+        private int _CritPowerQuarters = 4;
         public bool Untouchable { get; set; }
         public bool Shockwave { get; set; }
 
@@ -61,6 +72,37 @@ namespace ValleyTools
         public int Get(string key, int fallback = 0) => this.Values.TryGetValue(key, out int v) ? v : fallback;
 
         public void Set(string key, int value) => this.Values[key] = value;
+
+        /// <summary>Features that are on in a fresh config (they read their key with a fallback of 1). "Turn everything off" writes 0 for each.</summary>
+        public static readonly string[] DefaultOnKeys =
+        {
+            "info.trees", "info.prices",
+            "info.mark.price", "info.mark.seed", "info.mark.museum", "info.mark.ship",
+            "info.social.hearts", "info.social.gifts",
+            "info.iconrow", "info.icon.tool", "info.icon.robin", "info.icon.berries", "info.icon.island", "info.icon.birthday",
+            "info.xp.bar", "info.xp.gain", "info.xp.levelup",
+            "info.animals.pet", "info.animals.produce", "info.animals.bowl",
+            "friends.mapmarks", "shops.return", "time.weather.useplan",
+        };
+
+        /// <summary>A config with every feature off, including the ones that are on by default.</summary>
+        public static CheatSettings AllOff()
+        {
+            var settings = new CheatSettings();
+            foreach (string key in DefaultOnKeys)
+                settings.Values[key] = 0;
+            return settings;
+        }
+
+        /// <summary>A preset saved before a default-on feature existed has no value for it: keep the current one instead of switching it back on.</summary>
+        public CheatSettings LoadedOver(CheatSettings current)
+        {
+            var copy = this.Clone();
+            foreach (string key in DefaultOnKeys)
+                if (!copy.Values.ContainsKey(key) && current.Values.TryGetValue(key, out int v))
+                    copy.Values[key] = v;
+            return copy;
+        }
 
         public CheatSettings Clone()
         {
@@ -81,13 +123,22 @@ namespace ValleyTools
     public class ModConfig
     {
         public KeybindList OpenMenuKey { get; set; } = KeybindList.Parse("F7");
-        public KeybindList ShockwaveKey { get; set; } = KeybindList.Parse("G");
+        public KeybindList ShockwaveKey { get; set; } = KeybindList.Parse("V"); // G is G Squad's orders key
         public KeybindList DashKey { get; set; } = KeybindList.Parse("Space");
         public KeybindList JumpKey { get; set; } = KeybindList.Parse("J");
         public KeybindList CursorTeleportKey { get; set; } = KeybindList.Parse("MouseMiddle");
         public KeybindList HorseKey { get; set; } = KeybindList.Parse("H");
         public KeybindList StashKey { get; set; } = KeybindList.Parse("K");
         public KeybindList MinecartKey { get; set; } = new();
+        /// <summary>Opens the Lookup window for whatever the cursor points at.</summary>
+        public KeybindList LookupKey { get; set; } = KeybindList.Parse("L");
+        /// <summary>Skips the event that's playing, even an unskippable one (Events page).</summary>
+        public KeybindList EventSkipKey { get; set; } = KeybindList.Parse("LeftAlt + S");
+        /// <summary>Stops a stuck event and sends you home (Events page).</summary>
+        public KeybindList EventStopKey { get; set; } = KeybindList.Parse("LeftControl + S");
+
+        /// <summary>Pocket phone: opens the telephone anywhere (Mail & phone page).</summary>
+        public KeybindList PhoneKey { get; set; } = KeybindList.Parse("LeftAlt + P");
         /// <summary>Hotkeys that flip a toggle row on/off, keyed by option id.</summary>
         public Dictionary<string, KeybindList> ToggleHotkeys { get; set; } = new();
         public bool ShowGameMenuButton { get; set; } = true;
@@ -115,5 +166,22 @@ namespace ValleyTools
 
         /// <summary>Title screen settings (work before a save is loaded).</summary>
         public ValleyTools.Framework.TitleOptions Title { get; set; } = new();
+
+        /// <summary>Puts back anything a hand-edited config.json left empty (null), so nothing downstream trips on it.</summary>
+        public void Repair()
+        {
+            var fresh = new ModConfig();
+            foreach (var prop in typeof(ModConfig).GetProperties())
+            {
+                if (prop.CanWrite && !prop.PropertyType.IsValueType && prop.GetValue(this) == null)
+                    prop.SetValue(this, prop.GetValue(fresh));
+            }
+            this.Cheats.Values ??= new();
+            foreach (var key in this.Presets.Where(p => p.Value == null).Select(p => p.Key).ToList())
+                this.Presets.Remove(key);
+            foreach (var preset in this.Presets.Values)
+                preset.Values ??= new();
+            this.Favourites.RemoveAll(f => f == null);
+        }
     }
 }

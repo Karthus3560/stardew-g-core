@@ -37,6 +37,7 @@ namespace ValleyTools.Features
             this.HookIconRow();
             this.HookXp();
             this.HookAnimalMarks();
+            this.HookLookup();
             Mod.Helper.Events.Display.RenderedActiveMenu += (_, e) =>
             {
                 if (Context.IsWorldReady && AnyMarkOn)
@@ -96,6 +97,7 @@ namespace ValleyTools.Features
         public override IEnumerable<MenuOption> Build()
         {
             yield return new HeaderOption("Look closer");
+            yield return this.LookupRow();
             yield return Toggle(KeyCrops, "Crop info on hover",
                 "Point at a planted crop to see what it is, how many days are left, whether it's watered today and how often it regrows.",
                 "crop hover tooltip days ready watered regrow", icon: "sprout");

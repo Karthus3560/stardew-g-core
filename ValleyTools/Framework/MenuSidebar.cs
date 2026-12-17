@@ -47,11 +47,21 @@ namespace ValleyTools.Framework
         public static void Draw(SpriteBatch b, GameMenu menu, bool gcore, bool boards, Action openGCore, string gcoreTip)
         {
             laidOut.Clear();
+            // only beside the game's own pages: a mod's settings page or a sub-menu can be wider than the frame and would sit under the buttons
+            var page = menu.GetCurrentPage();
+            if (page == null || menu.GetChildMenu() != null || page.GetChildMenu() != null || page.GetType().Assembly != typeof(GameMenu).Assembly)
+                return;
             const int size = 76, gap = 10;
-            int x = menu.xPositionOnScreen - size - 20;
+            int left = Math.Min(menu.xPositionOnScreen, page.xPositionOnScreen);
+            int rightEdge = Math.Max(menu.xPositionOnScreen + menu.width, page.xPositionOnScreen + page.width);
+            int x = left - size - 20;
             bool right = x < 4; // narrow screens: use the right side instead
             if (right)
-                x = menu.xPositionOnScreen + menu.width + 20;
+            {
+                x = rightEdge + 20;
+                if (x + size > Game1.uiViewport.Width - 4)
+                    return; // no room on either side: stay hidden rather than cover the menu
+            }
             int y = menu.yPositionOnScreen + 96;
             int mx = Game1.getMouseX(true), my = Game1.getMouseY(true);
             string? tip = null;

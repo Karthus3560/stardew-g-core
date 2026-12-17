@@ -22,6 +22,8 @@ namespace ValleyTools.Framework
         public int FastLoading { get; set; }
         /// <summary>Mute the title screen music.</summary>
         public bool QuietTitle { get; set; }
+        /// <summary>Show the Settings button above the title buttons.</summary>
+        public bool ShowButton { get; set; } = true;
     }
 
     /// <summary>Adds a Settings button to the title screen, plus the start-up options it controls.</summary>
@@ -33,11 +35,14 @@ namespace ValleyTools.Framework
         private Rectangle settingsButton;
         private TitleMenu? seenTitle;
         private bool loaderDone;
+        /// <summary>The game's own skip-splash value, restored when Skip the intro is turned off.</summary>
+        internal static bool GameSkipSplash;
 
         public TitleScreen(IModHelper helper, IMonitor monitor)
         {
             this.helper = helper;
             this.monitor = monitor;
+            GameSkipSplash = TitleMenu.SkipSplashScreens;
             if (Opt.SkipIntro)
                 TitleMenu.SkipSplashScreens = true;
             helper.Events.Display.RenderedActiveMenu += this.OnRendered;
@@ -96,7 +101,7 @@ namespace ValleyTools.Framework
         {
             this.settingsButton = Rectangle.Empty;
             var title = Title;
-            if (title == null || !ButtonsShowing(title))
+            if (title == null || !Opt.ShowButton || !ButtonsShowing(title))
                 return;
             try
             {
@@ -240,7 +245,7 @@ namespace ValleyTools.Framework
                     () => Opt.SkipIntro ? "On" : "Off", _ =>
                     {
                         Opt.SkipIntro = !Opt.SkipIntro;
-                        TitleMenu.SkipSplashScreens = Opt.SkipIntro || TitleMenu.SkipSplashScreens;
+                        TitleMenu.SkipSplashScreens = Opt.SkipIntro || TitleScreen.GameSkipSplash;
                     }),
                 new Row(Kind.Toggle, "set_music", "settings", "Quiet title screen", "No music on the title screen.",
                     () => Opt.QuietTitle ? "On" : "Off", _ =>
@@ -432,7 +437,7 @@ namespace ValleyTools.Framework
             {
                 if (a.OnSave != null)
                     Addons.SafeRun(a, a.OnSave);
-                TitleMenu.subMenu = new TitleSettingsMenu(this.monitor);
+                TitleMenu.subMenu = new TitleSettingsMenu(this.monitor, a.Back);
                 Game1.playSound("bigDeSelect");
                 return;
             }

@@ -61,7 +61,7 @@ namespace ValleyTools.Features
                 if (screen is not Toolbar bar || !Game1.displayHUD)
                     continue;
                 // the toolbar clears its own hoverItem once it has drawn the tooltip, so find the slot under the mouse
-                int mx = Game1.getMouseX(), my = Game1.getMouseY();
+                int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true); // the toolbar is in UI space, also when asked from a key press
                 foreach (var button in bar.buttons)
                 {
                     if (button.containsPoint(mx, my) && int.TryParse(button.name, out int slot) && slot >= 0 && slot < Game1.player.Items.Count)

@@ -30,6 +30,8 @@ namespace ValleyTools.Features
             public Vector2 Pixel; // where the work happens
             public float Reach;   // how close a Junimo stands to it
             public object Thing = null!;
+            /// <summary>Work from the starter farm plan, which runs until Stop plan whatever the chore toggles say.</summary>
+            public bool Plan;
 
             public bool IsPickup => this.Kind is JobKind.Forage or JobKind.Onion or JobKind.Debris;
         }
@@ -85,7 +87,7 @@ namespace ValleyTools.Features
 
                 var job = j.Job;
                 j.JobTicks++;
-                if (!this.StillThere(location, job))
+                if (!ChoreStillOn(location, job) || !this.StillThere(location, job))
                 {
                     this.Finish(location, j, done: false);
                     continue;
@@ -107,7 +109,16 @@ namespace ValleyTools.Features
                     continue;
                 budget--;
 
-                bool done = this.DoWork(location, j, job);
+                bool done;
+                Patches.CrewSwing = !SharePowers;
+                try
+                {
+                    done = this.DoWork(location, j, job);
+                }
+                finally
+                {
+                    Patches.CrewSwing = false;
+                }
                 j.Hits++;
                 if (!job.IsPickup)
                 {
@@ -389,6 +400,25 @@ namespace ValleyTools.Features
             return debris.item != null
                 ? player.couldInventoryAcceptThisItem(debris.item)
                 : type == Debris.DebrisType.ARCHAEOLOGY || (!string.IsNullOrEmpty(debris.itemId.Value) && player.couldInventoryAcceptThisItem(debris.itemId.Value, 1, debris.itemQuality));
+        }
+
+        /// <summary>Whether the chore behind a job is still switched on, so turning a chore off stops the crew at once.</summary>
+        private static bool ChoreStillOn(GameLocation location, Job job)
+        {
+            if (job.Plan)
+                return true;
+            return job.Kind switch
+            {
+                JobKind.Forage or JobKind.Onion or JobKind.Debris => WantPickup,
+                JobKind.Weeds or JobKind.Twig => WantDebris,
+                JobKind.Stone => WantMining || (WantDebris && location is not (MineShaft or VolcanoDungeon)),
+                JobKind.Tree => WantTrees,
+                JobKind.Clump => job.Thing is ResourceClump clump && (IsWoodClump(clump) ? WantLogs : WantMining && WantBoulders),
+                JobKind.Water => WantWater,
+                JobKind.Harvest => WantHarvest,
+                JobKind.CrabPot => WantCrabPots,
+                _ => true,
+            };
         }
 
         private bool StillThere(GameLocation location, Job job)
