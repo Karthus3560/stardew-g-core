@@ -96,7 +96,8 @@ namespace ValleyTools.Features
                 }
             }
 
-            string key = $"{item.QualifiedItemId}#{item.Quality}#{item.Stack}#{shop}";
+            // the switches are part of the key: a line switched off must go right away, also on items already pointed at today
+            string key = $"{item.QualifiedItemId}#{item.Quality}#{item.Stack}#{shop}#{MarkPrice}{MarkSeed}{MarkMuseum}{MarkShip}{MarkArtisan}";
             if (!this.cardCache.TryGetValue(key, out var lines))
                 this.cardCache[key] = lines = BuildCard(item, shop);
 
@@ -170,7 +171,59 @@ namespace ValleyTools.Features
             return null;
         }
 
-        /// <summary>A small cozy card just above the cursor, so it never covers the game's own tooltip (which opens below-right).</summary>
+        private const string KeyCardSpot = "info.mark.spot";
+        private static readonly string[] CardSpots = { "Automatic", "Above", "Below", "Left", "Right", "Top left corner", "Bottom left corner" };
+
+        /// <summary>
+        /// Where the card goes: beside every tooltip drawn this frame (the game's and other mods'), never on top of one, and clear of the cursor.
+        /// The chosen side comes first; if the card doesn't fit there, the next best free side is used.
+        /// </summary>
+        private static (int X, int Y) PlaceCard(int width, int height)
+        {
+            const int gap = 8;
+            int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true);
+            int screenW = Game1.uiViewport.Width, screenH = Game1.uiViewport.Height;
+            var tips = SideOverlay.Tooltips;
+            var cursor = new Rectangle(mx - 4, my - 4, 40, 44);
+            var block = tips.Count > 0 ? tips[0] : cursor;
+            foreach (var tip in tips)
+                block = Rectangle.Union(block, tip);
+
+            int ClampX(int x) => Math.Clamp(x, 0, Math.Max(0, screenW - width));
+            int ClampY(int y) => Math.Clamp(y, 0, Math.Max(0, screenH - height));
+            Point Spot(int side) => side switch
+            {
+                // the tooltip starts right at the cursor's tip, so these two step past the cursor as well
+                1 => new(ClampX(block.X), Math.Min(block.Y, cursor.Y) - height - gap),
+                2 => new(ClampX(block.X), block.Bottom + gap),
+                3 => new(block.X - width - gap, ClampY(Math.Max(block.Y, cursor.Bottom))),
+                4 => new(block.Right + gap, ClampY(block.Y)),
+                5 => new(16, 16),
+                6 => new(16, screenH - height - 16),
+                7 => new(ClampX(mx + 32), my - height - 12), // just above the cursor
+                8 => new(screenW - width - 16, 16),
+                _ => new(screenW - width - 16, screenH - height - 16),
+            };
+
+            int wanted = Math.Clamp(Val(KeyCardSpot), 0, CardSpots.Length - 1);
+            int[] order = { wanted, 7, 1, 2, 4, 3, 6, 5, 8, 9 };
+            for (int i = wanted == 0 ? 1 : 0; i < order.Length; i++)
+            {
+                var at = Spot(order[i]);
+                var card = new Rectangle(at.X, at.Y, width, height);
+                if (at.X < 0 || at.Y < 0 || card.Right > screenW || card.Bottom > screenH || card.Intersects(cursor))
+                    continue;
+                bool free = true;
+                foreach (var tip in tips)
+                    free &= !card.Intersects(tip);
+                if (free)
+                    return (at.X, at.Y);
+            }
+            // no free place at all (a huge tooltip on a small screen): the old spot above the cursor
+            return (ClampX(mx + 32), ClampY(my - height - 12));
+        }
+
+        /// <summary>A small cozy card beside the cursor that stays clear of the game's own tooltip.</summary>
         private static void DrawCard(SpriteBatch b, List<CardLine> lines)
         {
             var font = Game1.smallFont;
@@ -178,22 +231,7 @@ namespace ValleyTools.Features
             int textW = lines.Max(l => (int)font.MeasureString(l.Text).X);
             int width = pad * 2 + icon + gap + textW;
             int height = pad * 2 + lineH * lines.Count - 4;
-            int mx = Game1.getMouseX(), my = Game1.getMouseY();
-            int x = Math.Clamp(mx + 32, 0, Math.Max(0, Game1.uiViewport.Width - width));
-            int y = my - height - 12;
-            if (y < 0)
-            {
-                // no room above (toolbar at the top): beside the cursor on the left, clear of the game's tooltip on the right
-                x = mx - width - 16;
-                y = Math.Clamp(my, 0, Math.Max(0, Game1.uiViewport.Height - height));
-                if (x < 0)
-                {
-                    // no room on the left either (a wide card near the screen's left edge): down at the bottom of the screen,
-                    // clear of the game's tooltip, which opens downward from the toolbar
-                    x = Math.Clamp(mx - width / 2, 0, Math.Max(0, Game1.uiViewport.Width - width));
-                    y = Math.Max(my + 48, Game1.uiViewport.Height - height - 16);
-                }
-            }
+            var (x, y) = PlaceCard(width, height);
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), x, y, width, height, Color.White, 1f, drawShadow: true);
 
             int ly = y + pad;
@@ -218,6 +256,12 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> ItemCardRows()
         {
             yield return new HeaderOption("Item notes");
+            yield return new ChoiceOption(KeyCardSpot, "Card position", CardSpots, () => Math.Clamp(Val(KeyCardSpot), 0, CardSpots.Length - 1), v => Set(KeyCardSpot, v))
+            {
+                Description = "Which side of the item's tooltip the notes card goes on. Automatic puts it above the cursor, or wherever there's room. Whatever you pick, the card looks for a spot that doesn't cover a tooltip: if it doesn't fit on that side, it takes the next free one.",
+                Keywords = "item notes card position offset place side overlap tooltip above below left right corner",
+                Icon = "cardspot",
+            };
             yield return RowToggle(KeyMarkPrice, "Sell price", "Point at an item in your toolbar, inventory or a chest: a small note above it says what it sells for, and what the whole stack is worth. Your professions are counted.",
                 "sell price value stack gold money hover item inventory", IconOr("itemprice", "sellprice"));
             yield return RowToggle(KeyMarkSeed, "Harvest price on seeds", "Seeds and saplings say what their crop or fruit sells for, and how often it regrows. Works in shops too, so you can pick the best seed.",

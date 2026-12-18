@@ -15,6 +15,11 @@ namespace ValleyTools.Framework
     {
         string Id { get; }
         string DisplayName { get; }
+        bool IsRaining { get; }
+        bool IsSnowing { get; }
+        bool IsLightning { get; }
+        bool IsDebrisWeather { get; }
+        bool IsGreenRain { get; }
     }
 
     /// <summary>Custom weather types added by other mods through Cloudy Skies (Weather Wonders' mist, heatwave, muddy rain and so on).</summary>
@@ -75,6 +80,40 @@ namespace ValleyTools.Framework
                 ModEntry.Instance.LogOnce("cloudyskies", "Couldn't read custom weather from Cloudy Skies: " + ex.Message);
             }
             return list.OrderBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        /// <summary>Start a custom weather right now in one location context, the way Cloudy Skies' own cs_set command does:
+        /// the context's weather id, then the game's rain/snow/storm/wind flags from that weather's data (Cloudy Skies draws
+        /// its layers and effects from the id on its own). Returns whether it rains now, or null if there's no such weather.</summary>
+        public static bool? SetNow(string context, string id)
+        {
+            if (api == null || Game1.netWorldState?.Value == null)
+                return null;
+            var data = api.GetAllCustomWeather().FirstOrDefault(w => w?.Id == id);
+            if (data == null)
+                return null;
+            bool wasDebris = Game1.isDebrisWeather;
+            var weather = Game1.netWorldState.Value.GetWeatherForLocation(context);
+            weather.Weather = id;
+            weather.IsRaining = data.IsRaining;
+            weather.IsSnowing = data.IsSnowing;
+            weather.IsLightning = data.IsLightning;
+            weather.IsDebrisWeather = data.IsDebrisWeather;
+            weather.IsGreenRain = false; // green rain also rewrites the maps; only the real green rain day does that safely
+            if (context == "Default")
+            {
+                Game1.isRaining = weather.IsRaining;
+                Game1.isSnowing = weather.IsSnowing;
+                Game1.isLightning = weather.IsLightning;
+                Game1.isDebrisWeather = weather.IsDebrisWeather;
+                Game1.isGreenRain = false;
+                if (Game1.isDebrisWeather && !wasDebris)
+                    Game1.populateDebrisWeatherArray();
+            }
+            Game1.updateWeatherIcon();
+            if (Game1.currentLocation != null)
+                GameLocation.HandleMusicChange(Game1.currentLocation, Game1.currentLocation);
+            return weather.IsRaining;
         }
 
         /// <summary>The readable name of a custom weather id, or null if it isn't one.</summary>

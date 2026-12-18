@@ -6,6 +6,7 @@ using HarmonyLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Locations;
 using StardewValley.Menus;
@@ -58,24 +59,32 @@ namespace ValleyTools.Features
                     postfix: new HarmonyMethod(typeof(ItemsModule), nameof(SeedShopDraw_Postfix)));
             });
 
-            Mod.Helper.Events.GameLoop.SaveLoaded += (_, _) => ApplyUnlocked();
+            Mod.Helper.Events.GameLoop.SaveLoaded += (_, _) =>
+            {
+                ApplyUnlocked();
+                if (BigPackMode != 0 && Game1.player.MaxItems > Farmer.maxInventorySpace)
+                    Game1.player.modData[OwnRowsKey] = "1"; // rows from before G-Core kept note of them
+            };
+            Mod.Helper.Events.Display.RenderingActiveMenu += (_, _) => arrowUp = arrowDown = Rectangle.Empty;
+            // drawn with the backpack slots, so tooltips and the held item go above them
+            SideOverlay.AfterGrid += (b, grid) =>
+            {
+                if (Context.IsWorldReady && RowArrowsOn)
+                    DrawRowArrows(b, grid);
+            };
             Mod.Helper.Events.Display.RenderedActiveMenu += (_, e) =>
             {
-                arrowUp = arrowDown = Rectangle.Empty;
-                if (Context.IsWorldReady && Game1.player.MaxItems > Farmer.maxInventorySpace)
-                {
-                    try
-                    {
-                        DrawRowArrows(e.SpriteBatch);
-                    }
-                    catch (Exception ex)
-                    {
-                        Monitor.LogOnce($"Backpack row arrows hit an error: {ex}", LogLevel.Warn);
-                    }
-                }
+                int x = Game1.getMouseX(ui_scale: true), y = Game1.getMouseY(ui_scale: true);
+                if (arrowUp == Rectangle.Empty || !arrowUp.Contains(x, y) && !arrowDown.Contains(x, y))
+                    return;
+                string tip = string.Format(Tr.T("Your backpack has {0} rows under the toolbar. The arrows scroll them; the toolbar row stays."), Game1.player.MaxItems / 12 - 1);
+                IClickableMenu.drawHoverText(e.SpriteBatch, Game1.parseText(tip, Game1.smallFont, 420), Game1.smallFont);
+                Game1.activeClickableMenu?.drawMouse(e.SpriteBatch);
             };
-            Mod.Helper.Events.Input.ButtonPressed += (_, e) =>
+            Mod.Helper.Events.Input.ButtonPressed += [EventPriority(EventPriority.Low)] (_, e) =>
             {
+                if (Mod.Helper.Input.IsSuppressed(e.Button))
+                    return;
                 if (Game1.activeClickableMenu == null || arrowUp == Rectangle.Empty || (e.Button != SButton.MouseLeft && e.Button != SButton.ControllerA))
                     return;
                 int x = Game1.getMouseX(ui_scale: true), y = Game1.getMouseY(ui_scale: true);
@@ -118,6 +127,7 @@ namespace ValleyTools.Features
                     }
                     farmer.Money -= now.Price;
                     farmer.increaseBackpackSize(now.Slots - farmer.MaxItems);
+                    farmer.modData[OwnRowsKey] = "1";
                     string message = string.Format(Tr.T("You got the {0}! Your backpack now holds {1} items. Use the arrows beside your backpack to reach the new rows."), Tr.T(now.Name), now.Slots);
                     farmer.holdUpItemThenMessage(new PackItem(message));
                     Game1.playSound("parry");
@@ -216,9 +226,32 @@ namespace ValleyTools.Features
             if (BigPackMode != 2 || !Context.IsWorldReady || Game1.player.MaxItems >= MaxSlots)
                 return;
             Game1.player.increaseBackpackSize(MaxSlots - Game1.player.MaxItems);
+            Game1.player.modData[OwnRowsKey] = "1";
         }
 
         /************ reaching the extra rows ************/
+
+        /// <summary>On the player once G-Core gave them rows past 36, so rows another mod added are left to that mod.</summary>
+        private const string OwnRowsKey = "K4rthus.StardewGCore/ExtraRows";
+
+        /// <summary>The arrows show while the feature is on. Off, they only stay while items still sit in rows G-Core itself added, so nothing gets stranded.</summary>
+        private static bool RowArrowsOn
+        {
+            get
+            {
+                var player = Game1.player;
+                if (player.MaxItems <= Farmer.maxInventorySpace)
+                    return false;
+                if (BigPackMode != 0)
+                    return true;
+                if (!player.modData.ContainsKey(OwnRowsKey))
+                    return false;
+                for (int i = Farmer.maxInventorySpace; i < player.Items.Count; i++)
+                    if (player.Items[i] != null)
+                        return true;
+                return false;
+            }
+        }
 
         private static Rectangle arrowUp, arrowDown;
         private static readonly Dictionary<Type, FieldInfo[]> gridFields = new();
@@ -245,11 +278,11 @@ namespace ValleyTools.Features
             return null;
         }
 
-        private static void DrawRowArrows(SpriteBatch b)
+        private static void DrawRowArrows(SpriteBatch b, InventoryMenu drawn)
         {
             var menu = Game1.activeClickableMenu;
             var grid = PlayerGrid(menu);
-            if (grid == null || (menu is GameMenu game && game.GetCurrentPage() is not InventoryPage and not CraftingPage))
+            if (grid == null || !ReferenceEquals(grid, drawn) || (menu is GameMenu game && game.GetCurrentPage() is not InventoryPage and not CraftingPage))
                 return;
             var rowOne = grid.inventory[12].bounds;
             var rowTwo = grid.inventory[35].bounds;
@@ -267,12 +300,6 @@ namespace ValleyTools.Features
             var size = Game1.smallFont.MeasureString(label);
             int ly = (arrowUp.Bottom + arrowDown.Y) / 2 - (int)size.Y / 2;
             Utility.drawTextWithShadow(b, label, Game1.smallFont, new Vector2(x + (44 - size.X) / 2, ly), Game1.textColor);
-            if (overUp || overDown)
-            {
-                string tip = string.Format(Tr.T("Your backpack has {0} rows under the toolbar. The arrows scroll them; the toolbar row stays."), rows - 1);
-                IClickableMenu.drawHoverText(b, Game1.parseText(tip, Game1.smallFont, 420), Game1.smallFont);
-            }
-            menu?.drawMouse(b);
         }
 
         /// <summary>Turn the rows under the toolbar like a wheel, one row per click.</summary>
@@ -311,7 +338,7 @@ namespace ValleyTools.Features
                 ApplyUnlocked();
             })
             {
-                Description = "Up to three more rows (48, 60 and 72 slots). Sold at Pierre's: once you own the 36-slot pack, click the pack spot on Pierre's counter to buy the Big Pack (25,000g), then the Huge Pack (60,000g) and the Iridium Pack (120,000g). Unlocked: all 72 slots right away. Arrows beside your backpack scroll the rows under the toolbar. Rows you already have stay if you turn this off. Before you remove G-Core, move everything out of slots 37 and up: without the mod the game only shows 36 slots, and items there can't be reached.",
+                Description = "Up to three more rows (48, 60 and 72 slots). Sold at Pierre's: once you own the 36-slot pack, click the pack spot on Pierre's counter to buy the Big Pack (25,000g), then the Huge Pack (60,000g) and the Iridium Pack (120,000g). Unlocked: all 72 slots right away. Arrows beside your backpack scroll the rows under the toolbar. Rows you already have stay if you turn this off; the arrows then hide once nothing is left in them. Before you remove G-Core, move everything out of slots 37 and up: without the mod the game only shows 36 slots, and items there can't be reached.",
                 Keywords = "backpack inventory bigger more slots rows pierre upgrade pack 48 60 72",
                 Icon = "backpackplus",
             };

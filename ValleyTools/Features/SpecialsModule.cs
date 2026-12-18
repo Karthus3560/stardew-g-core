@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -112,6 +113,33 @@ namespace ValleyTools.Features
                 Sky.Storm => "Thunder rolls in!",
                 _ => snow ? "Snow starts to fall." : "Rain starts to fall.",
             });
+        }
+
+        private static string? CurrentWeatherId()
+        {
+            var location = Game1.currentLocation;
+            if (location == null || Game1.netWorldState?.Value == null)
+                return null;
+            return Game1.netWorldState.Value.GetWeatherForLocation(location.GetLocationContextId())?.Weather;
+        }
+
+        private static void SetModWeather(string? id)
+        {
+            var location = Game1.currentLocation;
+            if (location == null || !Context.IsMainPlayer)
+                return;
+            if (id == null)
+            {
+                RainDance(Sky.Clear);
+                return;
+            }
+            string context = location.GetLocationContextId();
+            bool? rain = CustomWeather.SetNow(context, id);
+            if (rain == null)
+                return;
+            if (rain == true)
+                WaterContext(context);
+            Game1.showGlobalMessage(string.Format(Tr.T("The weather turns: {0}."), CustomWeather.NameOf(id) ?? id));
         }
 
         /// <summary>Water what rain waters at day start: tilled soil and pet bowls outdoors in this weather context.</summary>
@@ -364,6 +392,22 @@ namespace ValleyTools.Features
                 Description = "Change the weather right now where you are. Rain waters every outdoor crop in this area, like a real rainy day. Winter gets snow.",
                 Keywords = "weather rain storm snow water crops sky",
             };
+            var custom = CustomWeather.All();
+            if (custom.Count > 0)
+            {
+                // weather mods built on Cloudy Skies (Weather Wonders and others): their weathers, started right now
+                var ids = custom.Select(c => c.Id).ToArray();
+                var names = new[] { "Game weather" }.Concat(custom.Select(c => c.Name)).ToArray();
+                yield return new ChoiceOption("specials.raindance.modded", "Modded weather now", names,
+                    () => Array.IndexOf(ids, CurrentWeatherId()) + 1,
+                    v => SetModWeather(v == 0 ? null : ids[v - 1]))
+                {
+                    HostOnly = true,
+                    Icon = "raindance",
+                    Description = "Start a weather from your weather mods right now where you are (heat wave, mist, blizzard, blood moon and so on). Game weather clears the sky. Moon weathers show from the evening on; anything the mod spawns at the start of a day (like blood moon monsters) only comes when you pick it in Tomorrow's weather instead.",
+                    Keywords = "weather wonders cloudy skies modded custom heatwave heat wave blood moon blue moon harvest moon mist blizzard hail deluge acid rain now",
+                };
+            }
             yield return new SliderOption(LuckKey, "Lucky day", 0, LuckNames.Length - 1, LuckPosition, SetLuckPosition, v => LuckNames[Math.Clamp(v, 0, LuckNames.Length - 1)])
             {
                 Description = "Holds today's daily luck at the chosen level every day, for everyone on the farm (Max is above any natural roll). The fortune teller on TV agrees.",

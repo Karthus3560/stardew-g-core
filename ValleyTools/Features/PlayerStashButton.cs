@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Menus;
 using ValleyTools.Framework;
@@ -19,25 +20,29 @@ namespace ValleyTools.Features
 
         public override void Patch(HarmonyLib.Harmony harmony)
         {
+            Mod.Helper.Events.Display.RenderingActiveMenu += (_, _) => stashButton = Rectangle.Empty;
+            // drawn with the backpack slots, so tooltips and the held item go above it
+            SideOverlay.AfterGrid += (b, grid) =>
+            {
+                if (Context.IsWorldReady && StashButtonOn && Game1.activeClickableMenu is GameMenu menu && menu.GetCurrentPage() is InventoryPage page
+                    && page.organizeButton != null && ReferenceEquals(page.inventory, grid))
+                    DrawStashButton(b, page);
+            };
             Mod.Helper.Events.Display.RenderedActiveMenu += (_, e) =>
             {
-                stashButton = Rectangle.Empty;
-                if (!Context.IsWorldReady || !StashButtonOn || Game1.activeClickableMenu is not GameMenu menu || menu.GetCurrentPage() is not InventoryPage page || page.organizeButton == null)
+                if (stashButton == Rectangle.Empty || !StashButtonHovered)
                     return;
-                try
-                {
-                    DrawStashButton(e.SpriteBatch, page);
-                }
-                catch (Exception ex)
-                {
-                    Monitor.LogOnce($"Stash button hit an error: {ex}", LogLevel.Warn);
-                }
+                DrawStashTip(e.SpriteBatch);
+                Game1.activeClickableMenu?.drawMouse(e.SpriteBatch);
             };
-            Mod.Helper.Events.Input.ButtonPressed += (_, e) =>
+            // runs after other mods: a click one of them already used (say, on its own list above our button) isn't ours
+            Mod.Helper.Events.Input.ButtonPressed += [EventPriority(EventPriority.Low)] (_, e) =>
             {
+                if (Mod.Helper.Input.IsSuppressed(e.Button))
+                    return;
                 if (stashButton == Rectangle.Empty || (e.Button != SButton.MouseLeft && e.Button != SButton.ControllerA))
                     return;
-                if (!stashButton.Contains(Game1.getMouseX(ui_scale: true), Game1.getMouseY(ui_scale: true)))
+                if (!StashButtonHovered)
                     return;
                 if (Game1.player.CursorSlotItem != null)
                     return; // holding an item: let the click do what it normally does
@@ -50,16 +55,16 @@ namespace ValleyTools.Features
         {
             var sort = page.organizeButton.bounds;
             stashButton = new Rectangle(sort.X, sort.Bottom + 16, 64, 64);
-            int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true);
-            bool hover = stashButton.Contains(mx, my);
-            var box = hover ? new Rectangle(stashButton.X - 2, stashButton.Y - 2, 68, 68) : stashButton;
+            var box = StashButtonHovered ? new Rectangle(stashButton.X - 2, stashButton.Y - 2, 68, 68) : stashButton;
             Ui.IconAt(b, "stashbutton", box.X, box.Y, box.Width);
-            if (hover)
-            {
-                int radius = Math.Clamp(Val(StashRadiusKey, 5), 1, 15);
-                IClickableMenu.drawHoverText(b, Game1.parseText($"{Tr.T("Items go into chests within")} {radius} {Tr.T("tiles that already hold the same item. Your toolbar row stays.")}", Game1.smallFont, 360), Game1.smallFont, boldTitleText: Tr.T("Stash to nearby chests"));
-            }
-            page.drawMouse(b); // keep the cursor above the button
+        }
+
+        private static bool StashButtonHovered => stashButton.Contains(Game1.getMouseX(ui_scale: true), Game1.getMouseY(ui_scale: true));
+
+        private static void DrawStashTip(SpriteBatch b)
+        {
+            int radius = Math.Clamp(Val(StashRadiusKey, 5), 1, 15);
+            IClickableMenu.drawHoverText(b, Game1.parseText($"{Tr.T("Items go into chests within")} {radius} {Tr.T("tiles that already hold the same item. Your toolbar row stays.")}", Game1.smallFont, 360), Game1.smallFont, boldTitleText: Tr.T("Stash to nearby chests"));
         }
     }
 }

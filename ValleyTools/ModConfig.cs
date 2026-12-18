@@ -83,6 +83,8 @@ namespace ValleyTools
             "info.xp.bar", "info.xp.gain", "info.xp.levelup",
             "info.animals.pet", "info.animals.produce", "info.animals.bowl",
             "friends.mapmarks", "shops.return", "time.weather.useplan",
+            "tools.stashbutton",
+            "specials.reflections", "specials.puddles", "specials.seasonfx", "specials.sunrays", "specials.fireflies", "specials.fruitfall", "specials.leaflitter",
         };
 
         /// <summary>A config with every feature off, including the ones that are on by default.</summary>
@@ -154,6 +156,9 @@ namespace ValleyTools
         public bool ShownWelcome { get; set; }
         public string LastPage { get; set; } = "player";
 
+        /// <summary>Keep a copy of the settings outside the mod folder, so an update that replaces the folder doesn't lose them.</summary>
+        public bool KeepSettings { get; set; } = true;
+
         public CheatSettings Cheats { get; set; } = new();
         public Dictionary<string, CheatSettings> Presets { get; set; } = new();
         public List<string> Favourites { get; set; } = new();
@@ -182,6 +187,11 @@ namespace ValleyTools
             foreach (var preset in this.Presets.Values)
                 preset.Values ??= new();
             this.Favourites.RemoveAll(f => f == null);
+
+            // Auto pet used to be part of Auto collect: give it its own value once, so it no longer follows the other row
+            foreach (var set in this.Presets.Values.Append(this.Cheats))
+                if (set.Values.TryGetValue("farm.animals.autocollect", out int collect))
+                    set.Values.TryAdd("farm.animals.autopet", collect);
         }
     }
 }

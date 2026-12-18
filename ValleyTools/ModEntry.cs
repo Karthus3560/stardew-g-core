@@ -62,7 +62,14 @@ namespace ValleyTools
                 this.Modules = this.Modules.Where(m => m is not JunimosModule).ToArray();
             try
             {
+                bool fresh = !Framework.SettingsBackup.HasConfigFile(helper);
                 this.Config = helper.ReadConfig<ModConfig>();
+                // the folder was replaced by an update: put the settings back
+                if (fresh && Framework.SettingsBackup.Read(helper, this.Monitor) is { } kept)
+                {
+                    this.Config = kept;
+                    this.Monitor.Log("No config.json in the mod folder (an update replaced it?), so your G-Core settings were put back from the copy. To start over instead, use Settings > Reset > All settings.", LogLevel.Info);
+                }
             }
             catch (Exception ex)
             {
@@ -72,10 +79,13 @@ namespace ValleyTools
             }
             this.Config.Repair();
             this.MigrateFavourites();
+            this.SaveConfig(); // also brings the copy up to date
             Framework.Tr.Init(helper);
             this.Guard("Title screen", () => this.TitleScreen = new Framework.TitleScreen(helper, this.Monitor));
             Patches.Apply(this.ModManifest.UniqueID, this.Monitor);
             var harmony = new HarmonyLib.Harmony(this.ModManifest.UniqueID + ".modules");
+            Framework.SideOverlay.AfterFrame = this.DrawSideButtons;
+            this.Guard("Menu overlays", () => Framework.SideOverlay.Init(helper, this.Monitor, harmony));
             foreach (var module in this.Modules)
                 this.Guard($"{module.Name} patches", () => module.Patch(harmony));
 
@@ -118,6 +128,8 @@ namespace ValleyTools
             helper.Events.GameLoop.ReturnedToTitle += (_, _) => TeleportFeatures.Selected = null;
             helper.Events.Input.ButtonsChanged += this.OnButtonsChanged;
             helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+            helper.Events.Input.ButtonPressed += this.OnSideButtonPressed;
+            helper.Events.Display.RenderingActiveMenu += (_, _) => MenuSidebar.Clear(); // laid out again as the menu draws, unless it's hidden
             helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
             helper.Events.Display.RenderedWorld += this.OnRenderedWorld;
             helper.Events.Display.RenderedStep += this.OnRenderedStep;
@@ -143,8 +155,10 @@ namespace ValleyTools
 
         internal void SaveConfig()
         {
-            if (!this.configUnreadable)
-                this.Helper.WriteConfig(this.Config);
+            if (this.configUnreadable)
+                return;
+            this.Helper.WriteConfig(this.Config);
+            Framework.SettingsBackup.Write(this.Helper, this.Monitor, this.Config);
         }
 
         internal void LogOnce(string key, string message, LogLevel level = LogLevel.Warn)
@@ -417,6 +431,21 @@ namespace ValleyTools
             }
 
             yield return new HeaderOption("Reset");
+            yield return new ToggleOption("settings.keep", "Keep settings when updating", () => this.Config.KeepSettings, v => this.Config.KeepSettings = v)
+            {
+                Description = "Keeps a copy of your G-Core settings outside the mod folder. If an update (or a mod manager) replaces the folder, they're put back at the next start.",
+                Keywords = "keep settings update config backup reset lost restore",
+                Icon = "keepsettings",
+            };
+            yield return new ActionsOption("settings.defaults", "All settings", Do("Start over", () => Game1.activeClickableMenu = new ConfirmationDialog(
+                Game1.parseText(Framework.Tr.T("Set every G-Core setting back to how it was when first installed? Favourites, presets, keys and waypoints go too."), Game1.dialogueFont, 800), _ =>
+                {
+                    this.Config = new ModConfig { ShownWelcome = true };
+                    PlayerFeatures.ResetState();
+                    this.SaveConfig();
+                    Game1.exitActiveMenu();
+                }), "trashcan"))
+            { Description = "Everything back to how G-Core comes when just installed. Asks first. Deleting config.json alone isn't enough, because the kept settings come back.", Keywords = "factory default reset all settings start over" };
             yield return new ActionsOption("settings.reset", "All cheats", Do("Turn everything off", () =>
             {
                 this.Config.Cheats = CheatSettings.AllOff();
@@ -449,8 +478,15 @@ namespace ValleyTools
             }
         }
 
+        private bool menuWasOpen;
+
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
+            // the menu saves when it closes, but not when another menu or a warp replaces it: catch that too
+            bool menuOpen = Game1.activeClickableMenu is ToolsMenu;
+            if (this.menuWasOpen && !menuOpen)
+                this.SaveConfig();
+            this.menuWasOpen = menuOpen;
             if (!Context.IsWorldReady)
                 return;
             var cheats = this.Config.Cheats;
@@ -573,7 +609,13 @@ namespace ValleyTools
                     this.Guard($"{module.Name} buttons", () => module.ButtonPressed(e));
             }
 
-            if (Game1.activeClickableMenu is not GameMenu)
+        }
+
+        /// <summary>Clicks on the side buttons. Runs after other mods: a click one of them already used isn't ours.</summary>
+        [EventPriority(EventPriority.Low)]
+        private void OnSideButtonPressed(object? sender, ButtonPressedEventArgs e)
+        {
+            if (Game1.activeClickableMenu is not GameMenu || this.Helper.Input.IsSuppressed(e.Button))
                 return;
             if (e.Button != SButton.MouseLeft && e.Button != SButton.ControllerA)
                 return;
@@ -581,17 +623,25 @@ namespace ValleyTools
                 this.Helper.Input.Suppress(e.Button);
         }
 
-        private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
+        /// <summary>The side buttons, drawn with the game menu's frame so tooltips and other mods' controls end up above them.</summary>
+        private void DrawSideButtons(SpriteBatch b, GameMenu menu)
         {
             bool boards = this.Config.ShowBoardButtons;
             // the world map fills the whole screen, so the side buttons step aside there
-            if (Game1.activeClickableMenu is not GameMenu menu || menu.currentTab == GameMenu.mapTab || (!this.Config.ShowGameMenuButton && !boards))
+            if (!ReferenceEquals(Game1.activeClickableMenu, menu) || menu.currentTab == GameMenu.mapTab || (!this.Config.ShowGameMenuButton && !boards))
             {
                 MenuSidebar.Clear();
                 return;
             }
-            MenuSidebar.Draw(e.SpriteBatch, menu, this.Config.ShowGameMenuButton, boards, this.OpenMenu, $"Stardew G-Core ({this.Config.OpenMenuKey})");
-            menu.drawMouse(e.SpriteBatch);
+            MenuSidebar.Draw(b, menu, this.Config.ShowGameMenuButton, boards, this.OpenMenu, $"Stardew G-Core ({this.Config.OpenMenuKey})");
+        }
+
+        private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
+        {
+            if (Game1.activeClickableMenu is not GameMenu menu)
+                MenuSidebar.Clear();
+            else if (MenuSidebar.DrawTip(e.SpriteBatch))
+                menu.drawMouse(e.SpriteBatch);
         }
     }
 }

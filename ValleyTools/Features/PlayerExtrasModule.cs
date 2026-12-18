@@ -615,8 +615,8 @@ namespace ValleyTools.Features
                 Icon = "stashbutton",
             };
             yield return Slider(StashRadiusKey, "Stash radius", 1, 15, 5, v => $"{v} tiles",
-                "How far away a chest can be for the stash key.", "stash chest radius range distance", icon: "chest",
-                available: () => On(StashKey));
+                "How far away a chest can be for the stash key and the stash button.", "stash chest radius range distance", icon: "chest",
+                available: () => On(StashKey) || StashButtonOn);
             yield return new ActionsOption("tools.chests", "Chests",
                 new Act(() => "Find item", OpenChestFinder, () => Context.IsWorldReady, "bigSelect"),
                 new Act(() => "Sort chests here", SortChestsHere, () => Context.IsWorldReady, "Ship"))

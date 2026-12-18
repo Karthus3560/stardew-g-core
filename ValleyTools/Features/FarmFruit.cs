@@ -31,15 +31,16 @@ namespace ValleyTools.Features
 
         private void PatchFruit(Harmony harmony)
         {
-            this.TryPatch(FruitMax, () => harmony.Patch(
-                AccessTools.Method(typeof(FruitTree), nameof(FruitTree.TryAddFruit)),
-                transpiler: new HarmonyMethod(typeof(FarmModule), nameof(TryAddFruit_Transpiler))));
-            this.TryPatch(FruitMax + ".draw", () => harmony.Patch(
-                AccessTools.Method(typeof(FruitTree), nameof(FruitTree.draw), new[] { typeof(Microsoft.Xna.Framework.Graphics.SpriteBatch) }),
-                postfix: new HarmonyMethod(typeof(FarmModule), nameof(FruitTreeDraw_Postfix))));
-            this.TryPatch(FruitAllYear, () => harmony.Patch(
-                AccessTools.Method(typeof(FruitTree), nameof(FruitTree.IsInSeasonHere)),
-                postfix: new HarmonyMethod(typeof(FarmModule), nameof(IsInSeasonHere_Postfix))));
+            this.fruitHarmony = harmony;
+            this.TryPatch("farm.fruit", () =>
+            {
+                this.AddFruitHook(FruitMax, AccessTools.Method(typeof(FruitTree), nameof(FruitTree.TryAddFruit)), nameof(TryAddFruit_Transpiler), HarmonyPatchType.Transpiler);
+                this.AddFruitHook(FruitMax + ".draw", AccessTools.Method(typeof(FruitTree), nameof(FruitTree.draw), new[] { typeof(Microsoft.Xna.Framework.Graphics.SpriteBatch) }), nameof(FruitTreeDraw_Postfix), HarmonyPatchType.Postfix);
+                this.AddFruitHook(FruitAllYear, AccessTools.Method(typeof(FruitTree), nameof(FruitTree.IsInSeasonHere)), nameof(IsInSeasonHere_Postfix), HarmonyPatchType.Postfix);
+                this.AddFruitHook(FruitQuality, AccessTools.Method(typeof(FruitTree), nameof(FruitTree.TryAddFruit)), nameof(TryAddFruit_Postfix), HarmonyPatchType.Postfix);
+                this.PatchFruitPlanting();
+            });
+            this.SyncFruitHooks();
         }
 
         /// <summary>Replace the "fruit.Count &lt; 3" limit with the player's choice.</summary>
@@ -97,8 +98,8 @@ namespace ValleyTools.Features
         /// <summary>Morning work, host only: extra fruit, faster saplings, more cave spawns.</summary>
         private void FruitDayStarted()
         {
-            int perDay = Math.Clamp(Val(FruitPerDay, 1), 1, 12);
-            int growth = Math.Clamp(Val(FruitGrowth, 1), 1, 28);
+            int perDay = FruitOn ? Math.Clamp(Val(FruitPerDay, 1), 1, 12) : 1;
+            int growth = FruitOn ? Math.Clamp(Val(FruitGrowth, 1), 1, 28) : 1;
             if (perDay > 1 || growth > 1)
             {
                 Utility.ForEachLocation(location =>
@@ -176,19 +177,28 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> FruitRows()
         {
             yield return new HeaderOption("Fruit trees & cave");
-            yield return Slider(FruitMax, "Fruit a tree can hold", 1, 12, 3, v => v == 3 ? "3 (normal)" : v.ToString(),
+            yield return new ToggleOption(FruitOnKey, "Change fruit trees", () => FruitOn, v => Set(FruitOnKey, v))
+            {
+                Description = "One switch for every fruit tree row below. Off, G-Core doesn't touch fruit trees at all, so another fruit tree mod can have them to itself; each row keeps its setting for when you turn this back on. Plant in any season, the Grow buttons and the cave rows aren't part of it.",
+                Keywords = "fruit tree master off other mods compatibility disable",
+                HostOnly = true,
+                Icon = "fruitswitch",
+            };
+            foreach (var row in FruitPlantingRows())
+                yield return row;
+            yield return UnderFruit(Slider(FruitMax, "Fruit a tree can hold", 1, 12, 3, v => v == 3 ? "3 (normal)" : v.ToString(),
                 "How many fruit can wait on one fruit tree before you shake it. Every fruit shows on the branches, and shaking drops them all. Modded fruit trees count too.",
-                "fruit tree max fruit hold capacity limit modded", hostOnly: true, icon: "fruitmax", available: () => this.IsPatched(FruitMax));
-            yield return Slider(FruitPerDay, "New fruit each day", 1, 12, 1,
+                "fruit tree max fruit hold capacity limit modded", hostOnly: true, icon: "fruitmax"));
+            yield return UnderFruit(Slider(FruitPerDay, "New fruit each day", 1, 12, 1,
                 v => v == 1 ? "1 (normal)" : v > Math.Clamp(Val(FruitMax, 3), 1, 12) ? $"{v} (max {Math.Clamp(Val(FruitMax, 3), 1, 12)} held)" : v.ToString(),
                 "How many fruit each mature tree grows every morning while in season, up to what it can hold.",
-                "fruit tree per day daily more fruit modded", hostOnly: true, icon: "fruitdaily");
-            yield return Toggle(FruitAllYear, "Fruit in every season",
+                "fruit tree per day daily more fruit modded", hostOnly: true, icon: "fruitdaily"));
+            yield return UnderFruit(Toggle(FruitAllYear, "Fruit in every season",
                 "Mature fruit trees grow fruit in any season, winter too, wherever they're planted. Plant in any season (Crops) already does this for fruit trees too, so this row is for fruit trees alone.",
-                "fruit tree season winter all year round", hostOnly: true, icon: "fruityear", available: () => this.IsPatched(FruitAllYear) && !On(AnySeason));
-            yield return Slider(FruitGrowth, "Fruit sapling growth", 1, 28, 1, v => v == 1 ? "Normal" : v >= 28 ? "Next day" : $"x{v}",
+                "fruit tree season winter all year round", hostOnly: true, icon: "fruityear", available: () => !On(AnySeason)));
+            yield return UnderFruit(Slider(FruitGrowth, "Fruit sapling growth", 1, 28, 1, v => v == 1 ? "Normal" : v >= 28 ? "Next day" : $"x{v}",
                 "Fruit tree saplings grow this many days' worth each night, so they mature sooner (normal is 28 days). For full-grown trees at once, use the Grow buttons.",
-                "fruit tree sapling growth speed mature faster days", hostOnly: true, icon: "treegrowth");
+                "fruit tree sapling growth speed mature faster days", hostOnly: true, icon: "treegrowth"));
             yield return Slider(CaveExtra, "Extra cave fruit each day", 0, 30, 0, v => v == 0 ? "Off" : $"+{v}",
                 "This many more items appear on the farm cave floor every morning, with either cave: on top of what the bats bring, or as fruit in the mushroom cave too. Pick what they are below.",
                 "farm cave fruit bats extra spawn daily demetrius", hostOnly: true, icon: "cavefruit");

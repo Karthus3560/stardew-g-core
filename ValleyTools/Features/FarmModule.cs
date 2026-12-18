@@ -73,9 +73,6 @@ namespace ValleyTools.Features
                 harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetHarvestSpawnedObjectQuality)),
                     postfix: new HarmonyMethod(typeof(FarmModule), nameof(ForageQuality_Postfix)));
             });
-            this.TryPatch(FruitQuality, () => harmony.Patch(
-                AccessTools.Method(typeof(FruitTree), nameof(FruitTree.TryAddFruit)),
-                postfix: new HarmonyMethod(typeof(FarmModule), nameof(TryAddFruit_Postfix))));
             this.TryPatch(CraftFromChests, () => harmony.Patch(
                 AccessTools.Constructor(typeof(CraftingPage), new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(List<IInventory>) }),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(CraftingPage_Prefix))));
@@ -177,6 +174,7 @@ namespace ValleyTools.Features
         {
             if (ticks % 60 != 0)
                 return;
+            this.SyncFruitHooks();
             if (On(InstantTools))
                 FinishToolUpgrade(Game1.player);
             if (!Context.IsMainPlayer)
@@ -324,9 +322,9 @@ namespace ValleyTools.Features
             yield return Slider(Quality, "Better quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
                 "Harvested crops and picked-up forage are more likely to come out silver, gold or iridium. Never guaranteed: even the top step still gives plenty of normal items.",
                 "quality silver gold iridium star crops forage harvest", icon: "iridium", available: () => this.IsPatched(Quality));
-            yield return Slider(FruitQuality, "Fruit tree quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
+            yield return UnderFruit(Slider(FruitQuality, "Fruit tree quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
                 "New fruit on fruit trees gets extra chances to come out silver, gold or iridium, on top of the quality the tree's age already gives. Never guaranteed, like Better quality.",
-                "fruit tree quality silver gold iridium chance", hostOnly: true, icon: "fruitquality", available: () => this.IsPatched(FruitQuality));
+                "fruit tree quality silver gold iridium chance", hostOnly: true, icon: "fruitquality"));
 
             foreach (var row in this.FruitRows())
                 yield return row;

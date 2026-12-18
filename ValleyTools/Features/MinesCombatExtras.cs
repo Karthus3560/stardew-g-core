@@ -17,7 +17,7 @@ namespace ValleyTools.Features
 {
     /// <summary>Extra mine and combat cheats: x-ray rocks, elevator unlock, peaceful mines, auto-mine, life steal, attack aura,
     /// monster health bars and bigger damage numbers. No page of its own: the rows sit on Mines and Combat (see <see cref="MenuLayout"/>).</summary>
-    internal sealed class MinesCombatExtras : FeatureModule
+    internal sealed partial class MinesCombatExtras : FeatureModule
     {
         internal const string KeyXray = "mines.xray";
         internal const string KeyElevator = "mines.elevator";
@@ -78,6 +78,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.PatchWarrior(harmony);
             this.TryPatch(LifeStealPatch, () => harmony.Patch(
                 AccessTools.Method(typeof(GameLocation), nameof(GameLocation.damageMonster), new[] { typeof(Rectangle), typeof(int), typeof(int), typeof(bool), typeof(float), typeof(int), typeof(float), typeof(float), typeof(bool), typeof(Farmer), typeof(bool) }),
                 prefix: new HarmonyMethod(typeof(MinesCombatExtras), nameof(DamageMonster_Prefix)),
@@ -394,6 +395,7 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "minefloor",
             };
+            yield return WarriorRow();
             yield return Toggle(KeyPeaceful, "Peaceful mines",
                 "No monsters in the Mines, Skull Cavern and Volcano. Floors that open only when every monster is dead keep theirs, and monsters you spawn from the Monsters page stay.",
                 "peaceful no monsters safe calm remove", hostOnly: true, icon: "peacefulmines");

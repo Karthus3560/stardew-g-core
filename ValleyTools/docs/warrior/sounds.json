@@ -1,0 +1,48 @@
+{
+ "note": "The Junimo way: no footsteps, no working sounds, text is silent apart from the talk syllables. One voice timer for it: 400 ticks (about 7 s) between voice or laugh; shing at most once per 720 ticks (12 s); the horn only on departure.",
+ "voiceGapTicks": 400,
+ "accentGapTicks": 720,
+ "talk": {
+  "syllablesFrom": 4,
+  "syllablesTo": 7,
+  "gapMs": 95,
+  "spreadSemitones": 2
+ },
+ "files": {
+  "voice": {
+   "file": "voice.ogg",
+   "seconds": 0.25,
+   "for": "Its call, in place of a Junimo meep: when it notices the player, and with the salute."
+  },
+  "blip": {
+   "file": "blip.ogg",
+   "seconds": 0.08,
+   "for": "One syllable; a few in a row while its speech shows (4 to 7, about 95 ms apart, pitch spread 2 semitones)."
+  },
+  "laugh": {
+   "file": "laugh.ogg",
+   "seconds": 0.75,
+   "for": "With the laugh pose, for the friendly insults."
+  },
+  "shing": {
+   "file": "shing.ogg",
+   "seconds": 0.62,
+   "for": "With fidget1 (polishing), on the frame where the blade glints."
+  },
+  "cast": {
+   "file": "cast.ogg",
+   "seconds": 0.86,
+   "for": "The spell: start it with the cast pose. The cry peaks about 0.25 s in; the pose's castHit step is about 0.8 s in, so start the sound about 0.5 s after the pose starts, or at the start if you prefer the cry to lead."
+  },
+  "horn": {
+   "file": "horn.ogg",
+   "seconds": 1.55,
+   "for": "Optional, older departure sound: a drum and a two-note war horn."
+  },
+  "drum": {
+   "file": "drum.ogg",
+   "seconds": 0.75,
+   "for": "Optional: three drum beats."
+  }
+ }
+}

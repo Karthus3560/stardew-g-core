@@ -16,7 +16,7 @@ namespace ValleyTools.Features
 {
     /// <summary>Small chores done for you: no energy for tool swings that change nothing, gates that open as you walk up,
     /// animal doors that open in the morning and close once everyone is home. No page of its own (see <see cref="MenuLayout"/>).</summary>
-    internal sealed class ChoresModule : FeatureModule
+    internal sealed partial class ChoresModule : FeatureModule
     {
         internal const string FreeMiss = "tools.freemiss";
         internal const string AutoGates = "farm.autogates";
@@ -38,6 +38,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.PatchStamina(harmony);
             this.TryPatch(FreeMiss, () =>
             {
                 foreach (var type in new[] { typeof(Hoe), typeof(Pickaxe), typeof(Axe), typeof(WateringCan) })
@@ -297,6 +298,7 @@ namespace ValleyTools.Features
 
         public override IEnumerable<MenuOption> Build()
         {
+            yield return StaminaRow();
             yield return Toggle(FreeMiss, "No energy for wasted swings", "Hoe, pickaxe, axe and watering can cost no energy when the swing changes nothing: hitting empty ground with the pickaxe or axe, hoeing tilled soil, watering soil that's already wet.",
                 "energy stamina tool miss swing watering wet empty free", icon: "freemiss", available: () => this.IsPatched(FreeMiss));
             yield return Toggle(AutoGates, "Auto gates", "Gates open as you walk up to them and close behind you once you've passed, unless an animal or someone is standing in the gateway.",

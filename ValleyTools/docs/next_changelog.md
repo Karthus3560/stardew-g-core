@@ -1,3 +1,29 @@
+# G-Core 1.8.0 (from Nexus comments)
+
+Tested in game on the test save with Better Inventory 1.0.3, single player. Not tested: co-op, the energy cost of the fishing rod, the Start over button, controller.
+
+## Fixed
+- Fixed: the buttons beside the game menu, the stash button and the backpack row arrows no longer cover tooltips or other mods' controls. They're drawn under them now, and a click another mod already used is left alone.
+- Fixed: the backpack row arrows hide when Extra backpack rows is off. They only stay while items still sit in rows G-Core added, so nothing gets stranded. Rows added by another mod are left to that mod.
+- Fixed: turning Sell price (or another item note) off now works right away. Items you had already pointed at that day kept showing the old note.
+- Fixed: settings going back to default after an update that replaces the mod folder. G-Core now keeps a copy outside the folder and puts it back at the next start. The first update to this version can't bring back settings that were already lost.
+- Fixed: the item notes card covering the item's tooltip.
+
+## New
+- **Card position** (Info & View > Item notes): which side of the tooltip the notes card goes on, or a screen corner. It avoids tooltips wherever you put it.
+- **Change fruit trees** (Farm > Fruit trees & cave): one switch for all of G-Core's fruit tree rows. Off, G-Core leaves fruit trees to the game and your other mods.
+- **Plant fruit trees anywhere** (Farm > Fruit trees & cave): indoors, town, beach, desert. Host only.
+- **Fruit trees need no clear space** (Farm > Fruit trees & cave): rocks, objects or crops around a sapling no longer stop it. Host only.
+- **Giant crop chance** (Farm) can now be set to Never.
+- **Tool energy cost** (Tools & Reach > Convenience): from free to x10.
+- **Skull Cavern warrior** (Mines > Floor jump): Sir Shallot, an Onionling warrior, stands by the Skull Cavern's door, with his own drawings, portraits, sounds and lines. Open the door and reach floor 10, then talk to him: he opens a floor book with every tenth floor, 300 floors to a page, and sends you down with a spell. Each tenth floor you reach becomes a stop. Before that he just teases you. He leaves while an event plays. Off by default.
+- **Keep settings when updating** and **All settings: Start over** (Settings > Reset).
+
+# Shipped in 1.7.0 but missing from its changelog
+
+## New
+- **Modded weather now** (Time > Weather & luck, under Rain dance): with Weather Wonders, or any weather pack built on Cloudy Skies, installed, start its weathers right now: heat wave, mist, blizzard, hailstorm, deluge, blood moon, blue moon and the rest. Rainy ones water your crops. Moon weathers show from the evening; blood moon monsters only come when it's picked as tomorrow's weather. The row only shows when such a pack is installed. Host only.
+
 # G-Core 1.6.1 (from Nexus feedback)
 
 ## Fixed

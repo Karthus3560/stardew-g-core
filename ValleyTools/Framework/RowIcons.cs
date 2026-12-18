@@ -55,7 +55,7 @@ namespace ValleyTools.Framework
             ["farm.build"] = "finishbuild",
             ["farm.chest"] = "harvestchest",
             ["farm.fences"] = "fence",
-            ["farm.giantchance"] = "giantcrop",
+            ["farm.giantchance"] = "giantchance",
             ["farm.grow.everywhere"] = "growworld",
             ["farm.grow.radius"] = "growradius",
             ["farm.grow.trees"] = "growtree",
@@ -233,6 +233,7 @@ namespace ValleyTools.Framework
             ["settings.lastpage"] = "pin",
             ["settings.theme"] = "recipebook",
             ["settings.animations"] = "scroll",
+            ["settings.defaults"] = "startover",
             ["settings.reset"] = "recycle",
             ["settings.preset.new"] = "chest",
 

@@ -1,0 +1,96 @@
+{
+ "locked": [
+  "No key, no cavern. Get your ass together, get the Skull Key, and then we'll talk.",
+  "The door's locked, big one. The Skull Key is at the bottom of the mines, floor 120. Off you go.",
+  "You want down there? You can't even get in the front door. Floor 120 of the mines. Bring back the Skull Key.",
+  "I guard the way down. You haven't even found the way in. Mines, floor 120, Skull Key. Hop to it.",
+  "Come back when that door is open. I don't escort tourists.",
+  "Lost? The mines are back in the valley. Reach the bottom, grab the Skull Key, then come see me.",
+  "I've seen slimes with more of a plan than you. Step one: the Skull Key. It's on floor 120 of the mines.",
+  "Still locked? I'm three apples tall and I got in. Go get the Skull Key.",
+  "Nice boots. Shame they've never touched floor 120. That's where the Skull Key is."
+ ],
+ "weak": [
+  "You want a lift? You haven't even reached floor 10. Fight your way down first, hero.",
+  "Floor 10. That's all I ask. My grandmother's a turnip and she could do it.",
+  "I don't carry anyone who hasn't bled a little. Reach floor 10 on your own legs.",
+  "Ha! Look at that clean sword. Go get it dirty. Ten floors, then we talk.",
+  "No shortcuts for beginners. Get down to floor 10 the hard way and I'll take it from there.",
+  "You've barely scratched the place. Go on. The serpents won't bite. Much.",
+  "Earn it. Ten floors down, in one piece, and I'm all yours.",
+  "I've had naps longer than your deepest run. Floor 10, big one. Go.",
+  "The cavern hasn't even learned your name yet. Go introduce yourself. Floor 10."
+ ],
+ "ready": [
+  "There's my fighter. How deep today?",
+  "Back for more? Good. Pick your floor.",
+  "Blade's sharp, lamp's lit. Where to?",
+  "Ha! Still alive. I had a bet going. Pick a floor.",
+  "The cavern's been asking about you. How far down?",
+  "Name the floor. I'll get you there, you do the rest.",
+  "Ready when you are, big one. Open the book.",
+  "You fought for every one of those floors. Choose.",
+  "Skip the stairs, keep the glory. Where are we going?"
+ ],
+ "deep100": [
+  "A hundred floors down and still walking. I'd salute, but my arm's busy.",
+  "Floor 100 and beyond. The mummies know you by name now.",
+  "You've gone deeper than most ever will. Don't let it go to your head. Where to?"
+ ],
+ "deep300": [
+  "Three hundred floors. I take back every joke. Most of them.",
+  "At this depth the cavern should be afraid of you. Pick a floor, legend.",
+  "Past 300? Yoba's beard. One day you'll have to carry me down."
+ ],
+ "depart": [
+  "Down you go. Give them hell!",
+  "Hold on to your hat! And your lunch!",
+  "Make it count. And bring me back something shiny.",
+  "Go on, then. Try not to die, it's a long walk back.",
+  "For the valley! ...and the iridium.",
+  "Swing first, ask later!",
+  "See you at the bottom. Kidding. There isn't one.",
+  "Watch for the serpents. Off you go!",
+  "Eat something before you faint. Now go!",
+  "Keep your arms and legs inside the magic!",
+  "I've only lost two people doing this. Three, tops.",
+  "Shallot Airlines. Please don't tip the pilot. Actually, do.",
+  "If you meet a mummy, tell her she still owes me money.",
+  "I believe in you, big one! Mostly!",
+  "Don't scream. It tickles the spell.",
+  "You've got this. And if you don't, I get your hat.",
+  "Wheee! ...I mean, go forth, brave warrior.",
+  "Go be a legend. I'll be here, being cute.",
+  "Say hi to the slimes. They never write.",
+  "This part itches. Totally normal.",
+  "You're my favourite customer. You're also my only one.",
+  "I'd come too, but somebody has to guard this lamp.",
+  "Look at you, all grown up and off to fight monsters.",
+  "Proud of you, big one. Now get out of my cave!",
+  "Bend your knees when you land. I always forget to say that.",
+  "Come back with a story. A good one. With explosions.",
+  "One brave fool, coming right down!",
+  "Last one down is a rotten onion!",
+  "Was it left then right, or right then left? Oh well!",
+  "If you see my other sword down there, it's mine."
+ ],
+ "departhurt": [
+  "You're bleeding on my floor. Eat something, hero!",
+  "Half dead already? That's the spirit! Drink something!",
+  "You look terrible. Beautifully terrible. Go!"
+ ],
+ "departlate": [
+  "It's past your bedtime, big one. Mine too. Go!",
+  "A night raid! I like your style.",
+  "Watch the clock down there. You pass out, you pay."
+ ],
+ "departlucky": [
+  "I smell luck on you today. Or onions. Go!",
+  "The spirits are smiling. Go rob the place!"
+ ],
+ "departdeep": [
+  "That deep? Take my blessing. And a sandwich.",
+  "Even I don't nap down there. Go get them, legend!",
+  "They tell scary stories about YOU down there."
+ ]
+}

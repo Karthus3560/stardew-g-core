@@ -62,6 +62,7 @@ namespace ValleyTools.Features
                 prefix: new HarmonyMethod(typeof(FarmExtrasModule), nameof(AutoHarvestCrop_Prefix))));
             this.TryPatch(GiantChance, () => harmony.Patch(
                 AccessTools.Method(typeof(Crop), nameof(Crop.TryGrowGiantCrop)),
+                prefix: new HarmonyMethod(typeof(FarmExtrasModule), nameof(TryGrowGiantCrop_Prefix)),
                 postfix: new HarmonyMethod(typeof(FarmExtrasModule), nameof(TryGrowGiantCrop_Postfix))));
             this.TryPatch(Fences, () => harmony.Patch(
                 AccessTools.Method(typeof(Fence), nameof(Fence.minutesElapsed)),
@@ -153,6 +154,15 @@ namespace ValleyTools.Features
         }
 
         private static bool inGiantRetry;
+
+        /// <summary>Set to Never (-1), the nightly roll is skipped, so crops never merge.</summary>
+        private static bool TryGrowGiantCrop_Prefix(bool checkPreconditions, ref bool __result)
+        {
+            if (!checkPreconditions || Val(GiantChance) >= 0 || !Context.IsMainPlayer)
+                return true;
+            __result = false;
+            return false;
+        }
 
         private static void TryGrowGiantCrop_Postfix(Crop __instance, bool checkPreconditions, Random? random, ref bool __result)
         {
@@ -558,9 +568,9 @@ namespace ValleyTools.Features
         {
             yield return Toggle(Replant, "Auto-replant", "When you harvest a crop that doesn't regrow (by hand, scythe, Junimos or auto-harvest), the same seed is planted again in that spot, for free. Not when the crop is out of season there.",
                 "replant plant seed again harvest automatic", hostOnly: true, icon: "replant", available: () => this.IsPatched(Replant));
-            yield return Slider(GiantChance, "Giant crop chance", 0, GiantPercents.Length - 1, 0, v => v <= 0 ? "Normal" : $"+{GiantPercents[Math.Clamp(v, 0, GiantPercents.Length - 1)]}%",
-                "Extra chance each night for a full-grown 3x3 patch of cauliflower, melon, pumpkin (or other giant-crop plants) to merge into a giant crop.",
-                "giant crop cauliflower melon pumpkin powdermelon chance", hostOnly: true, icon: "item:(O)276", available: () => this.IsPatched(GiantChance));
+            yield return Slider(GiantChance, "Giant crop chance", -1, GiantPercents.Length - 1, 0, v => v < 0 ? "Never (0%)" : v == 0 ? "Normal" : $"+{GiantPercents[Math.Clamp(v, 0, GiantPercents.Length - 1)]}%",
+                "Extra chance each night for a full-grown 3x3 patch of cauliflower, melon, pumpkin (or other giant-crop plants) to merge into a giant crop. Never: they don't merge at all.",
+                "giant crop cauliflower melon pumpkin powdermelon chance never zero off", hostOnly: true, icon: "giantchance", available: () => this.IsPatched(GiantChance));
             yield return Toggle(AutoWater, "Auto-water every morning", "Every morning all tilled soil with a crop is watered, in every location, garden pots too. Other ways: Watering aura (Tools & Reach) waters as you walk; Onionlings can water their work area.",
                 "water watering can sprinkler morning automatic pots", hostOnly: true, icon: "item:(T)WateringCan");
             yield return Toggle(Ranges, "Range overlay", "While you hold a sprinkler, scarecrow, bee house, mushroom log or bomb, or point at a placed one or a Junimo hut, the tiles it reaches light up in its own colour. When you hold one, the ones already placed show too (or hold Ctrl while pointing at one), and tiles two of them would cover turn red with a little x. Includes Bigger sprinklers and nozzles.",

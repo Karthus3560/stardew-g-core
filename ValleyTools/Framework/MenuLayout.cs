@@ -42,6 +42,7 @@ namespace ValleyTools.Framework
         private static readonly Move[] Moves =
         {
             // Time & Weather: weather now and luck join the weather plan
+            new("specials", "specials.raindance.modded", "time", "Weather & luck", Top: true), // first: the rain dance row then goes above it
             new("specials", "specials.raindance", "time", "Weather & luck", Top: true),
             new("specials", "specials.luckyday", "time", "Weather & luck"),
 
@@ -128,6 +129,7 @@ namespace ValleyTools.Framework
             new("farmextras", "animals.births", "animals", "Herd"),
 
             // small chores (page-less ChoresModule)
+            new("chores", "tools.stamina", "tools", "Convenience"),
             new("chores", "tools.freemiss", "tools", "Convenience"),
             new("chores", "farm.autogates", "farm", "Buildings"),
             new("chores", "animals.autodoors", "animals", "Herd"),
@@ -136,6 +138,7 @@ namespace ValleyTools.Framework
             new("minescombat", "mines.xray", "mines", "Digging & loot"),
             new("minescombat", "mines.automine", "mines", "Digging & loot"),
             new("minescombat", "mines.elevator", "mines", "Floor jump"),
+            new("minescombat", "mines.skullwarrior", "mines", "Floor jump"),
             new("minescombat", "mines.peaceful", "monsters", "Spawning"),
             new("minescombat", "combat.lifesteal", "combat", "Damage"),
             new("minescombat", "combat.aura", "combat", "Damage"),
@@ -151,6 +154,7 @@ namespace ValleyTools.Framework
             new("restjump", "move.doublejump", "movement", "Quick travel"),
             new("restjump", "move.glide", "movement", "Quick travel"),
             new("playerextras", "tools.stash", "tools", "Chests"),
+            new("playerextras", "tools.stashbutton", "tools", "Chests"),
             new("playerextras", "tools.stashradius", "tools", "Chests"),
             new("playerextras", "tools.chests", "tools", "Chests"),
             new("playerextras", "friends.romancepick", "friends", "Romance", Before: "Per villager"),

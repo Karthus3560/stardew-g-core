@@ -46,7 +46,7 @@ namespace ValleyTools.Framework
 
         public static void Draw(SpriteBatch b, GameMenu menu, bool gcore, bool boards, Action openGCore, string gcoreTip)
         {
-            laidOut.Clear();
+            Clear();
             // only beside the game's own pages: a mod's settings page or a sub-menu can be wider than the frame and would sit under the buttons
             var page = menu.GetCurrentPage();
             if (page == null || menu.GetChildMenu() != null || page.GetChildMenu() != null || page.GetType().Assembly != typeof(GameMenu).Assembly)
@@ -64,7 +64,6 @@ namespace ValleyTools.Framework
             }
             int y = menu.yPositionOnScreen + 96;
             int mx = Game1.getMouseX(true), my = Game1.getMouseY(true);
-            string? tip = null;
 
             foreach (var button in Buttons(gcore, boards, openGCore, gcoreTip))
             {
@@ -77,11 +76,20 @@ namespace ValleyTools.Framework
                 string icon = ModEntry.Instance.Icons.ContainsKey(button.Icon) ? button.Icon : button.Fallback;
                 Ui.IconAt(b, icon, r.X + 7 + nudge, r.Y + 7, size - 14);
                 if (hover)
-                    tip = button.Tip;
+                    hoverTip = button.Tip;
                 y += size + gap;
             }
-            if (tip != null)
-                IClickableMenu.drawHoverText(b, tip, Game1.smallFont);
+        }
+
+        private static string? hoverTip;
+
+        /// <summary>The hovered button's name, drawn after the whole menu. Returns whether one was drawn.</summary>
+        public static bool DrawTip(SpriteBatch b)
+        {
+            if (hoverTip == null)
+                return false;
+            IClickableMenu.drawHoverText(b, hoverTip, Game1.smallFont);
+            return true;
         }
 
         /// <summary>A click on one of the buttons: runs it and says so.</summary>
@@ -98,6 +106,10 @@ namespace ValleyTools.Framework
             return false;
         }
 
-        public static void Clear() => laidOut.Clear();
+        public static void Clear()
+        {
+            laidOut.Clear();
+            hoverTip = null;
+        }
     }
 }
