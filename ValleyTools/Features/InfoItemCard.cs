@@ -30,9 +30,10 @@ namespace ValleyTools.Features
         private static bool MarkSeed => Val(KeyMarkSeed, 1) != 0;
         private static bool MarkMuseum => Val(KeyMarkMuseum, 1) != 0;
         private static bool MarkShip => Val(KeyMarkShip, 1) != 0;
-        private static bool AnyMarkOn => MarkPrice || MarkSeed || MarkMuseum || MarkShip || On(KeyBundles);
+        private static bool AnyMarkOn => HoverOn && (MarkPrice || MarkSeed || MarkMuseum || MarkShip || On(KeyBundles) || MarkArtisan);
 
-        private sealed record CardLine(string Icon, string Text, Color Color);
+        /// <summary>A card line; <paramref name="ItemIcon"/> draws that item's own sprite in place of the icon (a machine).</summary>
+        private sealed record CardLine(string Icon, string Text, Color Color, string? ItemIcon = null);
 
         /// <summary>Lines per item (id, quality, stack, where), so the work runs once per hovered item.</summary>
         private readonly Dictionary<string, List<CardLine>> cardCache = new();
@@ -121,7 +122,7 @@ namespace ValleyTools.Features
                 if (each > 0)
                 {
                     string text = item.Stack > 1 ? $"Sells for {each:N0}g  ({each * item.Stack:N0}g for {item.Stack})" : $"Sells for {each:N0}g";
-                    lines.Add(new CardLine("sellprice", text, PriceColor));
+                    lines.Add(new CardLine(IconOr("itemprice", "sellprice"), text, PriceColor));
                 }
             }
 
@@ -142,6 +143,9 @@ namespace ValleyTools.Features
 
             if (MarkShip && obj != null && obj.countsForShippedCollection() && !Game1.player.basicShipped.ContainsKey(obj.ItemId))
                 lines.Add(new CardLine("shipmark", "Never shipped (counts for the collection)", ShipColor));
+
+            if (MarkArtisan)
+                lines.AddRange(ArtisanLines(item));
 
             return lines;
         }
@@ -180,15 +184,30 @@ namespace ValleyTools.Features
             if (y < 0)
             {
                 // no room above (toolbar at the top): beside the cursor on the left, clear of the game's tooltip on the right
-                x = Math.Max(0, mx - width - 16);
+                x = mx - width - 16;
                 y = Math.Clamp(my, 0, Math.Max(0, Game1.uiViewport.Height - height));
+                if (x < 0)
+                {
+                    // no room on the left either (a wide card near the screen's left edge): down at the bottom of the screen,
+                    // clear of the game's tooltip, which opens downward from the toolbar
+                    x = Math.Clamp(mx - width / 2, 0, Math.Max(0, Game1.uiViewport.Width - width));
+                    y = Math.Max(my + 48, Game1.uiViewport.Height - height - 16);
+                }
             }
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), x, y, width, height, Color.White, 1f, drawShadow: true);
 
             int ly = y + pad;
             foreach (var line in lines)
             {
-                if (Mod.Icons.ContainsKey(line.Icon))
+                if (line.ItemIcon != null && ItemRegistry.GetData(line.ItemIcon) is { } data)
+                {
+                    // the item's own sprite, fitted into the icon square (machines are twice as tall as wide)
+                    var src = data.GetSourceRect();
+                    float scale = Math.Min(icon / (float)src.Width, icon / (float)src.Height);
+                    int w = (int)(src.Width * scale), h = (int)(src.Height * scale);
+                    b.Draw(data.GetTexture(), new Rectangle(x + pad + (icon - w) / 2, ly + (lineH - 4 - h) / 2, w, h), src, Color.White);
+                }
+                else if (Mod.Icons.ContainsKey(line.Icon))
                     Ui.IconAt(b, line.Icon, x + pad, ly + (lineH - 4 - icon) / 2, icon);
                 Vector2 size = font.MeasureString(line.Text);
                 Utility.drawTextWithShadow(b, line.Text, font, new Vector2(x + pad + icon + gap, ly + (lineH - 4 - size.Y) / 2 + 2), Color.Lerp(line.Color, Game1.textColor, 0.35f));
@@ -200,7 +219,7 @@ namespace ValleyTools.Features
         {
             yield return new HeaderOption("Item notes");
             yield return RowToggle(KeyMarkPrice, "Sell price", "Point at an item in your toolbar, inventory or a chest: a small note above it says what it sells for, and what the whole stack is worth. Your professions are counted.",
-                "sell price value stack gold money hover item inventory", IconOr("sellprice", "goldtouch"));
+                "sell price value stack gold money hover item inventory", IconOr("itemprice", "sellprice"));
             yield return RowToggle(KeyMarkSeed, "Harvest price on seeds", "Seeds and saplings say what their crop or fruit sells for, and how often it regrows. Works in shops too, so you can pick the best seed.",
                 "seed sapling harvest crop price shop pierre regrow", IconOr("seedprice", "seedbag"));
             yield return RowToggle(KeyMarkMuseum, "Museum wants this", "Items the museum still needs say so, so you don't sell an artifact or mineral before donating it.",
@@ -209,6 +228,7 @@ namespace ValleyTools.Features
                 "ship shipped collection shipping bin never", IconOr("shipmark", "chest"));
             yield return RowToggleOff(KeyBundles, "Bundle hints", "If an unfinished Community Center bundle still needs the item, the card names the bundle.",
                 "bundle community center needed hover inventory chest", IconOr("bundle", "basket"));
+            yield return ArtisanRow();
         }
     }
 }

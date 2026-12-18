@@ -127,4 +127,22 @@ Tags added 16 Dec: Overhaul, Visual Effects/Particles, Water, Weather, Foliage (
 - **ravenlovespasta, 17 Dec 8:33AM (comment-181909887):** drag-and-drop to reorder Favourites (e.g. starred Beach before own farm, has to un-star/re-star). Type: feature.
 - **Bajaman123, 16 Dec 10:52PM (comment-181883886):** Auto pet & collect (Animals tab) also harvests some crops; plays SVE Frontier Farm, wants crops/trees on one map and animal produce on the other. Ideas: Silo capacity option; auto pet separate from auto collect; auto feed animals. Minor bug: Calendar and Board side buttons sometimes overlap the vanilla menu, especially with the in-game mod settings open. Type: bug + features.
 
-Status: forwarded to gcore-fixes 17 Dec. Upload + replies once fixed and tested.
+Status: DONE 17 Dec. 1.6.1 uploaded as the main file (1.6.0 archived, mod version 1.6.1, 8-line changelog). Replies posted: ziva002 comment-181941723 (fade fix + thanks), ravenlovespasta comment-181941747 (favourites drag), Bajaman123 comment-181941765 (all 6 items with menu paths). Not tested in game by gcore-fixes: Auto feed, Silo capacity, animal chest routing (no animals on the test save), GMCM page beside the menu, multiplayer.
+
+- 17 Dec: new description saved on Nexus after push 6adc672 (from docs/nexus/description.bbcode, plus a "New in 1.6.1" line, handbook 80 pages, updated Animals line). All 76 GitHub Pages images load on the live page.
+- 17 Dec: the 1.6.1 changelog had not saved during the upload (script-set text). Re-added via Files > 1.6.1 > More actions > Add changelog, typed in. Changelogs tab now shows 1.6.1 and 1.6.0.
+
+## 17 Dec Onionlings teaser
+- POSTED with user OK: new comment 181949907 on the Posts tab ("Sneak peek ... meet the Onionlings!"), with the looping GIF.
+- GIF added to the mod's image gallery (staticdelivery .../56699-1797540710-2000064161.gif), no title, last in the gallery.
+- Name: Gnions renamed to "Onionlings" at the user's request; gcore-fixes has done the rename in the mod (not committed or released yet).
+
+## 18 Dec check (summary sent to gcore-fixes)
+- ravenlovespasta, 18 Dec 4:42AM, comment 181963056: thanks; FEATURE: artisan preview in item hover tooltip (Keg/Jar/Dehydrator output + sell price, like UI Info Suite 2 Alternative). Not replied yet; draft on request.
+- Bugs tab: 0. No Onionlings comments from players. No separate Onionlings mod page (none of ours, 0 Nexus search results).
+- DRAFT reply to 181963056 sent to coordinator for user OK (not posted): thanks; artisan preview coming in next update (opt-in, stays out of the way with UI Info Suite 2); points to the Player Handbook (PDF) in Optional files.
+
+## 18 Dec G-Core 1.7.0 upload
+- Uploaded with user OK: release/StardewGCore 1.7.0.zip as update of the main file; 1.6.1 archived; mod version 1.7.0.
+- Changelog (14 lines) added via More actions > Add changelog; menu now shows Edit changelog. Public Files tab shows Version 1.7.0.
+- Onionlings standalone told: minimum G-Core for its warning is 1.7.0.

@@ -8,6 +8,28 @@
 - Carry storage (half your backpack, Victor double) and the Guild's take-out storage.
 - In the mines and the volcano helpers work the whole level; they never walk through walls or trample rocks.
 
+## 1.7.0 (G-Core)
+**New**
+- **Onionling crew:** the Junimo crew is now the Onionlings, little spring-onion helpers with their own sprites, tools and work poses. The colour setting tints only their leaves.
+- **Onionlings walk around things:** they path around buildings, fences, bushes, furniture and water instead of walking through them, and hop over when there's no way on foot.
+- **Onionlings have moods:** they wave, laugh, dance, sneeze, look proud or puzzled depending on what's going on, and sit or nap when you stand still. Purely visual.
+- **Onionlings are drawn in the world:** they stand behind trees, bushes and buildings like everything else, instead of on top of them.
+- **Works with the Onionlings mod:** with the standalone Onionlings mod installed, G-Core's own crew switches off and the Onionlings tab takes its place, so there's no second crew.
+- **Favourites: Edit order:** an Edit order button on the Favourites page. Drag the rows into a new order (the list scrolls near its edges), or click to pick up and click to drop. Controller: A picks up, d-pad or stick moves, A drops, B cancels. Keyboard: Enter and the arrow keys.
+- **Machine products in item notes** (Info > Item notes, off by default): point at an item to see what each machine makes from it and what that sells for, best first, modded machines included. Hidden automatically when UI Info Suite 2 is installed.
+- **Hover notes master switch** (Info > Look closer, on by default): one switch hides every hover note and the item notes card at once; the rows under it keep their own settings.
+- **Reset map features is now a full section** (Tools & Reach > Reset map features): tick what to touch (grown trees, saplings, bushes, grass, weeds, stones, twigs, forage, stumps, large logs, boulders, and clear-only paths, fences, crops and tilled soil), then Reset, Clear or Fill gaps, on this map or every outdoor map. "Leave the farm alone" is on by default. Nothing is placed over buildings, furniture, objects or paths. Host only, asks first.
+- **New icons** for Machine products, the item notes' Sell price and Hover notes; Machine info and Every machine finishes instantly no longer share the keg icon.
+
+**Changed**
+- Dragging shortcuts along the favourites strip (added in 1.6.1) is replaced by Edit order on the Favourites page. A click on a shortcut still opens it.
+- The Favourites page no longer shows the favourites strip above its own list. Every other page still has it.
+
+**Fixed**
+- One-hit destroy, Chain chop and Ignore tool level only work on tools you're holding, so a helper mod's tools (like the Onionlings mod's crew) no longer get them. G-Core's own crew still follows its "share my powers" setting.
+- The item notes card no longer covers the game's own tooltip near the left edge of the screen when the toolbar is at the top.
+- Classic look: rows near the bottom of a long list no longer appear to be missing (a short note row used to drop into the gap above).
+
 ## 1.6.1 (G-Core)
 **Fixed**
 - Fixed: "Map fades" set to Fast or Very fast left the screen black after changing maps.

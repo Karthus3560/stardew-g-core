@@ -532,7 +532,7 @@ namespace ValleyTools.Features
 
             yield return new HeaderOption("Auras");
             yield return new SliderOption("reach.wateraura", "Watering aura", 0, 10, () => S.WaterAura, v => S.WaterAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
-            { Description = "Tilled soil around you gets watered as you walk. Other ways: Auto-water every morning (Farm), Junimos water crops (Junimos), bigger sprinklers (Farm).", Keywords = "water crops" };
+            { Description = "Tilled soil around you gets watered as you walk. Other ways: Auto-water every morning (Farm), Onionlings water crops (Onionlings), bigger sprinklers (Farm).", Keywords = "water crops" };
             yield return new SliderOption("reach.growaura", "Growth aura", 0, 10, () => S.GrowthAura, v => S.GrowthAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
             { Description = "Crops around you grow one day every 2 seconds while you stand near them.", Keywords = "grow crops fast" };
 

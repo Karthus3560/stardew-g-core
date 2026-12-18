@@ -235,7 +235,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("All machines");
             yield return Toggle(AllKey, "Every machine finishes instantly",
                 "Kegs, furnaces, casks and every other machine (modded too) are ready to collect right after you load them. To pick only some machines, leave this off and switch them on one by one below.",
-                "keg furnace cask preserves jar artisan instant all machines", hostOnly: true, icon: "keg");
+                "keg furnace cask preserves jar artisan instant all machines", hostOnly: true, icon: "instantmachines");
             yield return Slider(AuraKey, "Machine aura", 0, 10, 0, v => v == 0 ? "Off" : $"{v} tile radius",
                 "Machines near you finish as you walk past them, like the growth aura for crops.",
                 "aura nearby radius walk machines instant", hostOnly: true, icon: "machineaura");

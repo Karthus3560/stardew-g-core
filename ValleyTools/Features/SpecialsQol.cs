@@ -505,53 +505,6 @@ namespace ValleyTools.Features
             }, 150);
         }
 
-        private static void AskResetMap()
-        {
-            GameLocation location = Game1.currentLocation;
-            Game1.exitActiveMenu();
-            DelayedAction.functionAfterDelay(() =>
-            {
-                // the game's confirmation box doesn't wrap: break the text into lines first, or a long message runs off screen
-                string text = location.DisplayName + ": " + Tr.T("Reset this map's natural features? Trees (also ones you planted), bushes, grass, weeds and stones here are removed, then the map file puts its own back. Paths and floors you placed where the map has trees may be covered. This can't be undone.");
-                int wrap = Math.Min(900, Game1.uiViewport.Width - 160);
-                Game1.activeClickableMenu = new ConfirmationDialog(Game1.parseText(text, Game1.dialogueFont, wrap), _ => ResetMap(location));
-            }, 150);
-        }
-
-        /// <summary>Take away this map's trees, bushes, grass and debris and let the map file place them again, for maps an update changed.</summary>
-        private static void ResetMap(GameLocation location)
-        {
-            Game1.exitActiveMenu();
-            int removed = 0;
-            foreach (var pair in location.terrainFeatures.Pairs.ToList())
-            {
-                if (pair.Value is Tree or Grass or Bush)
-                {
-                    location.terrainFeatures.Remove(pair.Key);
-                    removed++;
-                }
-            }
-            removed += location.largeTerrainFeatures.RemoveWhere(f => f is Bush bush && bush.size.Value != Bush.greenTeaBush);
-            foreach (var pair in location.objects.Pairs.ToList())
-            {
-                SObject obj = pair.Value;
-                if (obj.IsWeeds() || obj.IsBreakableStone() || obj.IsTwig() || (obj.IsSpawnedObject && obj.isForage()))
-                {
-                    location.objects.Remove(pair.Key);
-                    removed++;
-                }
-            }
-            try
-            {
-                location.loadObjects();
-            }
-            catch (Exception ex)
-            {
-                Monitor.Log($"Reset map features on {location.NameOrUniqueName}: the map could not place everything back ({ex.Message}).", LogLevel.Warn);
-            }
-            FarmActions.Notify(location.DisplayName + ": " + Tr.T("map reset. Things removed:") + " " + removed);
-        }
-
         /************ menu rows ************/
 
         private IEnumerable<MenuOption> QolRows()
@@ -638,14 +591,6 @@ namespace ValleyTools.Features
                 Keywords = "festival leave exit early go home",
                 Icon = "festival",
                 Available = () => Game1.CurrentEvent?.isFestival == true,
-            };
-            yield return new ActionsOption("qol.world.resetmap", "Reset this map's natural features",
-                Do("Reset...", AskResetMap))
-            {
-                Description = "For maps an update or a mod changed mid-save: removes trees, bushes, grass and debris here, and the map file places its own again. Asks first.",
-                Keywords = "reset map terrain trees bushes reload expansion update",
-                Icon = "resetmap",
-                Available = () => Context.IsMainPlayer && Game1.currentLocation != null,
             };
         }
     }

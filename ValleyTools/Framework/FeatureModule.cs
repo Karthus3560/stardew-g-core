@@ -109,6 +109,9 @@ namespace ValleyTools.Framework
 
         public virtual void RenderedWorld(SpriteBatch b) { }
 
+        /// <summary>While the game draws people, trees and buildings, sorted by depth: use layerDepth = feet Y / 10000 to stand among them.</summary>
+        public virtual void RenderedSorted(SpriteBatch b) { }
+
         public virtual void RenderedHud(SpriteBatch b) { }
 
         /// <summary>The page's rows. Called whenever the menu opens or rebuilds.</summary>

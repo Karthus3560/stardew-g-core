@@ -101,10 +101,24 @@ namespace ValleyTools.Framework
         private readonly List<(Rectangle Rect, MenuOption Option)> chips = new();
         private readonly List<MenuOption> favCache = new();
 
-        /// <summary>A favourite chip pressed but not yet released: a click opens it, a drag moves it along the strip.</summary>
+        /// <summary>A favourite chip pressed but not yet released: it acts on release.</summary>
         private MenuOption? chipPressed;
-        private Point chipPressAt;
-        private bool chipDragging;
+
+        /// <summary>The Favourites page's Edit mode: the rows themselves are dragged into a new order (saved when it ends).</summary>
+        private bool favEdit;
+        private bool favEditChanged;
+        /// <summary>The favourite row being dragged in Edit mode, and where on it it was picked up.</summary>
+        private MenuOption? favDrag;
+        private Point favGrab;
+        private Rectangle favDragHome;
+        /// <summary>The row was picked up with a click or A and released in place: it rides along until the next click or A
+        /// (the d-pad, stick or arrow keys move it one place at a time; B or Escape puts everything back).</summary>
+        private bool favCarry;
+        private Point favPressAt;
+        private List<string>? favBefore;
+        /// <summary>Where the cursor was put after the last d-pad move, so auto-scroll waits until the mouse itself moves.</summary>
+        private Point? favLiveMouse;
+        private int favScrollTick;
         private readonly int[] tabSlot;
         private readonly Rectangle[] tabRects;
         private readonly int topCount;
@@ -248,7 +262,7 @@ namespace ValleyTools.Framework
             var fav = this.pages.FirstOrDefault(p => p.Id == FavouritesId);
             if (fav != null)
             {
-                fav.Options.AddRange(this.FavouriteOptions());
+                this.FillFavouritesPage(fav);
                 if (fav.Options.Count == 0)
                 {
                     fav.Options.Add(new NoteOption("fav.none1", "No favourites yet."));
@@ -265,6 +279,282 @@ namespace ValleyTools.Framework
         {
             this.BuildAll();
             this.RefreshRows(keepScroll: true);
+        }
+
+        /// <summary>The Favourites page: an Edit button (once there are two to order), then every favourite in order.</summary>
+        private void FillFavouritesPage(MenuPage fav)
+        {
+            fav.Options.Clear();
+            var list = this.FavouriteOptions().ToList();
+            if (list.Count > 1)
+            {
+                fav.Options.Add(new ActionsOption("fav.edit", "Order",
+                    new ActionsOption.Act(() => Tr.T(this.favEdit ? "Done" : "Edit order"), this.ToggleFavEdit))
+                {
+                    NoStar = true,
+                    PageId = FavouritesId,
+                    Icon = "star",
+                    DynamicLabel = () => this.favEdit ? "Drag the rows into a new order" : "Order",
+                });
+            }
+            fav.Options.AddRange(list);
+        }
+
+        private bool OnFavouritesPage => this.pages.Count > 0 && this.Page.Id == FavouritesId;
+
+        private bool FavEditing => this.favEdit && !this.Searching && this.Page.Id == FavouritesId;
+
+        private void ToggleFavEdit()
+        {
+            if (this.favEdit)
+                this.EndFavEdit();
+            else
+            {
+                this.favEdit = true;
+                this.favEditChanged = false;
+                Game1.playSound("bigSelect");
+            }
+        }
+
+        /// <summary>Leave Edit mode and keep the new order.</summary>
+        private void EndFavEdit()
+        {
+            if (!this.favEdit)
+                return;
+            this.favEdit = false;
+            this.ClearFavDrag();
+            if (this.favEditChanged)
+            {
+                this.mod.SaveConfig();
+                Game1.playSound("coin");
+            }
+            else
+                Game1.playSound("smallSelect");
+            this.favEditChanged = false;
+        }
+
+        /// <summary>Where a dragged favourite would land: the favourite row nearest the cursor, before or after it.</summary>
+        private (MenuOption? Row, bool After) FavDropTarget(Point mouse)
+        {
+            MenuOption? best = null;
+            float bestDist = float.MaxValue;
+            foreach (var row in this.rows)
+            {
+                if (row.Bounds == Rectangle.Empty || row == this.favDrag || !this.favCache.Contains(row))
+                    continue;
+                var r = row.Bounds;
+                float dx = Math.Max(0, Math.Max(r.X - mouse.X, mouse.X - r.Right));
+                float dy = Math.Max(0, Math.Max(r.Y - mouse.Y, mouse.Y - r.Bottom));
+                float d = dx * 4 + dy; // stay on the page you point at
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = row;
+                }
+            }
+            return (best, best != null && mouse.Y > best.Bounds.Center.Y);
+        }
+
+        /// <summary>Drop the dragged favourite before or after another one; the rest shift along.</summary>
+        private void DropFavRow(Point mouse)
+        {
+            var option = this.favDrag;
+            this.ClearFavDrag();
+            var (target, after) = this.FavDropTarget(mouse);
+            if (option == null || target == null)
+                return;
+            var favs = this.mod.Config.Favourites;
+            int from = favs.IndexOf(option.Id);
+            if (from < 0 || favs.IndexOf(target.Id) < 0)
+                return;
+            favs.RemoveAt(from);
+            int at = favs.IndexOf(target.Id) + (after ? 1 : 0);
+            favs.Insert(at, option.Id);
+            if (at == from)
+            {
+                Game1.playSound("smallSelect");
+                return;
+            }
+            this.favEditChanged = true;
+            Game1.playSound("stoneStep");
+            this.RefreshFavourites();
+        }
+
+        private void ClearFavDrag()
+        {
+            this.favDrag = null;
+            this.favCarry = false;
+            this.favBefore = null;
+            this.favLiveMouse = null;
+        }
+
+        /// <summary>A click or A while a row rides along: on its own place it stays there, anywhere else it goes where it points.</summary>
+        private void FinishCarry(int x, int y)
+        {
+            var row = this.favDrag;
+            if (row != null && row.Bounds.Contains(x, y) || this.favLiveMouse == new Point(x, y))
+            {
+                this.ClearFavDrag();
+                Game1.playSound("stoneStep");
+                return;
+            }
+            this.DropFavRow(new Point(x, y));
+        }
+
+        /// <summary>B or Escape while a row is picked up: every move since it was picked up is undone.</summary>
+        private void CancelCarry()
+        {
+            if (this.favBefore != null)
+            {
+                var favs = this.mod.Config.Favourites;
+                favs.Clear();
+                favs.AddRange(this.favBefore);
+                this.RefreshFavourites();
+            }
+            this.ClearFavDrag();
+            Game1.playSound("cancel");
+        }
+
+        /// <summary>D-pad, stick or arrow keys with a row picked up: swap it with the favourite above or below, and keep it in view.</summary>
+        private void MoveCarried(int direction)
+        {
+            var row = this.favDrag;
+            if (row == null)
+                return;
+            int k = this.favCache.IndexOf(row);
+            int to = k + direction;
+            if (k < 0 || to < 0 || to >= this.favCache.Count)
+            {
+                Game1.playSound("cancel");
+                return;
+            }
+            var favs = this.mod.Config.Favourites;
+            int a = favs.IndexOf(row.Id), b = favs.IndexOf(this.favCache[to].Id);
+            if (a < 0 || b < 0)
+                return;
+            (favs[a], favs[b]) = (favs[b], favs[a]); // swap only these two, so favourites hidden right now keep their places
+            this.favEditChanged = true;
+            this.RefreshFavourites();
+
+            int i = this.rows.IndexOf(row);
+            if (i < 0)
+                return;
+            this.focus = i;
+            if (BookTheme)
+            {
+                this.ScrollIntoView(i);
+                this.placeValid = false;
+                this.EnsurePlaced();
+            }
+            else
+            {
+                if (i < this.scroll)
+                    this.scroll = i;
+                this.PlaceRows();
+                while (row.Bounds == Rectangle.Empty && this.scroll < i)
+                {
+                    this.scroll++;
+                    this.PlaceRows();
+                }
+            }
+            if (row.Bounds != Rectangle.Empty)
+            {
+                this.favDragHome = row.Bounds;
+                var at = new Point(row.Bounds.X + this.favGrab.X, row.Bounds.Y + Math.Clamp(this.favGrab.Y, 0, row.Bounds.Height - 1));
+                Game1.setMousePosition(at, true);
+                this.favLiveMouse = at;
+            }
+            Game1.playSound("shiny4");
+        }
+
+        /// <summary>Rebuild the Favourites page, its strip / bookmarks and (when it is open) its rows.</summary>
+        private void RefreshFavourites()
+        {
+            var fav = this.pages.FirstOrDefault(p => p.Id == FavouritesId);
+            if (fav != null)
+            {
+                this.FillFavouritesPage(fav);
+                if (this.Page == fav && !this.Searching)
+                    this.RefreshRows(keepScroll: true);
+            }
+            this.RefreshFavCache();
+            if (BookTheme)
+                this.RefreshPageCaches();
+        }
+
+        /// <summary>Edit mode: while a row is dragged near the top or bottom of the list, the list scrolls.</summary>
+        private void FavAutoScroll()
+        {
+            if (this.favDrag == null || ++this.favScrollTick % 6 != 0)
+                return;
+            int x = Game1.getMouseX(true), y = Game1.getMouseY(true);
+            if (this.favLiveMouse is { } still)
+            {
+                if (still == new Point(x, y))
+                    return;
+                this.favLiveMouse = null; // the mouse took over
+            }
+            if (BookTheme)
+            {
+                int p = this.PaneAt(x, y);
+                var area = this.panes[p].Area;
+                if (y < area.Y + 36)
+                    this.ScrollPane(p, -1);
+                else if (y > area.Bottom - 36)
+                    this.ScrollPane(p, 1);
+                return;
+            }
+            if (y < this.list.Y + 36)
+                this.Scroll(-1);
+            else if (y > this.list.Bottom - 36)
+                this.Scroll(1);
+        }
+
+        /// <summary>Edit mode drawing: a grip on each favourite, a gap marker where the dragged one will land, and the dragged row under the cursor.</summary>
+        private void DrawFavEdit(SpriteBatch b, Point mouse)
+        {
+            if (!this.FavEditing)
+                return;
+            foreach (var row in this.rows)
+            {
+                if (row.Bounds == Rectangle.Empty || !this.favCache.Contains(row))
+                    continue;
+                var r = row.Bounds;
+                if (row == this.favDrag)
+                {
+                    Ui.Fill(b, r, Color.Black * 0.18f); // its old place
+                    continue;
+                }
+                for (int k = 0; k < 3; k++)
+                    Ui.Fill(b, new Rectangle(r.X + 3, r.Center.Y - 9 + k * 8, 8, 3), new Color(150, 95, 45) * (r.Contains(mouse) ? 1f : 0.6f));
+            }
+            if (this.favDrag == null)
+                return;
+            var (target, after) = this.FavDropTarget(mouse);
+            if (target != null)
+            {
+                var t = target.Bounds;
+                Ui.Fill(b, new Rectangle(t.X + 4, (after ? t.Bottom : t.Y) - 3, t.Width - 8, 6), Ui.Highlight);
+            }
+            // the row itself, following the cursor
+            var original = this.favDrag.Bounds;
+            var home = original;
+            if (home == Rectangle.Empty)
+                home = this.favDragHome; // scrolled out of view: keep the size it had when picked up
+            var moved = new Rectangle(home.X, mouse.Y - this.favGrab.Y, home.Width, home.Height);
+            Ui.Fill(b, new Rectangle(moved.X + 6, moved.Y + 6, moved.Width, moved.Height), Color.Black * 0.25f);
+            Ui.Fill(b, moved, BookTheme ? Almanac.Paper : new Color(255, 236, 190));
+            Ui.Fill(b, new Rectangle(moved.X, moved.Y, moved.Width, 3), Ui.Highlight);
+            Ui.Fill(b, new Rectangle(moved.X, moved.Bottom - 3, moved.Width, 3), Ui.Highlight);
+            this.favDrag.Bounds = moved;
+            try
+            {
+                this.favDrag.Draw(b, mouse);
+            }
+            finally
+            {
+                this.favDrag.Bounds = original;
+            }
         }
 
         private IEnumerable<MenuOption> FavouriteOptions()
@@ -359,7 +649,8 @@ namespace ValleyTools.Framework
             this.search.X = this.searchRect.X;
             this.search.Y = this.searchRect.Y;
             this.search.Width = searchWidth;
-            this.favStrip = new Rectangle(ix, this.header.Bottom + 6, iw, 56);
+            // the Favourites page lists the favourites itself: no shortcut strip above that list
+            this.favStrip = new Rectangle(ix, this.header.Bottom + 6, iw, this.OnFavouritesPage ? 0 : 56);
             this.footer = new Rectangle(ix, this.content.Bottom - 30, iw, 30);
             this.content.Height -= 36; // footer line below the list
 
@@ -436,7 +727,7 @@ namespace ValleyTools.Framework
                 }
                 else
                 {
-                    if (colBottom - bodyTop - BookmarkHeight - 8 >= MinLeftColumn)
+                    if (!this.OnFavouritesPage && colBottom - bodyTop - BookmarkHeight - 8 >= MinLeftColumn)
                     {
                         this.bookmarkRect = new Rectangle(lx, bodyTop, lw, BookmarkHeight);
                         bodyTop = this.bookmarkRect.Bottom + 8;
@@ -858,10 +1149,13 @@ namespace ValleyTools.Framework
         {
             int y = this.list.Y;
             this.visibleCount = 0;
+            bool full = false;
             for (int i = 0; i < this.rows.Count; i++)
             {
                 var row = this.rows[i];
-                if (i < this.scroll || y + row.Height > this.list.Bottom)
+                // once a row doesn't fit, the list is full: a shorter row further down (a note) mustn't drop into the gap out of order
+                full |= i >= this.scroll && y + row.Height > this.list.Bottom;
+                if (i < this.scroll || full)
                 {
                     row.Bounds = Rectangle.Empty;
                     continue;
@@ -940,6 +1234,8 @@ namespace ValleyTools.Framework
             if (index < 0 || index >= this.pages.Count)
                 return;
             int old = this.pageIndex;
+            if (index != old)
+                this.EndFavEdit();
             this.pageIndex = index;
             TextInputOption.Active?.Stop();
             this.search.Text = "";
@@ -949,6 +1245,8 @@ namespace ValleyTools.Framework
             this.mod.Config.LastPage = this.Page.Id;
             if (this.Page.Id == FavouritesId)
                 this.BuildAll();
+            if ((old >= 0 && old < this.pages.Count && this.pages[old].Id == FavouritesId) != this.OnFavouritesPage)
+                this.Layout(); // the favourites strip comes and goes with the Favourites page
             this.RefreshRows();
             if (index != old && BookTheme && this.mod.Config.MenuAnimations)
             {
@@ -963,43 +1261,6 @@ namespace ValleyTools.Framework
 
         private void ToggleFavourite(MenuOption option) => this.ToggleFavourite(option.Id);
 
-        /// <summary>Drop a dragged favourite onto another one's place: it takes that spot and the rest shift along.</summary>
-        private void DropFavourite(MenuOption option, int x, int y)
-        {
-            int target = -1;
-            for (int i = 0; i < this.chips.Count; i++)
-            {
-                var r = this.chips[i].Rect;
-                if (r.Contains(x, y) || (y >= r.Y - 24 && y <= r.Bottom + 24 && x >= r.X && x <= r.Right))
-                {
-                    target = i;
-                    break;
-                }
-            }
-            if (target < 0 || this.chips[target].Option == option)
-                return;
-            var favs = this.mod.Config.Favourites;
-            string to = this.chips[target].Option.Id;
-            int from = favs.IndexOf(option.Id), at = favs.IndexOf(to);
-            if (from < 0 || at < 0)
-                return;
-            favs.RemoveAt(from);
-            favs.Insert(at, option.Id);
-            this.mod.SaveConfig();
-            Game1.playSound("coin");
-            var fav = this.pages.FirstOrDefault(p => p.Id == FavouritesId);
-            if (fav != null)
-            {
-                fav.Options.Clear();
-                fav.Options.AddRange(this.FavouriteOptions());
-                if (this.Page == fav && !this.Searching)
-                    this.RefreshRows(keepScroll: true);
-            }
-            this.RefreshFavCache();
-            if (BookTheme)
-                this.RefreshPageCaches();
-        }
-
         private void ToggleFavourite(string id)
         {
             var favs = this.mod.Config.Favourites;
@@ -1011,17 +1272,9 @@ namespace ValleyTools.Framework
                 Game1.playSound("coin");
             }
             this.mod.SaveConfig();
-            var fav = this.pages.FirstOrDefault(p => p.Id == FavouritesId);
-            if (fav != null)
-            {
-                fav.Options.Clear();
-                fav.Options.AddRange(this.FavouriteOptions());
-                if (this.Page == fav && !this.Searching)
-                    this.RefreshRows(keepScroll: true);
-            }
-            this.RefreshFavCache();
-            if (BookTheme)
-                this.RefreshPageCaches();
+            if (this.mod.Config.Favourites.Count < 2)
+                this.EndFavEdit();
+            this.RefreshFavourites();
         }
 
         private void GoToOption(MenuOption option)
@@ -1321,6 +1574,12 @@ namespace ValleyTools.Framework
 
         public override void receiveLeftClick(int x, int y, bool playSound = true)
         {
+            if (this.favDrag != null)
+            {
+                if (this.favCarry)
+                    this.FinishCarry(x, y);
+                return; // held: the game repeats A as clicks, the release drops it
+            }
             if (this.upperRightCloseButton != null && this.upperRightCloseButton.containsPoint(x, y))
             {
                 this.exitThisMenu();
@@ -1387,10 +1646,8 @@ namespace ValleyTools.Framework
             {
                 if (!rect.Contains(x, y))
                     continue;
-                // act on release, so the chip can be dragged to a new place first
+                // act on release (like a button)
                 this.chipPressed = option;
-                this.chipPressAt = new Point(x, y);
-                this.chipDragging = false;
                 return;
             }
 
@@ -1454,6 +1711,20 @@ namespace ValleyTools.Framework
                 if (row.Bounds == Rectangle.Empty || !row.Bounds.Contains(x, y))
                     continue;
                 this.focus = row.Focusable ? i : this.focus;
+                if (this.FavEditing && this.favCache.Contains(row) && !(HasStar(row) && this.StarRect(row).Contains(x, y)))
+                {
+                    // Edit mode: pick the row up instead of using it
+                    this.favDrag = row;
+                    this.favGrab = new Point(x - row.Bounds.X, y - row.Bounds.Y);
+                    this.favDragHome = row.Bounds;
+                    this.favScrollTick = 0;
+                    this.favCarry = false;
+                    this.favPressAt = new Point(x, y);
+                    this.favBefore = this.mod.Config.Favourites.ToList();
+                    this.favLiveMouse = null;
+                    Game1.playSound("pickUpItem");
+                    return;
+                }
                 if (HasStar(row) && this.StarRect(row).Contains(x, y))
                 {
                     this.ToggleFavourite(row);
@@ -1499,15 +1770,8 @@ namespace ValleyTools.Framework
                 }
                 return;
             }
-            if (this.chipPressed != null)
-            {
-                if (!this.chipDragging && Math.Abs(x - this.chipPressAt.X) + Math.Abs(y - this.chipPressAt.Y) > 12)
-                {
-                    this.chipDragging = true;
-                    Game1.playSound("pickUpItem");
-                }
+            if (this.chipPressed != null || this.favDrag != null)
                 return;
-            }
             this.held?.OnHeld(x, y);
         }
 
@@ -1516,15 +1780,19 @@ namespace ValleyTools.Framework
             if (this.chipPressed != null)
             {
                 var option = this.chipPressed;
-                bool dragged = this.chipDragging;
                 this.chipPressed = null;
-                this.chipDragging = false;
-                if (dragged)
-                    this.DropFavourite(option, x, y);
-                else if (!option.Enabled)
+                if (!option.Enabled)
                     Game1.playSound("cancel");
                 else if (!option.QuickActivate())
                     this.GoToOption(option);
+                return;
+            }
+            if (this.favDrag != null)
+            {
+                if (!this.favCarry && Math.Abs(x - this.favPressAt.X) + Math.Abs(y - this.favPressAt.Y) < 10)
+                    this.favCarry = true; // a tap: keep it picked up, the next click or A drops it
+                else if (!this.favCarry)
+                    this.DropFavRow(new Point(x, y));
                 return;
             }
             this.draggingThumb = false;
@@ -1607,6 +1875,9 @@ namespace ValleyTools.Framework
                 return; // typed characters go to the text box, never close the menu
             }
 
+            if (this.FavEditing && this.FavKey(key))
+                return;
+
             if (key == Keys.Escape || Game1.options.doesInputListContain(Game1.options.menuButton, key))
             {
                 this.exitThisMenu();
@@ -1625,6 +1896,42 @@ namespace ValleyTools.Framework
                 case Keys.PageUp: this.SwitchPage(this.pageIndex - 1); break;
                 case Keys.PageDown: this.SwitchPage(this.pageIndex + 1); break;
             }
+        }
+
+        /// <summary>Edit order with the keyboard: Enter picks up the focused favourite and drops it, the arrows move it, Escape undoes.</summary>
+        private bool FavKey(Keys key)
+        {
+            bool action = key == Keys.Enter || Game1.options.doesInputListContain(Game1.options.actionButton, key);
+            if (this.favDrag != null && this.favCarry)
+            {
+                if (key == Keys.Up || Game1.options.doesInputListContain(Game1.options.moveUpButton, key))
+                    this.MoveCarried(-1);
+                else if (key == Keys.Down || Game1.options.doesInputListContain(Game1.options.moveDownButton, key))
+                    this.MoveCarried(1);
+                else if (key == Keys.Escape || Game1.options.doesInputListContain(Game1.options.menuButton, key))
+                    this.CancelCarry();
+                else if (action)
+                {
+                    this.ClearFavDrag();
+                    Game1.playSound("stoneStep");
+                }
+                return true; // nothing else while a row is picked up
+            }
+            if (action && this.focus >= 0 && this.focus < this.rows.Count && this.favCache.Contains(this.rows[this.focus]) && !this.rows[this.focus].Bounds.IsEmpty)
+            {
+                var row = this.rows[this.focus];
+                this.favDrag = row;
+                this.favCarry = true;
+                this.favGrab = new Point(Math.Min(200, row.Bounds.Width / 3), row.Bounds.Height / 2);
+                this.favDragHome = row.Bounds;
+                this.favBefore = this.mod.Config.Favourites.ToList();
+                var at = new Point(row.Bounds.X + this.favGrab.X, row.Bounds.Y + this.favGrab.Y);
+                Game1.setMousePosition(at, true);
+                this.favLiveMouse = at;
+                Game1.playSound("pickUpItem");
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Book: the action key or A on a focused grid tile runs it (a location tile teleports). False if no tile has the focus.</summary>
@@ -1646,6 +1953,28 @@ namespace ValleyTools.Framework
             {
                 this.EndCapture(button == Buttons.B ? null : button.ToSButton());
                 return;
+            }
+
+            if (this.favDrag != null && this.favCarry)
+            {
+                switch (button)
+                {
+                    case Buttons.DPadUp:
+                    case Buttons.LeftThumbstickUp:
+                        this.MoveCarried(-1);
+                        return;
+                    case Buttons.DPadDown:
+                    case Buttons.LeftThumbstickDown:
+                        this.MoveCarried(1);
+                        return;
+                    case Buttons.B:
+                        this.CancelCarry();
+                        return;
+                    case Buttons.A:
+                        return; // the game sends A as a click too, which drops it
+                    default:
+                        return; // no page switching or adjusting while a row is picked up
+                }
             }
 
             switch (button)
@@ -1679,10 +2008,12 @@ namespace ValleyTools.Framework
             }
         }
 
-        public override bool readyToClose() => this.capturing == null && !this.search.Selected && TextInputOption.Active == null;
+        public override bool readyToClose() => this.capturing == null && !this.search.Selected && TextInputOption.Active == null && !(this.favDrag != null && this.favCarry);
 
         protected override void cleanupBeforeExit()
         {
+            this.favEdit = false; // the order is saved just below
+            this.ClearFavDrag();
             this.closing = true;
             TextInputOption.Active?.Stop();
             this.wantSearch = false;
@@ -1719,6 +2050,9 @@ namespace ValleyTools.Framework
                     this.Layout();
             }
             this.ActivePreview?.Update();
+            if (this.favDrag != null && !this.FavEditing)
+                this.ClearFavDrag();
+            this.FavAutoScroll();
         }
 
         public override void performHoverAction(int x, int y)
@@ -1786,19 +2120,8 @@ namespace ValleyTools.Framework
 
             this.upperRightCloseButton?.draw(b);
 
-            if (this.chipDragging && this.chipPressed != null)
-            {
-                // a gap marker where the favourite will land, and the favourite itself under the cursor
-                foreach (var (rect, option) in this.chips)
-                {
-                    if (option != this.chipPressed && mouse.X >= rect.X && mouse.X <= rect.Right && mouse.Y >= rect.Y - 24 && mouse.Y <= rect.Bottom + 24)
-                        Ui.Fill(b, new Rectangle(rect.X - 6, rect.Y, 4, rect.Height), Ui.Highlight);
-                }
-                string text = Ui.Fit(this.chipPressed.DisplayLabel, 190);
-                int w = Ui.ButtonWidth(text) + (this.chipPressed.Icon != null ? 40 : 0);
-                Ui.Button(b, new Rectangle(mouse.X - w / 2, mouse.Y - 24, w, 48), text, true, true, false, this.chipPressed.Icon);
-            }
-            else if (this.hoverText != null && this.held == null)
+            this.DrawFavEdit(b, mouse);
+            if (this.favDrag == null && this.hoverText != null && this.held == null)
                 drawHoverText(b, Game1.parseText(this.hoverText, Game1.smallFont, 420), Game1.smallFont);
 
             this.drawMouse(b);
@@ -1871,6 +2194,17 @@ namespace ValleyTools.Framework
         private void DrawFavourites(SpriteBatch b, Point mouse)
         {
             this.chips.Clear();
+            if (this.favStrip.Height == 0)
+            {
+                // no strip on the Favourites page: a hotkey prompt shows over the top of the list for the moment it's needed
+                if (this.captureHint != null)
+                {
+                    var hint = new Rectangle(this.favStrip.X, this.favStrip.Y, this.favStrip.Width, 56);
+                    Ui.Fill(b, hint, Ui.Highlight * 0.95f);
+                    Ui.TextMid(b, Ui.Fit(this.captureHint, hint.Width - 24), hint, 12);
+                }
+                return;
+            }
             Ui.Fill(b, new Rectangle(this.favStrip.X, this.favStrip.Bottom + 4, this.favStrip.Width, 4), new Color(180, 120, 60) * 0.5f);
             Ui.IconAt(b, "star", this.favStrip.X + 4, this.favStrip.Y + 12, 32);
 

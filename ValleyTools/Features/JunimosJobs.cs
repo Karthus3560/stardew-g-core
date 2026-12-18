@@ -64,8 +64,8 @@ namespace ValleyTools.Features
             bool assigned = false;
             foreach (var j in this.crew)
             {
-                if (j.Fish != null)
-                    continue; // fishing (JunimosFishing.cs)
+                if (j.Fish != null || j.TailTicks > 0)
+                    continue; // fishing (JunimosFishing.cs), or following through on the last swing
                 if (j.Job == null)
                 {
                     if (j.Rest > 0)
@@ -73,6 +73,8 @@ namespace ValleyTools.Features
                         j.Rest--;
                         continue;
                     }
+                    if (j.Mood != null && !Resting(j))
+                        continue; // busy being happy
                     if (assigned)
                         continue; // one pick per tick keeps the cost flat
                     assigned = true;
@@ -80,8 +82,11 @@ namespace ValleyTools.Features
                     j.JobTicks = 0;
                     j.Hits = 0;
                     j.WorkCooldown = 0;
+                    j.Ready = false;
                     if (j.Job == null)
                         j.Rest = 30;
+                    else
+                        j.Mood = null; // up from its rest
                     continue;
                 }
 
@@ -100,6 +105,13 @@ namespace ValleyTools.Features
                 }
                 if (job.Thing is Tree { falling.Value: true })
                     continue; // wait for it to land, then clear the stump
+                if (!j.Ready)
+                {
+                    // just got there: raise the tool first
+                    j.Ready = true;
+                    j.SinceHit = 1000;
+                    j.WorkCooldown = j.WorkEvery = job.IsPickup ? 8 : 18;
+                }
                 if (j.WorkCooldown > 0)
                 {
                     j.WorkCooldown--;
@@ -111,6 +123,7 @@ namespace ValleyTools.Features
 
                 bool done;
                 Patches.CrewSwing = !SharePowers;
+                Patches.CrewShare = SharePowers;
                 try
                 {
                     done = this.DoWork(location, j, job);
@@ -118,13 +131,12 @@ namespace ValleyTools.Features
                 finally
                 {
                     Patches.CrewSwing = false;
+                    Patches.CrewShare = false;
                 }
                 j.Hits++;
+                j.SinceHit = 0;
                 if (!job.IsPickup)
-                {
-                    j.WorkCooldown = WorkInterval(j);
-                    j.BonkTicks = 12;
-                }
+                    j.WorkCooldown = j.WorkEvery = WorkInterval(j);
                 if (done)
                     this.Finish(location, j, done: true);
                 else if (job.IsPickup || j.Hits > 40 || j.JobTicks > 2400)
@@ -167,18 +179,25 @@ namespace ValleyTools.Features
 
         private void Finish(GameLocation location, Junimo j, bool done)
         {
+            var job = j.Job;
             j.Job = null;
             j.Rest = Game1.random.Next(8, 25);
-            if (done && Game1.random.NextDouble() < 0.12)
-                this.Cheer(location, j, sparkle: true);
+            if (!done || job == null)
+                return;
+            j.TailPose = WorkPose(job);
+            j.TailTicks = 12;
+            this.AfterJob(location, j, job, j.Hits);
         }
 
         private void GiveUp(Junimo j, int ticks)
         {
             if (j.Job != null)
                 this.blacklist[j.Job.Thing] = Game1.ticks + ticks;
+            bool lost = j.JobTicks > 900;
             j.Job = null;
             j.Rest = 30;
+            if (lost)
+                this.Express(j, "puzzled", force: true);
         }
 
         /************ scanning ************/

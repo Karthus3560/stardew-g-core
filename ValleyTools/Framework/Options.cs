@@ -61,7 +61,9 @@ namespace ValleyTools.Framework
 
         /// <summary>Space reserved at the row start for its icon.</summary>
         protected const int LabelX = 76;
-        public virtual bool Favouritable => true;
+        public virtual bool Favouritable => !this.NoStar;
+        /// <summary>Set for rows that make no sense as a favourite (e.g. the Favourites page's own Edit button).</summary>
+        public bool NoStar { get; init; }
         public virtual bool Focusable => true;
 
         /// <summary>Where the control column starts. The Book's columns can be narrow, so its labels may give up a little more room.</summary>
@@ -72,9 +74,17 @@ namespace ValleyTools.Framework
 
         public string DisplayLabel => Tr.T(this.DynamicLabel?.Invoke() ?? this.Label);
 
-        public bool Enabled => (!this.HostOnly || Ui.IsHost) && (this.Available?.Invoke() ?? true);
+        /// <summary>A switch above this row that it depends on (e.g. the Info page's Hover notes). While it is off the row is
+        /// greyed out and keeps its own setting for when the switch comes back on.</summary>
+        public Func<bool>? ParentOn { get; set; }
+        /// <summary>Shown after the label while <see cref="ParentOn"/> is off.</summary>
+        public string ParentOffReason { get; set; } = "switched off above";
 
-        public string DisabledReason => this.HostOnly && !Ui.IsHost ? "host only" : "unavailable";
+        public bool Enabled => (!this.HostOnly || Ui.IsHost) && (this.Available?.Invoke() ?? true) && (this.ParentOn?.Invoke() ?? true);
+
+        public string DisabledReason => this.HostOnly && !Ui.IsHost ? "host only"
+            : this.ParentOn != null && !this.ParentOn() ? Tr.T(this.ParentOffReason)
+            : "unavailable";
 
         public bool Matches(string query)
             => this.DisplayLabel.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -91,8 +101,8 @@ namespace ValleyTools.Framework
         protected virtual void DrawLabel(SpriteBatch b, bool enabled)
         {
             string label = this.DisplayLabel;
-            if (!enabled)
-                label += $" ({this.DisabledReason})";
+            if (!enabled && !(this.ParentOn != null && !this.ParentOn()))
+                label += $" ({this.DisabledReason})"; // a row greyed by a switch above says why in its tooltip, so the label stays whole
             this.DrawIconAndLabel(b, label, this.ControlX - 16, enabled);
         }
 

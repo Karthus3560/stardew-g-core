@@ -61,7 +61,7 @@ namespace ValleyTools.Features
                 return;
             this.fishNote = text;
             this.fishNoteTick = Game1.ticks;
-            Game1.showGlobalMessage("Junimo fishing: " + text);
+            Game1.showGlobalMessage("Onionling fishing: " + text);
         }
 
         /// <summary>Best rod upgrade level in your bag (-1 none), checked every few seconds; only matters with 'Match my tools'.</summary>
@@ -92,6 +92,8 @@ namespace ValleyTools.Features
                         this.StopFishing(location, j);
                     continue;
                 }
+                if (Resting(j))
+                    j.Mood = null;
                 if (j.Job != null)
                     j.Job = null; // fishers leave other chores to the rest
                 if (j.Fish == null)
@@ -103,7 +105,8 @@ namespace ValleyTools.Features
                     if (j.Fish == null)
                         continue;
                 }
-                this.StepFishing(location, j, j.Fish, feet);
+                if (j.Mood == null) // a catch may need a moment
+                    this.StepFishing(location, j, j.Fish, feet);
             }
             if (WantFishing && MatchTools && this.RodLevel() < 0)
                 this.FishMessage("'Match my tools' is on and you have no fishing rod in your bag.");
@@ -134,7 +137,8 @@ namespace ValleyTools.Features
                     if (mark.HasValue && !mark.Value.Contains(x, y))
                         continue;
                     var shore = new Vector2(x, y);
-                    if (!location.isTileOnMap(x, y) || location.isWaterTile(x, y) || !location.isTilePassable(shore) || location.objects.ContainsKey(shore))
+                    if (!location.isTileOnMap(x, y) || location.isWaterTile(x, y) || !location.isTilePassable(shore) || location.objects.ContainsKey(shore)
+                        || !this.Walkable(location, new Point(x, y)))
                         continue;
                     if (taken.Any(t => Vector2.Distance(t, shore) < 2.5f))
                         continue;
@@ -223,14 +227,14 @@ namespace ValleyTools.Features
                         if (f.Catch == null)
                         {
                             // it got away
+                            this.AfterCatch(location, j, null);
                             this.Next(f, FishStep.Cast);
                             break;
                         }
                         this.fishCaughtToday++;
                         j.Held = f.Catch;
                         j.HeldTicks = 100000;
-                        if (IsRare(f.Catch))
-                            this.Cheer(location, j, sparkle: true);
+                        this.AfterCatch(location, j, f.Catch);
                         this.SendToChest(location, j, f);
                     }
                     break;
@@ -438,7 +442,6 @@ namespace ValleyTools.Features
 
         /************ drawing ************/
 
-        private static readonly Color RodColor = new(120, 72, 30);
         private static readonly Color LineColor = new(240, 240, 230);
 
         /// <summary>The rod, line, bobber and the fish flying out of the water. Drawn after the crew.</summary>
@@ -450,31 +453,15 @@ namespace ValleyTools.Features
             foreach (var j in this.crew)
             {
                 var f = j.Fish;
-                if (f == null || f.Step is FishStep.Walk or FishStep.Carry || j.Moving)
+                if (f == null || f.Step is FishStep.Walk or FishStep.Carry || j.Moving || j.Mood != null)
                     continue;
+                // sorted with the fisher: the line lies behind it when it casts away from you
+                float depth = DepthOf(j) + (f.Facing.Y < 0 ? -0.000005f : 0.000012f);
                 Vector2 feet = Game1.GlobalToLocal(Game1.viewport, j.Pos);
-                var dir = f.Facing;
-                // the hand, a little to the facing side
-                Vector2 hand = feet + new Vector2(dir.X * 14f, -22f + (dir.Y < 0 ? -6f : 0f));
+                // the rod is part of the Onionling's frame; the line starts at its tip
+                Vector2 hand = feet + new Vector2(0, -36f);
                 Vector2 water = Game1.GlobalToLocal(Game1.viewport, f.Target * Game1.tileSize + new Vector2(32, 36));
-
-                // rod angle: back over the head while casting, out over the water after, bent while reeling
-                float forward = (float)Math.Atan2(dir.Y * 0.6f - 1f, dir.X == 0 ? (j.Flip ? -0.25f : 0.25f) : dir.X);
-                float back = forward + (dir.X >= 0 ? -1.9f : 1.9f);
-                float angle = forward;
-                if (f.Step == FishStep.Cast)
-                {
-                    float t = f.Ticks / 40f;
-                    angle = t < 0.4f ? MathHelper.Lerp(forward, back, t / 0.4f) : MathHelper.Lerp(back, forward, Math.Min(1f, (t - 0.4f) / 0.25f));
-                }
-                else if (f.Step == FishStep.Reel)
-                    angle = forward - (dir.X >= 0 ? 1f : -1f) * 0.35f * (float)Math.Sin(f.Ticks / 4f);
-                else if (f.Step == FishStep.Bite)
-                    angle = forward + (dir.X >= 0 ? 0.25f : -0.25f);
-                const float rodLength = 46f;
-                Vector2 tip = hand + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * rodLength;
-                DrawStick(b, hand, tip, 4f, RodColor);
-                DrawStick(b, hand, hand + (tip - hand) * 0.25f, 5f, new Color(70, 40, 20)); // grip
+                Vector2 tip = j.RodTip is { } rodTip ? this.FramePoint(j, feet, rodTip) : hand;
 
                 // bobber position
                 Vector2 bobber;
@@ -507,29 +494,29 @@ namespace ValleyTools.Features
                         {
                             var data = ItemRegistry.GetDataOrErrorItem(f.Catch.QualifiedItemId);
                             float spin = (float)Math.Sin(f.Ticks / 3f) * 0.6f;
-                            b.Draw(data.GetTexture(), bobber, data.GetSourceRect(), Color.White, spin, new Vector2(8, 8), 3f, SpriteEffects.None, 0.995f);
+                            b.Draw(data.GetTexture(), bobber, data.GetSourceRect(), Color.White, spin, new Vector2(8, 8), 3f, SpriteEffects.None, depth + 0.000002f);
                         }
                         break;
                     }
                 }
                 if (showLine)
-                    DrawLine(b, tip, bobber, f.Step == FishStep.Reel || f.Step == FishStep.Bite ? 2f : 14f);
+                    DrawLine(b, tip, bobber, f.Step == FishStep.Reel || f.Step == FishStep.Bite ? 2f : 14f, depth);
                 if (f.Step is FishStep.Wait or FishStep.Bite || (f.Step == FishStep.Cast && f.Ticks >= 16) || (f.Step == FishStep.Reel && f.Catch == null))
-                    DrawBobber(b, bobber, f.Step == FishStep.Wait || f.Step == FishStep.Bite);
+                    DrawBobber(b, bobber, f.Step == FishStep.Wait || f.Step == FishStep.Bite, depth);
             }
         }
 
-        internal static void DrawStick(SpriteBatch b, Vector2 from, Vector2 to, float thickness, Color color)
+        internal static void DrawStick(SpriteBatch b, Vector2 from, Vector2 to, float thickness, Color color, float depth)
         {
             Vector2 d = to - from;
             float len = d.Length();
             if (len < 0.5f)
                 return;
-            b.Draw(Game1.staminaRect, from, new Rectangle(0, 0, 1, 1), color, (float)Math.Atan2(d.Y, d.X), new Vector2(0f, 0.5f), new Vector2(len, thickness), SpriteEffects.None, 0.994f);
+            b.Draw(Game1.staminaRect, from, new Rectangle(0, 0, 1, 1), color, (float)Math.Atan2(d.Y, d.X), new Vector2(0f, 0.5f), new Vector2(len, thickness), SpriteEffects.None, depth);
         }
 
         /// <summary>A sagging fishing line (a few short straight pieces).</summary>
-        internal static void DrawLine(SpriteBatch b, Vector2 from, Vector2 to, float sag)
+        internal static void DrawLine(SpriteBatch b, Vector2 from, Vector2 to, float sag, float depth)
         {
             const int pieces = 10;
             Vector2 prev = from;
@@ -537,19 +524,19 @@ namespace ValleyTools.Features
             {
                 float t = i / (float)pieces;
                 Vector2 p = Vector2.Lerp(from, to, t) + new Vector2(0, (float)Math.Sin(t * Math.PI) * sag);
-                DrawStick(b, prev, p, 2f, LineColor * 0.85f);
+                DrawStick(b, prev, p, 2f, LineColor * 0.85f, depth);
                 prev = p;
             }
         }
 
         /// <summary>A small red and white float; half under water while it floats.</summary>
-        internal static void DrawBobber(SpriteBatch b, Vector2 at, bool floating)
+        internal static void DrawBobber(SpriteBatch b, Vector2 at, bool floating, float depth)
         {
             var r = new Rectangle((int)at.X - 5, (int)at.Y - 10, 10, 10);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), null, new Color(40, 20, 20), 0f, Vector2.Zero, SpriteEffects.None, 0.994f);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, r.Width, r.Height / 2), null, new Color(220, 40, 40), 0f, Vector2.Zero, SpriteEffects.None, 0.995f);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y + r.Height / 2, r.Width, r.Height / 2), null, floating ? new Color(120, 170, 220) * 0.8f : Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.995f);
-            b.Draw(Game1.staminaRect, new Rectangle(r.Center.X - 1, r.Y - 5, 2, 5), null, new Color(40, 20, 20), 0f, Vector2.Zero, SpriteEffects.None, 0.995f);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), null, new Color(40, 20, 20), 0f, Vector2.Zero, SpriteEffects.None, depth);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, r.Width, r.Height / 2), null, new Color(220, 40, 40), 0f, Vector2.Zero, SpriteEffects.None, depth + 0.000001f);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y + r.Height / 2, r.Width, r.Height / 2), null, floating ? new Color(120, 170, 220) * 0.8f : Color.White, 0f, Vector2.Zero, SpriteEffects.None, depth + 0.000001f);
+            b.Draw(Game1.staminaRect, new Rectangle(r.Center.X - 1, r.Y - 5, 2, 5), null, new Color(40, 20, 20), 0f, Vector2.Zero, SpriteEffects.None, depth + 0.000001f);
         }
 
         /// <summary>The game's own water splash.</summary>
@@ -587,12 +574,12 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> BuildFishing()
         {
             yield return new HeaderOption("Fishing crew");
-            yield return Toggle(FishKey, "Junimos fish for you",
+            yield return Toggle(FishKey, "Onionlings fish for you",
                 "Some of the crew walk to open water near you (in the work area), cast a little rod and catch what really bites there: "
                 + "the game's own fish for this water, season, weather and time, modded fish too. Faster with your fishing level and the crew's work speed "
                 + "('Match my tools' uses your best rod, and they won't fish without one). Catches don't count for your collection.",
                 "junimo fishing fish rod catch crew", hostOnly: true, icon: IconOr("fish", "junimo"));
-            yield return Slider(FishersKey, "Fishers", 1, 10, 1, v => v == 1 ? "1 Junimo" : $"{v} Junimos",
+            yield return Slider(FishersKey, "Fishers", 1, 10, 1, v => v == 1 ? "1 Onionling" : $"{v} Onionlings",
                 "How many of the crew fish (at most the crew size). The rest keep doing the other jobs.", "junimo fishing count", hostOnly: true, icon: IconOr("junimocrew", "junimo"));
             yield return new ChoiceOption(FishChestKey, "Catch goes to", FishChestNames, () => Math.Clamp(Val(FishChestKey), 0, FishChestNames.Length - 1), v => Set(FishChestKey, v))
             {

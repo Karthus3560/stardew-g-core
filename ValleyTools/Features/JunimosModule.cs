@@ -14,7 +14,7 @@ namespace ValleyTools.Features
     internal sealed partial class JunimosModule : FeatureModule
     {
         public override string Id => "junimos";
-        public override string Name => "Junimos";
+        public override string Name => "Onionlings";
         public override string Icon => "junimo";
         public override bool TopTab => true;
 
@@ -150,6 +150,11 @@ namespace ValleyTools.Features
         {
             this.DrawMark(b);
             this.DrawPlan(b);
+        }
+
+        /// <summary>The crew is drawn with the people and trees, so it goes behind whatever stands in front of it.</summary>
+        public override void RenderedSorted(SpriteBatch b)
+        {
             this.DrawCrew(b);
             this.DrawFishing(b);
         }
@@ -258,15 +263,15 @@ namespace ValleyTools.Features
         public override IEnumerable<MenuOption> Build()
         {
             yield return new HeaderOption("Crew");
-            yield return Toggle(OnKey, "Junimo crew",
-                "Little Junimos follow you and do the chores you pick below. They are only drawn on your screen and never saved.",
-                "junimo helper pet follower crew collect", icon: "junimo");
-            yield return Slider(CountKey, "Crew size", 1, 10, DefaultCount, v => v == 1 ? "1 Junimo" : $"{v} Junimos",
-                "How many Junimos come along.", "junimo count number how many", icon: IconOr("junimocrew", "junimo"));
+            yield return Toggle(OnKey, "Onionling crew",
+                "Little Onionlings, G-Core's spring-onion helpers, follow you and do the chores you pick below with their own tools. They walk around things, are only drawn on your screen and are never saved.",
+                "onionling onionlings onion gnion junimo helper pet follower crew collect", icon: "junimo");
+            yield return Slider(CountKey, "Crew size", 1, 10, DefaultCount, v => v == 1 ? "1 Onionling" : $"{v} Onionlings",
+                "How many Onionlings come along.", "junimo count number how many", icon: IconOr("junimocrew", "junimo"));
             yield return new ChoiceOption(ColorKey, "Crew colour", ColorChoices, () => Val(ColorKey), v => Set(ColorKey, v))
             {
                 Icon = "rainbow",
-                Description = "One colour for all, a mix of colours, a random colour for each Junimo, or rainbow Junimos that keep changing.",
+                Description = "One colour for all, a mix of colours, a random colour for each Onionling, or rainbow Onionlings that keep changing. Only their leaves change colour.",
                 Keywords = "junimo color colour rainbow mixed",
             };
             yield return Slider(SpeedKey, "Work speed", 1, 10, DefaultSpeed, v => v switch { <= 2 => "Slow", <= 4 => "Easy", <= 6 => "Normal", <= 8 => "Quick", _ => "Fast" },
@@ -278,11 +283,11 @@ namespace ValleyTools.Features
                 + "large stumps need copper, hollow logs and boulders need steel, meteorites need gold. No axe or pickaxe on you means no chopping or mining.",
                 "junimo tools level upgrade fair balance weak strong", icon: IconOr("axe", "falltree"));
             yield return Toggle(SharePowersKey, "Crew uses my tool cheats",
-                "Off: the crew's hits are their own. On: your One-hit destroy, Chain chop and Ignore tool level also work for every Junimo swing "
+                "Off: the crew's hits are their own. On: your One-hit destroy, Chain chop and Ignore tool level also work for every Onionling swing "
                 + "(Chain chop then fells whole groves at once).",
                 "junimo cheats chain chop one hit tool level share powers", icon: IconOr("axe", "falltree"));
             yield return ToggleOn(VariedKey, "Own pace each",
-                "Each Junimo gets its own pace, a bit faster or slower than the rest.",
+                "Each Onionling gets its own pace, a bit faster or slower than the rest.",
                 "junimo speed random different", IconOr("dice", "clover"));
 
             yield return new HeaderOption("Jobs");

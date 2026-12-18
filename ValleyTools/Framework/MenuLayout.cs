@@ -36,6 +36,7 @@ namespace ValleyTools.Framework
             ["fishing.instantcatch"] = "fishing.minigame",
             ["info.birthdays"] = "info.birthdaymsg",
             ["info.birthdaystomorrow"] = "info.birthdaymsg",
+            ["qol.world.resetmap"] = "qol.reset.run",
         };
 
         private static readonly Move[] Moves =
@@ -80,6 +81,7 @@ namespace ValleyTools.Framework
             new("specials", "qol.travel.", "movement", "Map travel"),
             new("specials", "qol.events.", "events", "Festivals"),
             new("specials", "qol.world.", "tools", "Convenience"),
+            new("specials", "qol.reset.", "tools", "Reset map features"),
             new("specials", "arcade.", "info", "Arcade cheats"),
             // display-only overlays from other pages
             new("farmextras", "farm.ranges", "info", "Camera & view"),

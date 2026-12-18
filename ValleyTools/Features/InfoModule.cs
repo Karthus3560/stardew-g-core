@@ -21,6 +21,21 @@ namespace ValleyTools.Features
         private const string KeyTrees = "info.trees";
         private const string KeyPrices = "info.prices";
         private const string KeyCart = "info.travelingcart";
+        private const string KeyHover = "info.hover";
+
+        /// <summary>The Hover notes master switch: off hides every hover note (Look closer tooltips and item notes); each row keeps its own setting.</summary>
+        private static bool HoverOn => Val(KeyHover, 1) != 0;
+
+        /// <summary>A Look closer or Item notes row: greyed out while Hover notes is off.</summary>
+        private static MenuOption UnderHover(MenuOption row)
+        {
+            if (row is not HeaderOption)
+            {
+                row.ParentOn = () => HoverOn;
+                row.ParentOffReason = "Hover notes is off";
+            }
+            return row;
+        }
 
         public override string Id => "info";
         public override string Name => "Info & View";
@@ -58,7 +73,7 @@ namespace ValleyTools.Features
 
         public override void Update(uint ticks)
         {
-            if (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0)
+            if (HoverOn && (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0))
                 this.UpdateHover(ticks);
             if (On(KeyBadge) && ticks % 60 == 0)
                 this.RefreshBadge();
@@ -88,7 +103,7 @@ namespace ValleyTools.Features
                 this.SafeDraw("XP bar", () => this.DrawXpBar(b));
                 this.SafeDraw("level-up popup", () => this.DrawLevelPopup(b));
             }
-            if (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0)
+            if (HoverOn && (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0))
                 this.DrawHover(b);
         }
 
@@ -97,27 +112,33 @@ namespace ValleyTools.Features
         public override IEnumerable<MenuOption> Build()
         {
             yield return new HeaderOption("Look closer");
+            yield return new ToggleOption(KeyHover, "Hover notes", () => HoverOn, v => Set(KeyHover, v))
+            {
+                Description = "One switch for every hover note: the crop, machine, tree and bush tooltips and their sell prices, and the item notes card (sell price, seed harvest price, museum, never shipped, bundle hints, machine products). Off hides them all; each one below keeps its own setting for when you turn this back on.",
+                Keywords = "hover notes tooltip master all info item notes off hide",
+                Icon = IconOr("hovernotes", "info"),
+            };
             yield return this.LookupRow();
-            yield return Toggle(KeyCrops, "Crop info on hover",
+            yield return UnderHover(Toggle(KeyCrops, "Crop info on hover",
                 "Point at a planted crop to see what it is, how many days are left, whether it's watered today and how often it regrows.",
-                "crop hover tooltip days ready watered regrow", icon: "sprout");
-            yield return Toggle(KeyMachines, "Machine info on hover",
+                "crop hover tooltip days ready watered regrow", icon: "sprout"));
+            yield return UnderHover(Toggle(KeyMachines, "Machine info on hover",
                 "Point at a working machine to see what it's making and how long is left.",
-                "machine keg jar furnace hover tooltip time ready", icon: "keg");
-            yield return new ToggleOption(KeyTrees, "Tree and bush info on hover", () => Val(KeyTrees, 1) != 0, v => Set(KeyTrees, v))
+                "machine keg jar furnace hover tooltip time ready", icon: IconOr("machineinfo", "keg")));
+            yield return UnderHover(new ToggleOption(KeyTrees, "Tree and bush info on hover", () => Val(KeyTrees, 1) != 0, v => Set(KeyTrees, v))
             {
                 Description = "Point at a tree, fruit tree, tea bush or modded bush (Cornucopia and the like), in the ground or in a garden pot. You see its growth stage, days until mature, fruit quality and whether it's ready. Wild berry bushes are left out.",
                 Keywords = "tree fruit tree tea bush hover tooltip growth stage mature quality cornucopia",
                 Icon = "treeinfo",
-            };
-            yield return new ToggleOption(KeyPrices, "Value in world tooltips", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
+            });
+            yield return UnderHover(new ToggleOption(KeyPrices, "Value in world tooltips", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
             {
                 Description = "The crop, tree, bush and machine tooltips add what the harvest or product sells for, with your professions counted. It's a line inside G-Core's own tooltip, so it never stacks with another mod's price box.",
                 Keywords = "price sell value gold money hover tooltip harvest",
                 Icon = "sellprice",
-            };
+            });
             foreach (var row in this.ItemCardRows())
-                yield return row;
+                yield return UnderHover(row);
             foreach (var row in this.SocialRows())
                 yield return row;
 

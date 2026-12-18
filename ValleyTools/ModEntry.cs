@@ -22,7 +22,7 @@ namespace ValleyTools
         internal Dictionary<string, Texture2D> Icons { get; } = new();
 
         /// <summary>Feature pages that live in their own files (see <see cref="FeatureModule"/>).</summary>
-        internal FeatureModule[] Modules { get; } =
+        internal FeatureModule[] Modules { get; private set; } =
         {
             new FarmModule(),
             new FriendsModule(),
@@ -45,7 +45,7 @@ namespace ValleyTools
             new ProgressModule(),
             new SpecialsModule(),
             new InfoModule(),
-            new JunimosModule(),
+            new JunimosModule(), // "classic" Onionlings: only when the Onionlings mod isn't installed (see Entry)
             new ShopsModule(),
             new MissingModule(),
             new AddonsModule(),
@@ -57,6 +57,9 @@ namespace ValleyTools
         public override void Entry(IModHelper helper)
         {
             Instance = this;
+            // the Onionling crew has its own mod now: with it installed, G-Core's built-in copy stays out (no second crew, no second tab)
+            if (helper.ModRegistry.IsLoaded(OnionlingsId))
+                this.Modules = this.Modules.Where(m => m is not JunimosModule).ToArray();
             try
             {
                 this.Config = helper.ReadConfig<ModConfig>();
@@ -117,6 +120,7 @@ namespace ValleyTools
             helper.Events.Input.ButtonPressed += this.OnButtonPressed;
             helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
             helper.Events.Display.RenderedWorld += this.OnRenderedWorld;
+            helper.Events.Display.RenderedStep += this.OnRenderedStep;
             helper.Events.Display.RenderedHud += (_, e) =>
             {
                 if (Context.IsWorldReady)
@@ -245,21 +249,34 @@ namespace ValleyTools
             var addons = Framework.Addons.List.Where(a => a.PageName != null && a.GameRows.Count > 0).Select(a =>
                 new MenuPage("addon." + a.Mod.UniqueID, a.PageName!, a.PageIcon.Length > 0 ? a.PageIcon : Framework.Addons.IconKey(a, null, -1) ?? "toolbox", () => AddonsModule.Rows(a))
                 {
-                    Side = !string.Equals(a.Mod.UniqueID, GSquadId, StringComparison.OrdinalIgnoreCase),
+                    Side = !string.Equals(a.Mod.UniqueID, GSquadId, StringComparison.OrdinalIgnoreCase)
+                           && !string.Equals(a.Mod.UniqueID, OnionlingsId, StringComparison.OrdinalIgnoreCase),
                 }).ToList();
-            var squad = addons.FirstOrDefault(p => !p.Side);
+            var squad = addons.FirstOrDefault(p => p.Id == "addon." + GSquadId);
+            var onionlings = addons.FirstOrDefault(p => p.Id == "addon." + OnionlingsId);
             foreach (var m in this.Modules.Where(m => m.HasPage && (m is not AddonsModule || Framework.Addons.AnyGameRows)))
             {
                 yield return new MenuPage(m.Id, m.Name, m.Icon, rows(m.Id)) { Side = !m.TopTab };
+                // G Squad sits right after the Onionlings tab: G-Core's classic one, or the Onionlings mod's in its place
                 if (m is JunimosModule && squad != null)
                     yield return squad;
+                if (m is InfoModule && !this.Modules.Any(x => x is JunimosModule))
+                {
+                    if (onionlings != null)
+                        yield return onionlings;
+                    if (squad != null)
+                        yield return squad;
+                }
             }
-            foreach (var page in addons.Where(p => p != squad))
+            foreach (var page in addons.Where(p => p != squad && p != onionlings))
                 yield return page;
         }
 
         /// <summary>G Squad: hire villagers to follow you and work (replaces G-Core's old Hire Help).</summary>
         internal const string GSquadId = "K4rthus.GSquad";
+
+        /// <summary>Onionlings: the crew of little spring-onion helpers, which used to be built into G-Core. Its tab is G-Core's Onionlings cheat page.</summary>
+        internal const string OnionlingsId = "K4rthus.Onionlings";
 
         /// <summary>Open Stardew G-Core on a given page (e.g. back to Shops after a shop closes).</summary>
         /// <summary>Favourites that pointed at rows removed as duplicates now point at the row that stayed.</summary>
@@ -518,6 +535,14 @@ namespace ValleyTools
             if (Context.IsWorldReady)
                 foreach (var module in this.Modules)
                     this.Guard($"{module.Name} world drawing", () => module.RenderedWorld(e.SpriteBatch));
+        }
+
+        private void OnRenderedStep(object? sender, RenderedStepEventArgs e)
+        {
+            if (e.Step != StardewValley.Mods.RenderSteps.World_Sorted || !Context.IsWorldReady)
+                return;
+            foreach (var module in this.Modules)
+                this.Guard($"{module.Name} world drawing", () => module.RenderedSorted(e.SpriteBatch));
         }
 
         private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)

@@ -406,6 +406,8 @@ namespace ValleyTools.Features
                 yield return row;
             foreach (var row in self.QolRows())
                 yield return row;
+            foreach (var row in self.ResetRows())
+                yield return row;
 
             foreach (var option in SpecialsZoom.Build())
                 yield return option;

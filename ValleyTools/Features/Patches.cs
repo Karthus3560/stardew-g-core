@@ -163,6 +163,23 @@ namespace ValleyTools.Features
         /// <summary>Set while a Junimo of the crew swings its tool and "Crew uses my tool cheats" is off: your tool cheats then leave the hit alone.</summary>
         internal static bool CrewSwing;
 
+        /// <summary>Set by a helper mod while its crew swings and should share your tool cheats (see <see cref="NotYourTool"/>).</summary>
+        internal static bool CrewShare;
+
+        /// <summary>A tool the player isn't holding (not the current tool, not in the backpack): a helper mod's own axe or pickaxe
+        /// that names you as its last user (Onionlings does). Your tool cheats leave its hits alone unless <see cref="CrewShare"/> is set.</summary>
+        private static bool NotYourTool(Tool t, Farmer who)
+        {
+            if (CrewShare || ReferenceEquals(t, who.CurrentTool))
+                return false;
+            foreach (var item in who.Items)
+            {
+                if (ReferenceEquals(item, t))
+                    return false;
+            }
+            return true;
+        }
+
         private static void Tree_Prefix(Tree __instance, Tool t, int explosion, Vector2 tileLocation)
         {
             Guard(Trees, () =>
@@ -170,7 +187,7 @@ namespace ValleyTools.Features
                 if (t == null || explosion > 0 || __instance.health.Value <= -99f)
                     return;
                 var who = t.getLastFarmerToUse();
-                if (who == null || !who.IsLocalPlayer || CrewSwing)
+                if (who == null || !who.IsLocalPlayer || CrewSwing || NotYourTool(t, who))
                     return;
 
                 if (S.OneHitDestroy && __instance.health.Value > 1f)
@@ -203,7 +220,7 @@ namespace ValleyTools.Features
             Guard(key, () =>
             {
                 var who = t.getLastFarmerToUse();
-                if (who != null && !who.IsLocalPlayer || CrewSwing)
+                if (who != null && !who.IsLocalPlayer || CrewSwing || who != null && NotYourTool(t, who))
                     return;
                 if (S.IgnoreToolTier || S.OneHitDestroy)
                 {
