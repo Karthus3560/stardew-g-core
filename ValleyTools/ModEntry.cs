@@ -40,6 +40,7 @@ namespace ValleyTools
             new MinesCombatExtras(),
             new PlayerExtrasModule(),
             new CookingModule(),
+            new CraftMenuModule(),
             new BundlesModule(),
             new WorldModule(),
             new ProgressModule(),
@@ -243,8 +244,8 @@ namespace ValleyTools
         /// Only these pages swap places among themselves; every other page (top tabs, add-ons, Settings) keeps its slot.</summary>
         private static readonly string[] TabOrder =
         {
-            "favourites", "player", "movement", "teleport", "tools", "combat", "time",
-            "monsters", "mines", "farm", "animals", "fishing", "friends", "items", "machines", "cooking", "bundles",
+            "favourites", "player", "movement", "teleport", "tools", "farm", "animals", "fishing", "items", "combat", "time",
+            "monsters", "mines", "friends", "machines", "cooking", "craftmenu", "bundles",
         };
 
         private static List<MenuPage> InTabOrder(List<MenuPage> pages)
@@ -270,7 +271,7 @@ namespace ValleyTools
             var onionlings = addons.FirstOrDefault(p => p.Id == "addon." + OnionlingsId);
             foreach (var m in this.Modules.Where(m => m.HasPage && (m is not AddonsModule || Framework.Addons.AnyGameRows)))
             {
-                yield return new MenuPage(m.Id, m.Name, m.Icon, rows(m.Id)) { Side = !m.TopTab };
+                yield return new MenuPage(m.Id, m.Name, m.Icon, rows(m.Id)) { Side = !m.TopTab, Preview = m.CreatePreview() };
                 // G Squad sits right after the Onionlings tab: G-Core's classic one, or the Onionlings mod's in its place
                 if (m is JunimosModule && squad != null)
                     yield return squad;
@@ -483,7 +484,7 @@ namespace ValleyTools
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
         {
             // the menu saves when it closes, but not when another menu or a warp replaces it: catch that too
-            bool menuOpen = Game1.activeClickableMenu is ToolsMenu;
+            bool menuOpen = Game1.activeClickableMenu is ToolsMenu or Features.CraftMenuModule.CraftMenuEditor;
             if (this.menuWasOpen && !menuOpen)
                 this.SaveConfig();
             this.menuWasOpen = menuOpen;

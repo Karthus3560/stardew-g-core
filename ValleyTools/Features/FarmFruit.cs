@@ -209,6 +209,8 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "cavepool",
             };
+            foreach (var row in CaveSwapRows())
+                yield return row;
         }
     }
 }

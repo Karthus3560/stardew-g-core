@@ -43,6 +43,9 @@ namespace ValleyTools.Features
             if (player == null || location == null)
                 return;
 
+            if (chainStumps.Count > 0)
+                Patches.WhileChaining(ClearChainStumps);
+
             // infinite water
             if (s.InfiniteWater && player.CurrentTool is WateringCan can && can.WaterLeft < can.waterCanMax)
                 can.WaterLeft = can.waterCanMax;
@@ -240,15 +243,66 @@ namespace ValleyTools.Features
             return true;
         }
 
+        /// <summary>Trees felled by Chain chop whose stump still has to go: a stump can only be cleared once its tree has landed.</summary>
+        private static readonly Dictionary<Tree, (GameLocation Location, Vector2 Tile, Tool Tool, int Day, int Tick)> chainStumps = new();
+
+        /// <summary>Clear the stumps Chain chop left, each with a normal axe hit so drops and XP are the game's own.</summary>
+        private static void ClearChainStumps()
+        {
+            int budget = 8;
+            foreach (var (tree, job) in chainStumps.ToArray())
+            {
+                if (job.Day != Game1.Date.TotalDays)
+                {
+                    chainStumps.Remove(tree);
+                    continue;
+                }
+                if (job.Location != Game1.currentLocation)
+                    continue; // trees only fall while you're there: carry on when you're back
+                if (!job.Location.terrainFeatures.TryGetValue(job.Tile, out var there) || there != tree || tree.health.Value <= -99f || tree.tapped.Value)
+                {
+                    chainStumps.Remove(tree);
+                    continue;
+                }
+                if (tree.falling.Value)
+                    continue;
+                if (!tree.stump.Value)
+                {
+                    // the tree you're chopping yourself, not down yet: forget it if you walk away from it
+                    if (Game1.ticks - job.Tick > 600)
+                        chainStumps.Remove(tree);
+                    continue;
+                }
+                if (budget-- <= 0)
+                    return;
+                chainStumps.Remove(tree);
+                tree.health.Value = 1f;
+                if (tree.performToolAction(job.Tool, 0, job.Tile))
+                    job.Location.terrainFeatures.Remove(job.Tile);
+            }
+        }
+
+        private const string KeyChopCount = "tools.chain.count";
+        private const string KeyChopRange = "tools.chain.range";
+        private const string KeyChopStumps = "tools.chain.stumps";
+
         public static void ChainChop(Tree origin, Tool tool, Vector2 originTile)
         {
+            // the limit counts the tree you hit too
+            int cap = Math.Max(1, S.Get(KeyChopCount, ChainBreak.DefaultCount)) - 1;
+            int range = S.Get(KeyChopRange, ChainBreak.RangeNoLimit);
+            if (range >= ChainBreak.RangeNoLimit)
+                range = int.MaxValue;
+            bool stumps = S.Get(KeyChopStumps, 1) != 0;
             var location = origin.Location ?? Game1.currentLocation;
+            if (stumps && !origin.tapped.Value)
+                chainStumps[origin] = (location, originTile, tool, Game1.Date.TotalDays, Game1.ticks);
             var visited = new HashSet<Vector2> { originTile };
             var queue = new Queue<Vector2>();
             queue.Enqueue(originTile);
             var targets = new List<(Tree Tree, Vector2 Tile)>();
 
-            while (queue.Count > 0 && targets.Count < 40)
+            while (queue.Count > 0 && targets.Count < cap)
             {
                 var current = queue.Dequeue();
                 for (int dx = -2; dx <= 2; dx++)
@@ -256,7 +310,7 @@ namespace ValleyTools.Features
                     for (int dy = -2; dy <= 2; dy++)
                     {
                         var tile = new Vector2(current.X + dx, current.Y + dy);
-                        if (!visited.Add(tile))
+                        if (targets.Count >= cap || Math.Max(Math.Abs(tile.X - originTile.X), Math.Abs(tile.Y - originTile.Y)) > range || !visited.Add(tile))
                             continue;
                         if (location.terrainFeatures.TryGetValue(tile, out var feature) && feature is Tree tree
                             && !tree.stump.Value && !tree.tapped.Value && tree.growthStage.Value >= 5 && tree.health.Value > 0 && !tree.falling.Value)
@@ -272,6 +326,8 @@ namespace ValleyTools.Features
             {
                 tree.health.Value = 1f;
                 tree.performToolAction(tool, 0, tile);
+                if (stumps)
+                    chainStumps[tree] = (location, tile, tool, Game1.Date.TotalDays, Game1.ticks);
             }
         }
 
@@ -514,11 +570,53 @@ namespace ValleyTools.Features
             yield return new ToggleOption("tools.tier", "Ignore tool level", () => S.IgnoreToolTier, v => S.IgnoreToolTier = v)
             { Description = "Large stumps, logs and boulders accept any axe or pickaxe, like an iridium one.", Keywords = "iridium upgrade strength" };
             yield return new ToggleOption("tools.chain", "Chain chop", () => S.ChainChop, v => S.ChainChop = v)
-            { Description = "Chopping a grown tree fells every tree connected to it (up to 40). Tapped trees are skipped.", Keywords = "timber forest axe" };
+            { Description = "Chopping a grown tree fells every tree connected to it. The rows below set how many, how far, and whether the stumps go too. Tapped trees are skipped.", Keywords = "timber forest axe" };
+            yield return UnderChop(new SliderOption(KeyChopCount, "Trees per chop", 1, MaxCount / ChainBreak.CountStep, () => Steps(KeyChopCount), v => S.Set(KeyChopCount, v * ChainBreak.CountStep), v => $"Up to {v * ChainBreak.CountStep}")
+            { Description = "The most trees one chop fells, the one you hit included. Default: 40.", Keywords = "chain chop amount limit how many trees", Icon = "chopcount" });
+            yield return UnderChop(new SliderOption(KeyChopRange, "Chain chop range", 2, ChainBreak.RangeNoLimit, () => S.Get(KeyChopRange, ChainBreak.RangeNoLimit), v => S.Set(KeyChopRange, v), RangeText)
+            { Description = "How far from the tree you hit the chain may go. At the end of the slider: no limit, as long as the trees stand within two tiles of each other.", Keywords = "chain chop distance tiles radius how far", Icon = "choprange" });
+            yield return UnderChop(new ToggleOption(KeyChopStumps, "Chain chop clears stumps", () => S.Get(KeyChopStumps, 1) != 0, v => S.Set(KeyChopStumps, v ? 1 : 0))
+            { Description = "Stumps of the trees you chop and the chain fells are cleared once the trees have landed, with their normal wood and XP. Off: the stumps stay for you to chop.", Keywords = "chain chop stump clear remove leave", Icon = "chopstumps" });
+            yield return new ToggleOption(ChainBreak.Key, "Chain break", () => ChainBreak.On, v => S.Set(ChainBreak.Key, v ? 1 : 0))
+            {
+                Description = "Breaking a rock or ore node with your pickaxe also breaks the rocks touching it, and the ones touching those. The rows below set how many, how far, which rocks and what it costs. Drops, XP and ladders are the normal ones. The first rock takes its usual hits, or one with One-hit destroy. Auto-mine keeps breaking one rock at a time. Big boulders are left alone.",
+                Keywords = "chain mine rock stone ore node vein pickaxe quarry mines",
+                Icon = "chainbreak",
+                Available = () => ChainBreak.Working,
+            };
+            yield return UnderBreak(new SliderOption(ChainBreak.KeyCount, "Rocks per swing", 1, MaxCount / ChainBreak.CountStep, () => Steps(ChainBreak.KeyCount), v => S.Set(ChainBreak.KeyCount, v * ChainBreak.CountStep), v => $"Up to {v * ChainBreak.CountStep}")
+            { Description = "The most rocks one swing breaks, the one you hit included. Default: 40.", Keywords = "chain break amount limit how many rocks stones", Icon = "breakcount" });
+            yield return UnderBreak(new SliderOption(ChainBreak.KeyRange, "Chain break range", 1, ChainBreak.RangeNoLimit, () => S.Get(ChainBreak.KeyRange, ChainBreak.RangeNoLimit), v => S.Set(ChainBreak.KeyRange, v), RangeText)
+            { Description = "How far from the rock you hit the chain may go. At the end of the slider: no limit, as long as the rocks touch.", Keywords = "chain break distance tiles radius how far", Icon = "breakrange" });
+            yield return UnderBreak(new ChoiceOption(ChainBreak.KeyKind, "Chain break hits", ChainBreak.Kinds, () => Math.Clamp(S.Get(ChainBreak.KeyKind), 0, ChainBreak.Kinds.Length - 1), v => S.Set(ChainBreak.KeyKind, v))
+            { Description = "Everything: any rock. Ore and gems: geode rocks and coal too, plain rocks are left standing. Same kind: hit copper and only the copper joined to it breaks; plain rocks count as one kind.", Keywords = "chain break filter ore vein gem geode node only same type", Icon = "breakkind" });
+            yield return UnderBreak(new SliderOption(ChainBreak.KeyEnergy, "Energy per rock", 0, 4, () => (int)Math.Round(Math.Clamp(S.Get(ChainBreak.KeyEnergy), 0, 100) / 25.0), v => S.Set(ChainBreak.KeyEnergy, v * 25), v => v == 0 ? "Free" : $"{v * 25}%")
+            { Description = "What each rock after the first costs, as a share of a normal swing. Free: the whole chain takes one swing's energy. Above that, the chain stops when you're nearly out of energy. Your other energy settings still count.", Keywords = "chain break stamina energy cost", Icon = "breakenergy" });
 
             yield return new HeaderOption("Convenience");
             yield return new ToggleOption("tools.auto", "Auto tool", () => S.AutoTool, v => S.AutoTool = v)
             { Description = "When you use a tool, it switches to the right one in your hotbar: pickaxe for rocks, axe for trees, scythe for grass and weeds, can for dry crops, weapon near monsters.", Keywords = "switch swap" };
+        }
+
+        /// <summary>The top of the "per swing" sliders. 100 rocks took about 39 ms in one go, 40 about 14 ms, 200 about 56 ms.</summary>
+        private const int MaxCount = 100;
+
+        private static int Steps(string key) => Math.Clamp((int)Math.Round(S.Get(key, ChainBreak.DefaultCount) / (double)ChainBreak.CountStep), 1, MaxCount / ChainBreak.CountStep);
+
+        private static string RangeText(int tiles) => tiles >= ChainBreak.RangeNoLimit ? "No limit" : tiles == 1 ? "1 tile" : $"{tiles} tiles";
+
+        private static MenuOption UnderChop(MenuOption row)
+        {
+            row.ParentOn = () => S.ChainChop;
+            row.ParentOffReason = "Chain chop is off";
+            return row;
+        }
+
+        private static MenuOption UnderBreak(MenuOption row)
+        {
+            row.ParentOn = () => ChainBreak.Working && ChainBreak.On;
+            row.ParentOffReason = "Chain break is off";
+            return row;
         }
 
         public static IEnumerable<MenuOption> BuildReach(ModEntry mod)

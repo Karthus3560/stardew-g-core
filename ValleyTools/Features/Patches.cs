@@ -56,6 +56,8 @@ namespace ValleyTools.Features
                 prefix: Hook(nameof(DamageMonster_Prefix))));
             Try(Hurt, () => h.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.takeDamage)), prefix: Hook(nameof(TakeDamage_Prefix))));
 
+            ChainBreak.Apply(h, monitor);
+
             monitor.Log($"Patches active: {string.Join(", ", active)}", LogLevel.Trace);
         }
 
@@ -160,6 +162,21 @@ namespace ValleyTools.Features
 
         private static bool chaining;
 
+        /// <summary>Run something that chops trees without setting off another Chain chop.</summary>
+        internal static void WhileChaining(Action action)
+        {
+            bool was = chaining;
+            chaining = true;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                chaining = was;
+            }
+        }
+
         /// <summary>Set while a Junimo of the crew swings its tool and "Crew uses my tool cheats" is off: your tool cheats then leave the hit alone.</summary>
         internal static bool CrewSwing;
 
@@ -179,6 +196,10 @@ namespace ValleyTools.Features
             }
             return true;
         }
+
+        /// <summary>Whether this swing is the player's own: not a helper's, not Auto-mine's, not one hit of a running chain.</summary>
+        internal static bool YourSwing(Tool t, Farmer who)
+            => !chaining && who != null && who.IsLocalPlayer && !CrewSwing && !NotYourTool(t, who);
 
         private static void Tree_Prefix(Tree __instance, Tool t, int explosion, Vector2 tileLocation)
         {

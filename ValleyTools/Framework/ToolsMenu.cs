@@ -22,6 +22,14 @@ namespace ValleyTools.Framework
         /// <summary>Tooltip for the point (null for none).</summary>
         string? HoverText(int x, int y);
         void Dispose();
+        /// <summary>Classic look: the widest the panel may get.</summary>
+        int ClassicWidth => 420;
+        /// <summary>The mouse button is still down after a click inside the panel (the point may have left it).</summary>
+        void Held(int x, int y) { }
+        /// <summary>The mouse button went up after a click inside the panel.</summary>
+        void Released(int x, int y) { }
+        /// <summary>The wheel turned over the panel. Returns whether the panel used it.</summary>
+        bool Scroll(int direction) => false;
     }
 
     internal sealed class MenuPage
@@ -103,6 +111,9 @@ namespace ValleyTools.Framework
 
         /// <summary>A favourite chip pressed but not yet released: it acts on release.</summary>
         private MenuOption? chipPressed;
+
+        /// <summary>The picture panel the mouse went down on, until the button is released.</summary>
+        private IPreviewPanel? previewHeld;
 
         /// <summary>The Favourites page's Edit mode: the rows themselves are dragged into a new order (saved when it ends).</summary>
         private bool favEdit;
@@ -658,7 +669,7 @@ namespace ValleyTools.Framework
             int listWidth = this.content.Width - 56;
             if (this.ActivePreview != null)
             {
-                int previewWidth = Math.Min(420, (int)(this.content.Width * 0.42f));
+                int previewWidth = Math.Min(this.ActivePreview.ClassicWidth, (int)(this.content.Width * 0.42f));
                 this.previewArea = new Rectangle(this.content.Right - previewWidth, listTop, previewWidth, this.content.Bottom - listTop);
                 listWidth = this.content.Width - previewWidth - 16 - 56;
             }
@@ -1209,15 +1220,26 @@ namespace ValleyTools.Framework
             if (this.pages[i].Side)
             {
                 int side = this.SideEdge;
-                return new(this.xPositionOnScreen - side + 4, this.yPositionOnScreen + 40 + slot * (side + TabGap), side, side);
+                return new(this.xPositionOnScreen - side + 4, this.yPositionOnScreen + this.SideTop + slot * this.SideStep, side, Math.Min(side, this.SideStep));
             }
             int size = this.TabEdge;
-            return new(this.xPositionOnScreen + 40 + slot * (size + TabGap), this.yPositionOnScreen - size + 4, size, size);
+            return new(this.xPositionOnScreen + this.TopLeft + slot * this.TopStep, this.yPositionOnScreen - size + 4, Math.Min(size, this.TopStep), size);
         }
 
         /// <summary>Classic tabs shrink a little when there are many pages or the window is small.</summary>
         private int TabEdge => Math.Clamp((this.width - 80) / Math.Max(1, this.topCount) - TabGap, 44, TabSize);
-        private int SideEdge => Math.Clamp((this.height - 80) / Math.Max(1, this.sideCount) - TabGap, 40, TabSize);
+        private int SideEdge => Math.Clamp((this.height - 80) / Math.Max(1, this.sideCount) - TabGap, SideMin, TabSize);
+
+        private bool TopFits => this.topCount * (44 + TabGap) <= this.width - 80;
+        private int TopLeft => this.TopFits ? 40 : 16;
+        private int TopStep => this.TopFits ? this.TabEdge + TabGap : Math.Min(44 + TabGap, (this.width - 72) / Math.Max(1, this.topCount));
+
+        /// <summary>The smallest box the side tabs are drawn as.</summary>
+        private const int SideMin = 40;
+        /// <summary>Whether the side tabs fit the window with gaps between them. If not, they use the window's whole height and overlap as much as needed.</summary>
+        private bool SideFits => this.sideCount * (SideMin + TabGap) <= this.height - 80;
+        private int SideTop => this.SideFits ? 40 : 20;
+        private int SideStep => this.SideFits ? this.SideEdge + TabGap : Math.Min(SideMin + TabGap, (this.height - 40) / Math.Max(1, this.sideCount));
 
         private Rectangle ThumbRect()
         {
@@ -1698,6 +1720,7 @@ namespace ValleyTools.Framework
             // preview panel
             if (this.ActivePreview != null && this.previewArea.Contains(x, y))
             {
+                this.previewHeld = this.ActivePreview;
                 string? favourite = this.ActivePreview.Click(x, y, this.previewArea);
                 if (favourite != null)
                     this.ToggleFavourite(favourite);
@@ -1772,11 +1795,18 @@ namespace ValleyTools.Framework
             }
             if (this.chipPressed != null || this.favDrag != null)
                 return;
+            this.previewHeld?.Held(x, y);
             this.held?.OnHeld(x, y);
         }
 
         public override void releaseLeftClick(int x, int y)
         {
+            if (this.previewHeld is { } panel)
+            {
+                this.previewHeld = null;
+                panel.Released(x, y);
+                return;
+            }
             if (this.chipPressed != null)
             {
                 var option = this.chipPressed;
@@ -1828,6 +1858,8 @@ namespace ValleyTools.Framework
 
         public override void receiveScrollWheelAction(int direction)
         {
+            if (this.ActivePreview != null && this.previewArea.Contains(Game1.getMouseX(true), Game1.getMouseY(true)) && this.ActivePreview.Scroll(direction))
+                return;
             // Book: the wheel scrolls the page under the cursor
             if (BookTheme)
                 this.ScrollPane(this.PaneAt(Game1.getMouseX(true), Game1.getMouseY(true)), direction > 0 ? -1 : 1);
@@ -2160,13 +2192,18 @@ namespace ValleyTools.Framework
                 if (this.pages[i].Side)
                 {
                     // the box runs right into the window so its right edge is hidden (or overlaps for the current tab)
-                    drawTextureBox(b, rect.X + lift, rect.Y, rect.Width + (isCurrent ? 24 : 16), rect.Height, tint);
-                    Ui.IconAt(b, this.pages[i].Icon, rect.X + lift + (rect.Width - iconSize) / 2 + 2, rect.Y + (rect.Height - iconSize) / 2, iconSize, iconTint);
+                    drawTextureBox(b, rect.X + lift, rect.Y, rect.Width + (isCurrent ? 24 : 16), Math.Max(SideMin, rect.Height), tint);
+                    if (rect.Height < 36)
+                        iconSize = 24;
+                    Ui.IconAt(b, this.pages[i].Icon, rect.X + lift + (rect.Width - iconSize) / 2 + 2, rect.Y + (Math.Max(SideMin, rect.Height) - iconSize) / 2, iconSize, iconTint);
                     continue;
                 }
                 // the box runs down into the window so its bottom edge is hidden (or overlaps for the current tab)
-                drawTextureBox(b, rect.X, rect.Y + lift, rect.Width, rect.Height + (isCurrent ? 24 : 16), tint);
-                Ui.IconAt(b, this.pages[i].Icon, rect.X + (rect.Width - iconSize) / 2, rect.Y + lift + (rect.Height - iconSize) / 2 + 2, iconSize, iconTint);
+                if (rect.Width < 36)
+                    iconSize = 24;
+                int box = Math.Max(SideMin, rect.Width);
+                drawTextureBox(b, rect.X, rect.Y + lift, box, rect.Height + (isCurrent ? 24 : 16), tint);
+                Ui.IconAt(b, this.pages[i].Icon, rect.X + (box - iconSize) / 2, rect.Y + lift + (rect.Height - iconSize) / 2 + 2, iconSize, iconTint);
             }
         }
 

@@ -39,6 +39,7 @@ namespace ValleyTools.Features
         }
 
         public override string Id => "items";
+        public override bool TopTab => true;
         public override string Name => "Items";
         public override string Icon => "chest";
 

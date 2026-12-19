@@ -27,6 +27,9 @@ namespace ValleyTools.Framework
         /// <summary>False: the module keeps running but has no page of its own (its rows are shown on other pages, see <see cref="MenuLayout"/>).</summary>
         public virtual bool HasPage => true;
 
+        /// <summary>A picture panel shown beside the page's rows (made new each time the menu opens), or null.</summary>
+        public virtual IPreviewPanel? CreatePreview() => null;
+
         protected static ModEntry Mod => ModEntry.Instance;
         protected static IMonitor Monitor => ModEntry.Instance.Monitor;
         protected static CheatSettings S => ModEntry.Instance.Config.Cheats;

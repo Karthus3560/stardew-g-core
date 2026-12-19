@@ -71,6 +71,12 @@ namespace ValleyTools.Features
                     return;
             }
 
+            if (On(KeyTrash) && TrashCanAt(location, tile) is { } canId)
+            {
+                this.DescribeTrashCan(location, canId);
+                return;
+            }
+
             if (Val(KeyTrees, 1) != 0)
             {
                 Bush? potBush = (obj as IndoorPot)?.bush.Value;

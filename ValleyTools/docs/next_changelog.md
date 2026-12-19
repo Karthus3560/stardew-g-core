@@ -1,3 +1,42 @@
+# G-Core 1.10.0: the crafting menu
+
+Off until you turn it on. While it's off, the crafting menu is exactly the game's.
+
+## New
+- New page: Crafting Menu, right after Cooking & Crafting. Turn on Craft menu and the game's crafting page sorts itself into groups: Machines, Storage, Farming, Fishing, Combat & Rings, Food & Camping, Fences & Paths, Lighting, Decor & Signs, Totems & Travel and Other. Recipes from other mods are sorted too. No recipe file is changed, so turning it off puts everything back.
+- New: Cook menu does the same for dishes, grouped by what they do for you.
+- New: group tabs with their own icons, beside the menu or in its top row, plus a search button that finds recipes by name in your language.
+- New: Tab set. Pick 7 tabs (the default), 5 tabs or all 11, or My own, where you switch each tab on or off. Recipes from a tab you don't keep move under the nearest one that's left, so nothing goes missing. Point at a tab to see which groups are in it.
+- New: a live preview on the page. It's the game's real crafting menu drawn small, and every setting shows in it right away. Drag a recipe to a new spot, drop it on a tab to move it to that group, or drag the tabs to reorder the groups. Full size opens the preview as big as the real menu.
+- New: how it looks and sorts is up to you. Group tabs, Group labels, Cell style, Recipe order (game order, small first, big first, name, most made or your own order) and Ready to craft (first, or only those).
+- New: pin recipes to the front (point at one in the crafting menu and press P) and hide the ones you never make. Hidden recipes stay listed on the page, with a button to bring them back.
+- New: Crafting cost and Crafting batch (Cooking & Crafting > Kitchen). Craft for 75%, 50% or 25% of the materials, or get x2, x3 or x5 from one craft. Works with recipes from other mods too, except the few that a mod replaces through SpaceCore: those keep their own cost and amount.
+
+## Changed
+- The Farm, Animals, Fishing and Items tabs in the G-Core menu moved from the side to the top row, so the side isn't so crowded.
+
+## Fixed
+- Fixed: on small windows the Classic menu's side tabs could run off the bottom of the screen. They now shrink to fit.
+
+# G-Core 1.9.0 (from Nexus comments)
+
+Includes the Chain chop fix first built as 1.8.1, which was never released. Every new feature is off until you turn it on, and Chain chop works as before until you change its new rows.
+
+## New
+- New: Swap farm cave (Farm > Fruit trees & cave). Change Demetrius' cave between fruit bats and mushrooms whenever you like. Mushrooms waiting in the boxes come to you, and fruit, machines and the dehydrator stay. Cave swap price makes it cost gold, if you want to earn it.
+- New: Chain break (Tools & Reach > Destruction). Breaking a rock or ore node with your pickaxe also breaks the rocks connected to it. Normal drops, XP and ladders. You set how it behaves:
+  - Rocks per swing: 5 to 100 (default 40).
+  - Chain break range: 1 to 20 tiles from the rock you hit, or no limit (default).
+  - Chain break hits: Everything (default), Ore and gems, or Same kind.
+  - Energy per rock: Free (default, the chain takes one swing's energy), 25%, 50%, 75% or 100% of a swing for each extra rock.
+- New: controls for Chain chop, on the same page. Trees per chop (5 to 100, default 40), Chain chop range (2 to 20 tiles, or no limit) and Chain chop clears stumps (on by default).
+- New: Targeted Bait boost (Fishing > Bite & minigame): Off, +25%, +50%, +75% or Always. It's how often another fish is swapped for the one the bait was made from. On Always that fish bites every time, as long as it can be caught there right now.
+- New: Giant crop quality (Farm > Crops). What giant crops drop can come out silver, gold or iridium, rolled piece by piece like Better quality.
+- New: Trash can info on hover (Info & View > Look closer): Off, Contents and odds, Contents only or Odds only. Point at a town trash can to see what's inside today and the odds of a find with today's luck. Looking doesn't search it.
+
+## Fixed
+- Fixed: Chain chop left the stumps behind. Every tree it fells, and the one you chop, now has its stump cleared as soon as it lands, with the normal wood, sap, seeds and XP. Stumps that were already there and tapped trees are left alone.
+
 # G-Core 1.8.0 (from Nexus comments)
 
 Tested in game on the test save with Better Inventory 1.0.3, single player. Not tested: co-op, the energy cost of the fishing rod, the Start over button, controller.

@@ -91,6 +91,7 @@ namespace ValleyTools.Features
         private static FishingModule instance = null!;
 
         public override string Id => "fishing";
+        public override bool TopTab => true;
         public override string Name => "Fishing";
         public override string Icon => "fish";
 
@@ -146,6 +147,7 @@ namespace ValleyTools.Features
                 postfix: new HarmonyMethod(typeof(FishingModule), nameof(OpenTreasure_Postfix))));
 
             this.PatchExtras(harmony);
+            this.PatchTargeted(harmony);
         }
 
         public override void Update(uint ticks)
@@ -193,6 +195,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Bite & minigame");
             yield return Toggle(KeyBite, "Instant bite", "A fish bites a moment after your bobber lands.", "fast hook nibble wait", icon: "quickbite");
             yield return Toggle(KeyAnyFish, "Any fish, any time", "Season, weather and time limits are ignored, as with Magic Bait. Legendary fish included.", "legendary season weather rain magic bait", icon: "magicbait", available: () => this.IsPatched(AnyFishPatch));
+            yield return this.TargetedRow();
             yield return new ChoiceOption("fishing.minigame", "Catch minigame", new[] { "Normal", "Auto-reel", "Instant catch" },
                 () => On(KeyInstantCatch) ? 2 : On(KeyAutoReel) ? 1 : 0,
                 v => { Set(KeyAutoReel, v == 1); Set(KeyInstantCatch, v == 2); })

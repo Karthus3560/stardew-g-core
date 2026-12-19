@@ -122,6 +122,7 @@ namespace ValleyTools.Framework
 
             // farm and animal extras (page-less FarmExtrasModule)
             new("farmextras", "farm.giantchance", "farm", "Crops"),
+            new("farmextras", "farm.giantquality", "farm", "Crops"),
             new("farmextras", "farm.replant", "farm", "Harvest & water"),
             new("farmextras", "farm.autowater", "farm", "Harvest & water"),
             new("farmextras", "farm.fences", "farm", "Buildings"),

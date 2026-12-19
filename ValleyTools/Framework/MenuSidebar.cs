@@ -52,7 +52,7 @@ namespace ValleyTools.Framework
             if (page == null || menu.GetChildMenu() != null || page.GetChildMenu() != null || page.GetType().Assembly != typeof(GameMenu).Assembly)
                 return;
             const int size = 76, gap = 10;
-            int left = Math.Min(menu.xPositionOnScreen, page.xPositionOnScreen);
+            int left = Math.Min(menu.xPositionOnScreen, page.xPositionOnScreen) - Features.CraftMenuModule.TabRoom(page); // the tidy crafting menu's group tabs come first
             int rightEdge = Math.Max(menu.xPositionOnScreen + menu.width, page.xPositionOnScreen + page.width);
             int x = left - size - 20;
             bool right = x < 4; // narrow screens: use the right side instead

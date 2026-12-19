@@ -23,6 +23,11 @@ namespace ValleyTools.Features
         private const string KeyQuality = "cooking.quality";
         private const string KeyFree = "cooking.free";
         private const string KeyFreeCraft = "cooking.freecraft";
+        /// <summary>Crafting materials needed: 0 = all, then steps of <see cref="CraftCosts"/>.</summary>
+        private const string KeyCraftCost = "cooking.craftcost";
+        /// <summary>How many a craft makes: 0 = the usual, then <see cref="CraftBatches"/>.</summary>
+        private const string KeyCraftBatch = "cooking.craftbatch";
+        private const string RecipePatch = "cooking.recipepatch";
         /// <summary>0 = cooking, 1 = crafting, 2 = both.</summary>
         private const string KeyList = "cooking.list";
         /// <summary>0 = all, 1 = known, 2 = not known.</summary>
@@ -32,6 +37,8 @@ namespace ValleyTools.Features
         private const string LearnedKey = "ValleyTools.Cooking.Learned";
 
         private static readonly string[] QualityModes = { "Normal", "Silver", "Gold", "Iridium", "Lucky" };
+        private static readonly int[] CraftCosts = { 100, 75, 50, 25 };
+        private static readonly int[] CraftBatches = { 1, 2, 3, 5 };
         private static readonly string[] ListModes = { "Cooking", "Crafting", "Both" };
         private static readonly string[] KnownModes = { "All", "Known", "Not known" };
 
@@ -67,6 +74,10 @@ namespace ValleyTools.Features
                     postfix: new HarmonyMethod(typeof(CookingModule), nameof(CreateItem_Postfix)));
             });
 
+            this.TryPatch(RecipePatch, () => harmony.Patch(
+                AccessTools.Constructor(typeof(CraftingRecipe), new[] { typeof(string), typeof(bool) }),
+                postfix: new HarmonyMethod(typeof(CookingModule), nameof(Recipe_Postfix))));
+
             this.TryPatch(FreePatch, () =>
             {
                 harmony.Patch(AccessTools.Method(typeof(CraftingRecipe), nameof(CraftingRecipe.doesFarmerHaveIngredientsInInventory)),
@@ -95,6 +106,21 @@ namespace ValleyTools.Features
             };
             yield return Toggle(KeyFree, "Free cooking", "Cook any recipe you know without having or using its ingredients.", "no ingredients free food", icon: IconOr("freecook", "gift"), available: () => this.IsPatched(FreePatch));
             yield return Toggle(KeyFreeCraft, "Free crafting", "Craft any recipe you know without having or using its materials.", "no materials free craft", icon: "hammer", available: () => this.IsPatched(FreePatch));
+
+            yield return new ChoiceOption(KeyCraftCost, "Crafting cost", CraftCosts.Select(c => c + "%").ToArray(), () => Math.Clamp(Val(KeyCraftCost), 0, CraftCosts.Length - 1), v => Set(KeyCraftCost, v))
+            {
+                Description = "How much of each material a craft takes, rounded up and never less than one. Works on every crafting recipe, from other mods too. Cooking stays the same.",
+                Keywords = "cheaper recipes materials bombs half price",
+                Icon = "craftcost",
+                Available = () => this.IsPatched(RecipePatch),
+            };
+            yield return new ChoiceOption(KeyCraftBatch, "Crafting batch", CraftBatches.Select(c => "x" + c).ToArray(), () => Math.Clamp(Val(KeyCraftBatch), 0, CraftBatches.Length - 1), v => Set(KeyCraftBatch, v))
+            {
+                Description = "How many you get from one craft for the same materials, like x5 bait or bombs. Rings and other things that don't stack stay at one.",
+                Keywords = "more bigger batch multiply fertilizer bait bombs",
+                Icon = "craftbatch",
+                Available = () => this.IsPatched(RecipePatch),
+            };
 
             yield return new HeaderOption("Recipes");
             if (!Context.IsWorldReady)
@@ -414,6 +440,26 @@ namespace ValleyTools.Features
             });
         }
 
+        /// <summary>Crafting cost and batch: change the recipe as it's read, so the menu, its tooltips and the craft all agree.</summary>
+        private static void Recipe_Postfix(CraftingRecipe __instance)
+        {
+            int cost = Val(KeyCraftCost), batch = Val(KeyCraftBatch);
+            if (__instance.isCookingRecipe || (cost <= 0 && batch <= 0))
+                return;
+            Guard(instance, RecipePatch, () =>
+            {
+                int percent = CraftCosts[Math.Clamp(cost, 0, CraftCosts.Length - 1)];
+                if (percent < 100)
+                {
+                    foreach (string id in __instance.recipeList.Keys.ToList())
+                        __instance.recipeList[id] = Math.Max(1, (__instance.recipeList[id] * percent + 99) / 100);
+                }
+                int times = CraftBatches[Math.Clamp(batch, 0, CraftBatches.Length - 1)];
+                if (times > 1 && __instance.GetItemData(useFirst: true)?.QualifiedItemId is { } made && ItemRegistry.Create(made, 1, allowNull: true) is { } item && item.maximumStackSize() > 1)
+                    __instance.numberProducedPerCraft *= times;
+            });
+        }
+
         /// <summary>Silver, gold or iridium; odds grow with overall skill level, luck buffs and daily luck.</summary>
         private static int RollLucky()
         {
@@ -431,6 +477,9 @@ namespace ValleyTools.Features
         }
 
         /// <summary>Free cooking/crafting applies only inside a crafting or cooking menu.</summary>
+        /// <summary>Whether recipes on a crafting page need no materials, also while that page is still being made.</summary>
+        internal static bool IsFreeFor(bool cooking) => instance.IsPatched(FreePatch) && On(cooking ? KeyFree : KeyFreeCraft);
+
         private static bool IsFree(CraftingRecipe recipe)
         {
             var menu = Game1.activeClickableMenu;

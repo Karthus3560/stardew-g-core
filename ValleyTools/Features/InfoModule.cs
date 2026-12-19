@@ -73,7 +73,7 @@ namespace ValleyTools.Features
 
         public override void Update(uint ticks)
         {
-            if (HoverOn && (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0))
+            if (HoverRowsOn)
                 this.UpdateHover(ticks);
             if (On(KeyBadge) && ticks % 60 == 0)
                 this.RefreshBadge();
@@ -103,7 +103,7 @@ namespace ValleyTools.Features
                 this.SafeDraw("XP bar", () => this.DrawXpBar(b));
                 this.SafeDraw("level-up popup", () => this.DrawLevelPopup(b));
             }
-            if (HoverOn && (On(KeyCrops) || On(KeyMachines) || Val(KeyTrees, 1) != 0))
+            if (HoverRowsOn)
                 this.DrawHover(b);
         }
 
@@ -114,7 +114,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Look closer");
             yield return new ToggleOption(KeyHover, "Hover notes", () => HoverOn, v => Set(KeyHover, v))
             {
-                Description = "One switch for every hover note: the crop, machine, tree and bush tooltips and their sell prices, and the item notes card (sell price, seed harvest price, museum, never shipped, bundle hints, machine products). Off hides them all; each one below keeps its own setting for when you turn this back on.",
+                Description = "One switch for every hover note: the crop, machine, tree, bush and trash can tooltips and their sell prices, and the item notes card (sell price, seed harvest price, museum, never shipped, bundle hints, machine products). Off hides them all; each one below keeps its own setting for when you turn this back on.",
                 Keywords = "hover notes tooltip master all info item notes off hide",
                 Icon = IconOr("hovernotes", "info"),
             };
@@ -130,6 +130,12 @@ namespace ValleyTools.Features
                 Description = "Point at a tree, fruit tree, tea bush or modded bush (Cornucopia and the like), in the ground or in a garden pot. You see its growth stage, days until mature, fruit quality and whether it's ready. Wild berry bushes are left out.",
                 Keywords = "tree fruit tree tea bush hover tooltip growth stage mature quality cornucopia",
                 Icon = "treeinfo",
+            });
+            yield return UnderHover(new ChoiceOption(KeyTrash, "Trash can info on hover", TrashModes, () => System.Math.Clamp(Val(KeyTrash), 0, TrashModes.Length - 1), v => Set(KeyTrash, v))
+            {
+                Description = "Point at a trash can in town. Contents: what's inside today, or that it's empty. Odds: the chance of a find with today's luck, and the can's own special finds. Looking doesn't search the can or change what's in it.",
+                Keywords = "trash can garbage bin hover tooltip contents luck odds chance linus spoiler",
+                Icon = "trashcan",
             });
             yield return UnderHover(new ToggleOption(KeyPrices, "Value in world tooltips", () => Val(KeyPrices, 1) != 0, v => Set(KeyPrices, v))
             {

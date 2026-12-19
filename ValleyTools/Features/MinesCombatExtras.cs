@@ -34,7 +34,7 @@ namespace ValleyTools.Features
         private static readonly string[] HpBarModes = { "Off", "Hurt only", "All" };
 
         /// <summary>What each breakable stone is known to drop (by stone item id). Plain stones are left out: their drops are random.</summary>
-        private static readonly Dictionary<string, string> StoneDrops = new()
+        internal static readonly Dictionary<string, string> StoneDrops = new()
         {
             ["751"] = "(O)378", ["849"] = "(O)378",                       // copper
             ["290"] = "(O)380", ["850"] = "(O)380",                       // iron
@@ -245,7 +245,8 @@ namespace ValleyTools.Features
 
             // the game's own pickaxe hit: drops, XP, ladders and the stone-break stats all happen as usual
             var t = best.Value;
-            pickaxe.DoFunction(location, (int)t.X * 64, (int)t.Y * 64, 1, player);
+            // one rock at a time, also with Chain break on
+            Patches.WhileChaining(() => pickaxe.DoFunction(location, (int)t.X * 64, (int)t.Y * 64, 1, player));
         }
 
         /************ attack aura ************/

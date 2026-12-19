@@ -36,6 +36,7 @@ namespace ValleyTools.Features
         private static int seasonScope;
 
         public override string Id => "farm";
+        public override bool TopTab => true;
         public override string Name => "Farm";
         public override string Icon => "parsnip";
 

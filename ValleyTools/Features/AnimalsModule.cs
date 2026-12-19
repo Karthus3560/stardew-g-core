@@ -34,6 +34,7 @@ namespace ValleyTools.Features
         private static int lastCollectHour = -1;
 
         public override string Id => "animals";
+        public override bool TopTab => true;
         public override string Name => "Animals";
         public override string Icon => "animals";
 

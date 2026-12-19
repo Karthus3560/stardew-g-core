@@ -18,7 +18,7 @@ namespace ValleyTools.Features
     /// <summary>Extra farm and animal rows: auto-replant, giant crop chance, auto-water, sprinkler and scarecrow ranges,
     /// fences that never decay, babies that grow up at once and control over barn births. No page of its own: the rows sit
     /// on the Farm and Animals pages (see <see cref="MenuLayout"/>).</summary>
-    internal sealed class FarmExtrasModule : FeatureModule
+    internal sealed partial class FarmExtrasModule : FeatureModule
     {
         internal const string Replant = "farm.replant";
         private const string ReplantAuto = "farm.replant.auto"; // patch key for G-Core's own auto-harvest
@@ -60,6 +60,7 @@ namespace ValleyTools.Features
             this.TryPatch(ReplantAuto, () => harmony.Patch(
                 AccessTools.Method(typeof(FarmActions), "HarvestCrop") ?? throw new InvalidOperationException("FarmActions.HarvestCrop not found."),
                 prefix: new HarmonyMethod(typeof(FarmExtrasModule), nameof(AutoHarvestCrop_Prefix))));
+            this.PatchGiantQuality(harmony);
             this.TryPatch(GiantChance, () => harmony.Patch(
                 AccessTools.Method(typeof(Crop), nameof(Crop.TryGrowGiantCrop)),
                 prefix: new HarmonyMethod(typeof(FarmExtrasModule), nameof(TryGrowGiantCrop_Prefix)),
@@ -144,7 +145,7 @@ namespace ValleyTools.Features
         /************ giant crops ************/
 
         /// <summary>A random source that always rolls zero, so the giant crop's own chance check passes.</summary>
-        private sealed class AlwaysLow : Random
+        internal sealed class AlwaysLow : Random
         {
             protected override double Sample() => 0.0;
             public override double NextDouble() => 0.0;
@@ -571,6 +572,7 @@ namespace ValleyTools.Features
             yield return Slider(GiantChance, "Giant crop chance", -1, GiantPercents.Length - 1, 0, v => v < 0 ? "Never (0%)" : v == 0 ? "Normal" : $"+{GiantPercents[Math.Clamp(v, 0, GiantPercents.Length - 1)]}%",
                 "Extra chance each night for a full-grown 3x3 patch of cauliflower, melon, pumpkin (or other giant-crop plants) to merge into a giant crop. Never: they don't merge at all.",
                 "giant crop cauliflower melon pumpkin powdermelon chance never zero off", hostOnly: true, icon: "giantchance", available: () => this.IsPatched(GiantChance));
+            yield return this.GiantQualityRow();
             yield return Toggle(AutoWater, "Auto-water every morning", "Every morning all tilled soil with a crop is watered, in every location, garden pots too. Other ways: Watering aura (Tools & Reach) waters as you walk; Onionlings can water their work area.",
                 "water watering can sprinkler morning automatic pots", hostOnly: true, icon: "item:(T)WateringCan");
             yield return Toggle(Ranges, "Range overlay", "While you hold a sprinkler, scarecrow, bee house, mushroom log or bomb, or point at a placed one or a Junimo hut, the tiles it reaches light up in its own colour. When you hold one, the ones already placed show too (or hold Ctrl while pointing at one), and tiles two of them would cover turn red with a little x. Includes Bigger sprinklers and nozzles.",

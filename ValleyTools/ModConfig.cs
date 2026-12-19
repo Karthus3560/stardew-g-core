@@ -122,6 +122,40 @@ namespace ValleyTools
         public int Y { get; set; }
     }
 
+    /// <summary>What the player arranged on the Crafting Menu page. Recipes are kept as "r:Name" (crafting) or "c:Name" (cooking).</summary>
+    public class CraftMenuConfig
+    {
+        /// <summary>Group ids in the player's order (crafting and cooking groups together). Groups that aren't listed follow in the standard order.</summary>
+        public List<string> Groups { get; set; } = new();
+        /// <summary>"My order": recipes in the player's order. Recipes that aren't listed follow in the game's order.</summary>
+        public List<string> Order { get; set; } = new();
+        public List<string> Pinned { get; set; } = new();
+        public List<string> Hidden { get; set; } = new();
+        /// <summary>Recipes the player moved to another group.</summary>
+        public Dictionary<string, string> Moved { get; set; } = new();
+        /// <summary>Tab set "My own": the groups without a tab of their own.</summary>
+        public List<string> NoTab { get; set; } = new();
+        /// <summary>The player changed a tab in "My own", so it's kept when another tab set is tried.</summary>
+        public bool OwnTabs { get; set; }
+        /// <summary>The tabs opened last (for "Opens on: Last tab").</summary>
+        public string LastTab { get; set; } = "all";
+        public string LastCookTab { get; set; } = "all";
+
+        public void Repair()
+        {
+            this.Groups ??= new();
+            this.Order ??= new();
+            this.Pinned ??= new();
+            this.Hidden ??= new();
+            this.Moved ??= new();
+            this.NoTab ??= new();
+            this.LastTab ??= "all";
+            this.LastCookTab ??= "all";
+            foreach (var list in new[] { this.Groups, this.Order, this.Pinned, this.Hidden, this.NoTab })
+                list.RemoveAll(x => x == null);
+        }
+    }
+
     public class ModConfig
     {
         public KeybindList OpenMenuKey { get; set; } = KeybindList.Parse("F7");
@@ -169,6 +203,9 @@ namespace ValleyTools
         /// <summary>Teleport arrival tiles the player chose for a location (by location name), used before G-Core's own guess. Same for every save.</summary>
         public Dictionary<string, Waypoint> ArrivalSpots { get; set; } = new();
 
+        /// <summary>The player's own groups and order for the tidy crafting menu (its switches are in <see cref="Cheats"/>).</summary>
+        public CraftMenuConfig CraftMenu { get; set; } = new();
+
         /// <summary>Title screen settings (work before a save is loaded).</summary>
         public ValleyTools.Framework.TitleOptions Title { get; set; } = new();
 
@@ -187,6 +224,7 @@ namespace ValleyTools
             foreach (var preset in this.Presets.Values)
                 preset.Values ??= new();
             this.Favourites.RemoveAll(f => f == null);
+            this.CraftMenu.Repair();
 
             // Auto pet used to be part of Auto collect: give it its own value once, so it no longer follows the other row
             foreach (var set in this.Presets.Values.Append(this.Cheats))
