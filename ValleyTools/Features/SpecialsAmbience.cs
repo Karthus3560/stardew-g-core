@@ -28,9 +28,9 @@ namespace ValleyTools.Features
         private static readonly float[] WindPower = { 0f, 0.35f, 0.6f, 1f, 1.45f, 2f };
 
         private static int WindLevel => Math.Clamp(Val(WindKey, 2), 0, WindChoices.Length - 1);
-        private static bool SeasonFxOn => Val(SeasonFxKey, 1) != 0;
-        private static bool RaysOn => Val(RaysKey, 1) != 0;
-        private static bool FliesOn => Val(FliesKey, 1) != 0;
+        private static bool SeasonFxOn => Val(SeasonFxKey, 1) != 0 && !leadPetals;
+        private static bool RaysOn => Val(RaysKey, 1) != 0 && !leadRays;
+        private static bool FliesOn => Val(FliesKey, 1) != 0 && !leadFlies;
         private static bool FruitFallOn => Val(FruitFallKey, 1) != 0;
 
         private static readonly Random Rng = new();
@@ -157,6 +157,13 @@ namespace ValleyTools.Features
         {
             bool left = g.Dir < 0;
             float s = Math.Min(2.4f, g.Strength);
+            if (leadWind)
+            {
+                // Radiance sways the plants; the gust still knocks fruit down
+                if (feature is FruitTree laden && !laden.stump.Value && !laden.falling.Value)
+                    MaybeDropFruit(loc, laden, g);
+                return;
+            }
             switch (feature)
             {
                 case Grass grass when GrassMaxShake(grass) == 0f:
@@ -747,24 +754,27 @@ namespace ValleyTools.Features
                 Keywords = "wind gust breeze sway grass trees crops alive weather",
                 Icon = "wind",
             };
-            yield return new ToggleOption(SeasonFxKey, "Seasons in the air", () => SeasonFxOn, v => Set(SeasonFxKey, v ? 1 : 0))
+            yield return new ToggleOption(SeasonFxKey, "Seasons in the air", () => Val(SeasonFxKey, 1) != 0, v => Set(SeasonFxKey, v ? 1 : 0))
             {
                 Description = "Autumn leaves drift off the trees and settle on the ground, spring has pink petals, summer yellow petals, pollen and dandelion fluff, and winter soft snow motes. They ride the wind.",
                 Keywords = "leaves falling autumn fall petals spring summer pollen snow particles cozy",
                 Icon = "fallingleaves",
+                Available = () => !leadPetals,
             };
             yield return this.LitterRow();
-            yield return new ToggleOption(RaysKey, "Sun rays", () => RaysOn, v => Set(RaysKey, v ? 1 : 0))
+            yield return new ToggleOption(RaysKey, "Sun rays", () => Val(RaysKey, 1) != 0, v => Set(RaysKey, v ? 1 : 0))
             {
                 Description = "Soft beams of sunlight on clear days, strongest in the morning and late afternoon, slanting with the sun. Golden in autumn, none in winter or rain.",
                 Keywords = "sun rays light beams sunshine god rays cozy",
                 Icon = "sunrays",
+                Available = () => !leadRays,
             };
-            yield return new ToggleOption(FliesKey, "Fireflies", () => FliesOn, v => Set(FliesKey, v ? 1 : 0))
+            yield return new ToggleOption(FliesKey, "Fireflies", () => Val(FliesKey, 1) != 0, v => Set(FliesKey, v ? 1 : 0))
             {
                 Description = "On dry summer nights, fireflies blink and drift around the trees and grass.",
                 Keywords = "fireflies firefly summer night glow lights",
                 Icon = "fireflies",
+                Available = () => !leadFlies,
             };
             yield return new ToggleOption(FruitFallKey, "Fruit falls in the wind", () => FruitFallOn, v => Set(FruitFallKey, v ? 1 : 0))
             {

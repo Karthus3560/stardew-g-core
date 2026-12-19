@@ -37,7 +37,7 @@ namespace ValleyTools.Features
         private static bool reflectReady;
 
         private static int ReflectMode => Math.Clamp(Val(ReflectKey, 1), 0, 2);
-        private static bool PuddlesOn => Val(PuddleKey, 1) != 0;
+        private static bool PuddlesOn => Val(PuddleKey, 1) != 0 && !leadPuddles;
 
         private void PatchReflections(Harmony harmony)
         {
@@ -489,7 +489,7 @@ namespace ValleyTools.Features
             int left = box.Left / 64 - 1, right = box.Right / 64 + 1, top = box.Bottom / 64, bottom = top + 3;
             for (int x = left; x <= right; x++)
                 for (int y = top; y <= bottom; y++)
-                    if (ReflectWater(location, x, y))
+                    if (!leadReflections && ReflectWater(location, x, y))
                         return true;
             if (wetness > 0.05f && puddleLocation == location.NameOrUniqueName)
             {
@@ -524,7 +524,7 @@ namespace ValleyTools.Features
                 if (wetness > 0 && puddles.Count > 0 && !Game1.paused && !Game1.HostPaused)
                     UpdatePuddles(location, dt, view);
 
-                if (ReflectMode == 0 || (location.waterTiles == null && (wetness <= 0.05f || puddles.Count == 0)))
+                if (ReflectMode == 0 || ((location.waterTiles == null || leadReflections) && (wetness <= 0.05f || puddles.Count == 0)))
                     return;
 
                 // who stands near water on screen
@@ -617,7 +617,7 @@ namespace ValleyTools.Features
 
                             spans.Clear();
                             // water tiles along this row
-                            if (__instance.waterTiles != null)
+                            if (__instance.waterTiles != null && !leadReflections)
                             {
                                 int tileY = worldY / 64;
                                 int x = area.Left;
@@ -673,14 +673,14 @@ namespace ValleyTools.Features
                 Description = "You, villagers, pets, horses, farm animals and monsters show upside down in nearby water and rain puddles, rippling with the surface. Soft is faint, Clear is stronger.",
                 Keywords = "water reflection reflect mirror lake river pond ripple graphics",
                 Icon = "reflections",
-                Available = () => this.IsPatched(ReflectKey),
+                Available = () => this.IsPatched(ReflectKey) && !(leadReflections && leadPuddles),
             };
-            yield return new ToggleOption(PuddleKey, "Rain puddles", () => PuddlesOn, v => Set(PuddleKey, v ? 1 : 0))
+            yield return new ToggleOption(PuddleKey, "Rain puddles", () => Val(PuddleKey, 1) != 0, v => Set(PuddleKey, v ? 1 : 0))
             {
                 Description = "When it rains, puddles gather on dirt and stone paths and dry up the morning after. They take the sky's colour, raindrops ring them with ripples, you splash through them, and they show reflections.",
                 Keywords = "rain puddle puddles water wet weather splash reflection",
                 Icon = "puddles",
-                Available = () => this.IsPatched(ReflectKey),
+                Available = () => this.IsPatched(ReflectKey) && !leadPuddles,
             };
         }
     }

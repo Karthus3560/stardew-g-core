@@ -442,6 +442,8 @@ namespace ValleyTools.Features
             yield return Toggle(NightKey, "Night vision",
                 "No darkness anywhere: mines, caves, nights and dark rooms are drawn fully lit. Only on your screen.",
                 "light dark mines cave night bright see", icon: "nightvision", available: () => self.IsPatched(NightKey));
+            foreach (var row in self.RadianceRows())
+                yield return row;
             foreach (var row in self.ReflectionRows())
                 yield return row;
             foreach (var row in self.AmbienceRows())

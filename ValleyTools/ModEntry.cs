@@ -80,6 +80,7 @@ namespace ValleyTools
             }
             this.Config.Repair();
             this.MigrateFavourites();
+            this.saveSettings = new Framework.SaveSettings(this);
             this.SaveConfig(); // also brings the copy up to date
             Framework.Tr.Init(helper);
             this.Guard("Title screen", () => this.TitleScreen = new Framework.TitleScreen(helper, this.Monitor));
@@ -154,12 +155,17 @@ namespace ValleyTools
         /// <summary>True when config.json couldn't be read: the defaults are used, and the user's file is never overwritten.</summary>
         private bool configUnreadable;
 
+        private Framework.SaveSettings saveSettings = null!;
+
         internal void SaveConfig()
         {
             if (this.configUnreadable)
                 return;
-            this.Helper.WriteConfig(this.Config);
-            Framework.SettingsBackup.Write(this.Helper, this.Monitor, this.Config);
+            this.saveSettings.Write(() =>
+            {
+                this.Helper.WriteConfig(this.Config);
+                Framework.SettingsBackup.Write(this.Helper, this.Monitor, this.Config);
+            });
         }
 
         internal void LogOnce(string key, string message, LogLevel level = LogLevel.Warn)
@@ -431,6 +437,32 @@ namespace ValleyTools
                 { Description = "Load, overwrite or delete this preset.", Keywords = "preset" };
             }
 
+            yield return new HeaderOption("Saves");
+            yield return new ToggleOption("settings.persave", "Separate settings per save", () => this.Config.SettingsPerSave, this.saveSettings.SetSeparate)
+            {
+                Description = "Every save keeps its own gameplay settings: what you change here only counts for this save, and new features from an update start off in it. Off: all saves share one set. Keys, menu look, favourites, presets and the Crafting Menu's layout are always shared.",
+                Keywords = "save file separate independent own settings per farm shared",
+                Icon = "keepsettings",
+            };
+            yield return new ActionsOption("settings.newfarm", "New farms start with",
+                Do("These settings", () =>
+                {
+                    this.Config.NewFarm = this.Config.Cheats.Clone();
+                    this.SaveConfig();
+                    Game1.showGlobalMessage(Framework.Tr.T("New farms will start with a copy of these settings"));
+                }, "newRecipe"),
+                Do("G-Core's defaults", () =>
+                {
+                    this.Config.NewFarm = null;
+                    this.SaveConfig();
+                    Game1.showGlobalMessage(Framework.Tr.T("New farms will start with G-Core's defaults"));
+                }, "bigDeSelect"))
+            {
+                Description = "What a farm you start from now on begins with. G-Core's defaults unless you pick \"These settings\", which copies what this save has now.",
+                Keywords = "new farm save start settings copy default",
+                Available = () => this.Config.SettingsPerSave,
+            };
+
             yield return new HeaderOption("Reset");
             yield return new ToggleOption("settings.keep", "Keep settings when updating", () => this.Config.KeepSettings, v => this.Config.KeepSettings = v)
             {
@@ -442,11 +474,12 @@ namespace ValleyTools
                 Game1.parseText(Framework.Tr.T("Set every G-Core setting back to how it was when first installed? Favourites, presets, keys and waypoints go too."), Game1.dialogueFont, 800), _ =>
                 {
                     this.Config = new ModConfig { ShownWelcome = true };
+                    this.saveSettings.Restarted();
                     PlayerFeatures.ResetState();
                     this.SaveConfig();
                     Game1.exitActiveMenu();
                 }), "trashcan"))
-            { Description = "Everything back to how G-Core comes when just installed. Asks first. Deleting config.json alone isn't enough, because the kept settings come back.", Keywords = "factory default reset all settings start over" };
+            { Description = "Everything back to how G-Core comes when just installed. Asks first. Deleting config.json alone isn't enough, because the kept settings come back. Your other saves keep their own settings.", Keywords = "factory default reset all settings start over" };
             yield return new ActionsOption("settings.reset", "All cheats", Do("Turn everything off", () =>
             {
                 this.Config.Cheats = CheatSettings.AllOff();

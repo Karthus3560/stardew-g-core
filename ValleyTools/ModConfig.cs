@@ -87,6 +87,23 @@ namespace ValleyTools
             "specials.reflections", "specials.puddles", "specials.seasonfx", "specials.sunrays", "specials.fireflies", "specials.fruitfall", "specials.leaflitter",
         };
 
+        /// <summary>The default-on features that existed when these settings were last saved (null: saved before G-Core kept track).</summary>
+        public List<string>? Known { get; set; }
+
+        /// <summary>
+        /// A feature that came with an update starts off in settings that already existed, so nothing new happens in a running game
+        /// until the player turns it on. A new default-on feature only has to be in <see cref="DefaultOnKeys"/> for this.
+        /// </summary>
+        public void Settle()
+        {
+            this.Values ??= new();
+            if (this.Known != null)
+                foreach (string key in DefaultOnKeys)
+                    if (!this.Known.Contains(key))
+                        this.Values.TryAdd(key, 0);
+            this.Known = new List<string>(DefaultOnKeys);
+        }
+
         /// <summary>A config with every feature off, including the ones that are on by default.</summary>
         public static CheatSettings AllOff()
         {
@@ -110,6 +127,7 @@ namespace ValleyTools
         {
             var copy = (CheatSettings)this.MemberwiseClone();
             copy.Values = new Dictionary<string, int>(this.Values);
+            copy.Known = this.Known == null ? null : new List<string>(this.Known);
             return copy;
         }
     }
@@ -193,6 +211,12 @@ namespace ValleyTools
         /// <summary>Keep a copy of the settings outside the mod folder, so an update that replaces the folder doesn't lose them.</summary>
         public bool KeepSettings { get; set; } = true;
 
+        /// <summary>Every save has its own <see cref="Cheats"/>. In config.json they're then the shared ones, which a save starts from.</summary>
+        public bool SettingsPerSave { get; set; } = true;
+
+        /// <summary>What a newly started farm begins with; null: G-Core's defaults.</summary>
+        public CheatSettings? NewFarm { get; set; }
+
         public CheatSettings Cheats { get; set; } = new();
         public Dictionary<string, CheatSettings> Presets { get; set; } = new();
         public List<string> Favourites { get; set; } = new();
@@ -218,7 +242,8 @@ namespace ValleyTools
                 if (prop.CanWrite && !prop.PropertyType.IsValueType && prop.GetValue(this) == null)
                     prop.SetValue(this, prop.GetValue(fresh));
             }
-            this.Cheats.Values ??= new();
+            this.Cheats.Settle();
+            this.NewFarm?.Settle();
             foreach (var key in this.Presets.Where(p => p.Value == null).Select(p => p.Key).ToList())
                 this.Presets.Remove(key);
             foreach (var preset in this.Presets.Values)

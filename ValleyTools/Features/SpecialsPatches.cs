@@ -21,6 +21,7 @@ namespace ValleyTools.Features
         public override void Patch(Harmony harmony)
         {
             HarmonyMethod H(string name) => new(AccessTools.Method(typeof(SpecialsModule), name));
+            this.SetupRadiance(harmony);
             this.PatchReflections(harmony);
             this.PatchAmbience();
             this.PatchArcade(harmony);

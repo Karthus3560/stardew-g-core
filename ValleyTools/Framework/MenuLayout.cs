@@ -66,6 +66,7 @@ namespace ValleyTools.Framework
             new("specials", "specials.photo", "info", "Camera & view"),
             new("specials", "specials.nightvision", "info", "Camera & view"),
             new("specials", "specials.zoom", "info", "Camera & view"),
+            new("specials", "specials.radiance", "info", "Camera & view"),
             new("specials", "specials.reflections", "info", "Camera & view"),
             new("specials", "specials.puddles", "info", "Camera & view"),
             new("specials", "specials.wind", "info", "Living world"),

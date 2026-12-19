@@ -1,3 +1,15 @@
+# G-Core 1.10.1: separate settings per save, and works together with SDV-Radiance
+
+## New
+- New: every save has its own G-Core settings. What you change in one save no longer changes the others. A save you already had starts with the settings you have now. New farms start with G-Core's defaults, or with a copy of your settings if you pick that (Settings > Saves).
+- New features from later updates start off in saves you already play, until you turn them on there.
+- Keys, menu look, favourites, presets and the Crafting Menu's layout stay shared. Prefer one set for all saves, like before? Turn off "Separate settings per save" in Settings.
+- New: Let Radiance lead (Info & View > Camera & view, shown only with SDV-Radiance installed, on by default). Where Radiance draws the same effect (water reflections, puddles, wind, petals and leaves in the air, sun rays, fireflies), G-Core's own stays away so nothing shows twice. Your G-Core settings are kept, and an effect you turn off in Radiance comes back from G-Core.
+- Wind still knocks ripe fruit off fruit trees while Radiance moves the plants.
+
+## Fixed
+- Fixed: opening the G-Core menu with F7 also switched SDV-Radiance off, because both use F7. F7 now only opens G-Core. Radiance's own settings (F6) still have its on/off switch.
+
 # G-Core 1.10.0: the crafting menu
 
 Off until you turn it on. While it's off, the crafting menu is exactly the game's.
