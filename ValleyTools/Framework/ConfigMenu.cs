@@ -36,7 +36,9 @@ namespace ValleyTools.Framework
                 C().CursorTeleportKey = fresh.CursorTeleportKey;
                 C().HorseKey = fresh.HorseKey;
                 C().StashKey = fresh.StashKey;
+                C().ChestsKey = fresh.ChestsKey;
                 C().MinecartKey = fresh.MinecartKey;
+                C().DragKey = fresh.DragKey;
                 C().LookupKey = fresh.LookupKey;
                 C().EventSkipKey = fresh.EventSkipKey;
                 C().EventStopKey = fresh.EventStopKey;
@@ -57,6 +59,8 @@ namespace ValleyTools.Framework
             api.AddKeybindList(m, () => C().CursorTeleportKey, v => C().CursorTeleportKey = v, () => T("Teleport-to-cursor key"));
             api.AddKeybindList(m, () => C().HorseKey, v => C().HorseKey = v, () => T("Horse whistle key"));
             api.AddKeybindList(m, () => C().StashKey, v => C().StashKey = v, () => T("Stash to chests key"));
+            api.AddKeybindList(m, () => C().ChestsKey, v => C().ChestsKey = v, () => T("All chests key"));
+            api.AddKeybindList(m, () => C().DragKey, v => C().DragKey = v, () => T("Drag a box key"));
             api.AddKeybindList(m, () => C().MinecartKey, v => C().MinecartKey = v, () => T("Minecart key"));
             api.AddKeybindList(m, () => C().LookupKey, v => C().LookupKey = v, () => T("Lookup key"));
             api.AddKeybindList(m, () => C().EventSkipKey, v => C().EventSkipKey = v, () => T("Skip event key"));

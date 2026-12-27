@@ -33,12 +33,17 @@ namespace ValleyTools.Features
         private static bool drawingOurShop;
 
         private static bool ShopActive => On(AnyAnimal) && Context.IsMainPlayer;
-        private static bool ShopFree => Val(ShopPrice) == 1;
+        private const string FreeAnimals = "animals.shop.freepatch";
+        /// <summary>Free by this page's price choice or by Free shopping.</summary>
+        private static bool ShopFree => Val(ShopPrice) == 1 || ItemsModule.FreeShopping;
 
         /************ patches ************/
 
         private void PatchShop(Harmony harmony)
         {
+            this.TryPatch(FreeAnimals, () => harmony.Patch(
+                AccessTools.Constructor(typeof(PurchaseAnimalsMenu), new[] { typeof(List<SObject>), typeof(GameLocation) }),
+                prefix: new HarmonyMethod(typeof(AnimalsModule), nameof(FreeAnimals_Prefix)) { priority = Priority.Last }));
             this.TryPatch(AnyAnimal, () =>
             {
                 harmony.Patch(
@@ -71,6 +76,18 @@ namespace ValleyTools.Features
             });
         }
 
+        /// <summary>The menu charges what its stock says, so zero that before it's built. Works with and without Any animal.</summary>
+        private static void FreeAnimals_Prefix(List<SObject> stock)
+        {
+            if (stock == null || !Context.IsMainPlayer || !ShopFree)
+                return;
+            foreach (var entry in stock)
+            {
+                if (entry != null)
+                    entry.Price = 0;
+            }
+        }
+
         /// <summary>Replace the stock with one unlocked entry per animal type.</summary>
         private static void Stock_Postfix(GameLocation location, ref List<SObject> __result)
         {
@@ -96,7 +113,7 @@ namespace ValleyTools.Features
                 var entry = new SObject("100", 1, isRecipe: false, price)
                 {
                     Name = id,
-                    Type = HasHouseFor(location, data.House) ? null : $"Build a home for it first ({data.House}).",
+                    Type = HasHouseFor(location, data.House) ? null : Tr.F($"Build a home for it first ({data.House})."),
                 };
                 list.Add(entry);
             }
@@ -247,7 +264,7 @@ namespace ValleyTools.Features
             if (string.IsNullOrWhiteSpace(text))
             {
                 string house = Game1.farmAnimalData.TryGetValue(id, out var data) ? data?.House ?? "?" : "?";
-                text = $"Lives in: {house}.";
+                text = Tr.F($"Lives in: {house}.");
             }
             __result = text!;
         }
@@ -279,11 +296,11 @@ namespace ValleyTools.Features
                 hostOnly: true, icon: "animals", available: () => this.IsPatched(AnyAnimal));
             yield return new ChoiceOption(ShopPrice, "Animal price", PriceModes, () => Math.Clamp(Val(ShopPrice), 0, PriceModes.Length - 1), v => Set(ShopPrice, v))
             {
-                Description = "Normal: the usual price (variants only sold by chance cost the same as their base animal). Free: no charge. Applies with Any animal on.",
+                Description = "Normal: the usual price (variants only sold by chance cost the same as their base animal). Free: no charge, with or without Any animal. Free shopping makes them free too.",
                 Keywords = "marnie shop animal price free cost gold",
                 HostOnly = true,
                 Icon = "money",
-                Available = () => this.IsPatched(AnyAnimal) && On(AnyAnimal),
+                Available = () => this.IsPatched(FreeAnimals),
             };
         }
     }

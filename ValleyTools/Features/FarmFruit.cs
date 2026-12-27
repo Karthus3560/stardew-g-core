@@ -71,7 +71,7 @@ namespace ValleyTools.Features
         private static void FruitTreeDraw_Postfix(FruitTree __instance, Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch)
         {
             var fruit = __instance.fruit;
-            if (fruit.Count <= 3 || __instance.stump.Value || __instance.falling.Value || __instance.growthStage.Value < 4)
+            if (fruit.Count <= 3 || WorldLookModule.HangsFruit || __instance.stump.Value || __instance.falling.Value || __instance.growthStage.Value < 4)
                 return;
             Guard(instance, FruitMax + ".draw", () =>
             {
@@ -190,7 +190,7 @@ namespace ValleyTools.Features
                 "How many fruit can wait on one fruit tree before you shake it. Every fruit shows on the branches, and shaking drops them all. Modded fruit trees count too.",
                 "fruit tree max fruit hold capacity limit modded", hostOnly: true, icon: "fruitmax"));
             yield return UnderFruit(Slider(FruitPerDay, "New fruit each day", 1, 12, 1,
-                v => v == 1 ? "1 (normal)" : v > Math.Clamp(Val(FruitMax, 3), 1, 12) ? $"{v} (max {Math.Clamp(Val(FruitMax, 3), 1, 12)} held)" : v.ToString(),
+                v => v == 1 ? Tr.T("1 (normal)") : v > Math.Clamp(Val(FruitMax, 3), 1, 12) ? Tr.F($"{v} (max {Math.Clamp(Val(FruitMax, 3), 1, 12)} held)") : v.ToString(),
                 "How many fruit each mature tree grows every morning while in season, up to what it can hold.",
                 "fruit tree per day daily more fruit modded", hostOnly: true, icon: "fruitdaily"));
             yield return UnderFruit(Toggle(FruitAllYear, "Fruit in every season",

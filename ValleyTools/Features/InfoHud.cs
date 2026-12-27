@@ -118,7 +118,7 @@ namespace ValleyTools.Features
                 x -= IconSize + IconGap + 8;
             }
             if (hovered != null && Game1.activeClickableMenu == null)
-                IClickableMenu.drawHoverText(b, hovered.Tip + (hovered.Click != null ? "\n(click for more)" : ""), Game1.smallFont);
+                IClickableMenu.drawHoverText(b, hovered.Tip + (hovered.Click != null ? Tr.T("\n(click for more)") : ""), Game1.smallFont);
         }
 
         /// <summary>Draw one of G-Core's own cozy icons into the slot (falls back to an older icon if the new one is missing).</summary>
@@ -154,7 +154,7 @@ namespace ValleyTools.Features
                 return;
             int days = Game1.player.daysLeftForToolUpgrade.Value;
             string name = tool.DisplayName;
-            string tip = days <= 0 ? $"Your {name} is ready at the Blacksmith." : days == 1 ? $"Clint finishes your {name} tomorrow." : $"Clint finishes your {name} in {days} days.";
+            string tip = days <= 0 ? Tr.F($"Your {name} is ready at the Blacksmith.") : days == 1 ? Tr.F($"Clint finishes your {name} tomorrow.") : Tr.F($"Clint finishes your {name} in {days} days.");
             list.Add(new HudIcon
             {
                 Tip = tip,
@@ -164,7 +164,7 @@ namespace ValleyTools.Features
                     if (days <= 0)
                         Utility.drawTextWithShadow(b, "!", Game1.dialogueFont, new Vector2(r.Right - 12, r.Y - 14), Color.Gold);
                 },
-                Click = days <= 0 ? () => Say($"Your {name} is ready: pick it up from Clint at the Blacksmith (open 9am to 4pm).") : null,
+                Click = days <= 0 ? () => Say(Tr.F($"Your {name} is ready: pick it up from Clint at the Blacksmith (open 9am to 4pm).")) : null,
             });
         }
 
@@ -188,11 +188,11 @@ namespace ValleyTools.Features
                 {
                     // keep the id
                 }
-                what = $"the {type}";
+                what = Tr.F($"the {type}");
             }
             if (what == null || days <= 0)
                 return;
-            string tip = days == 1 ? $"Robin finishes {what} tomorrow." : $"Robin is building {what}: {days} days left.";
+            string tip = days == 1 ? Tr.F($"Robin finishes {what} tomorrow.") : Tr.F($"Robin is building {what}: {days} days left.");
             list.Add(new HudIcon
             {
                 Tip = tip,
@@ -239,12 +239,12 @@ namespace ValleyTools.Features
             string name = ItemRegistry.GetDataOrErrorItem(berry).DisplayName;
             int total = counts.Values.Sum();
             var top = counts.OrderByDescending(p => p.Value).Take(4).Select(p => $"{p.Key} {p.Value}");
-            string tip = $"{name} season: {total} bushes have fruit.";
+            string tip = Tr.F($"{name} season: {total} bushes have fruit.");
             list.Add(new HudIcon
             {
                 Tip = tip,
                 Draw = (b, r) => Cozy(b, "berries", "leaf", r),
-                Click = () => Say($"{name} bushes with fruit: {string.Join(", ", top)}{(counts.Count > 4 ? " and more" : "")}."),
+                Click = () => Say(Tr.F($"{name} bushes with fruit: {string.Join(", ", top)}{(counts.Count > 4 ? Tr.T(" and more") : "")}.")),
             });
         }
 
@@ -265,7 +265,7 @@ namespace ValleyTools.Features
                 case Game1.weather_green_rain: tex = Game1.mouseCursors_1_6; src = new Rectangle(243, 293, 12, 8); word = "green rain"; break;
                 default: return; // sunny days need no reminder
             }
-            string tip = $"Ginger Island has {word} tomorrow.";
+            string tip = Tr.F($"Ginger Island has {word} tomorrow.");
             list.Add(new HudIcon
             {
                 Tip = tip,
@@ -284,17 +284,17 @@ namespace ValleyTools.Features
                 var portrait = npc.Sprite?.Texture;
                 var mug = npc.getMugShotSourceRect();
                 string loved = LovedGiftsCarried(npc);
-                string tip = $"It's {npc.displayName}'s birthday. Gifts count eight times today.";
+                string tip = Tr.F($"It's {npc.displayName}'s birthday. Gifts count eight times today.");
                 list.Add(new HudIcon
                 {
-                    Tip = tip + (loved.Length > 0 ? $"\nYou carry loved gifts: {loved}" : ""),
+                    Tip = tip + (loved.Length > 0 ? Tr.F($"\nYou carry loved gifts: {loved}") : ""),
                     Draw = (b, r) =>
                     {
                         Cozy(b, "birthdaycake", "gift", r);
                         if (portrait != null)
                             b.Draw(portrait, Fit(mug, new Rectangle(r.Right - 18, r.Bottom - 18, 22, 22)), mug, Color.White); // whose birthday, as a little badge
                     },
-                    Click = () => Say(loved.Length > 0 ? $"For {npc.displayName} you have: {loved}." : $"You aren't carrying anything {npc.displayName} loves."),
+                    Click = () => Say(loved.Length > 0 ? Tr.F($"For {npc.displayName} you have: {loved}.") : Tr.F($"You aren't carrying anything {npc.displayName} loves.")),
                 });
             }
         }

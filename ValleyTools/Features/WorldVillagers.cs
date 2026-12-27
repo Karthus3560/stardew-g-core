@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -122,7 +123,7 @@ namespace ValleyTools.Features
                 return "Find villager";
             if (matches.Count == 0)
                 return "Find villager: no match";
-            return matches.Count == 1 ? "Find villager: 1 match" : $"Find villager: {matchIndex + 1} of {matches.Count}";
+            return matches.Count == 1 ? Tr.T("Find villager: 1 match") : Tr.F($"Find villager: {matchIndex + 1} of {matches.Count}");
         }
 
         public static void Forget()
@@ -171,7 +172,7 @@ namespace ValleyTools.Features
         {
             if (Game1.eventUp || Game1.CurrentEvent != null || Game1.isFestival() || Game1.player.passedOut)
             {
-                Game1.showRedMessage("Not during an event or festival.");
+                Game1.showRedMessage(Tr.T("Not during an event or festival."));
                 return true;
             }
             return false;
@@ -206,7 +207,7 @@ namespace ValleyTools.Features
             var loc = Game1.player.currentLocation;
             if (npc == null || loc == null)
             {
-                Game1.showRedMessage("Pick a villager first.");
+                Game1.showRedMessage(Tr.T("Pick a villager first."));
                 return;
             }
             if (Busy())
@@ -214,7 +215,7 @@ namespace ValleyTools.Features
             if (loc.IsTemporary || loc is MineShaft || loc is VolcanoDungeon)
             {
                 // temporary levels are thrown away, and anyone inside them with it
-                Game1.showRedMessage("Villagers can't be brought into the mines or other temporary areas.");
+                Game1.showRedMessage(Tr.T("Villagers can't be brought into the mines or other temporary areas."));
                 return;
             }
             var tile = FreeTileNear(loc, Game1.player.TilePoint, Game1.player.TilePoint);
@@ -232,7 +233,7 @@ namespace ValleyTools.Features
             npc.faceGeneralDirection(Utility.PointToVector2(Game1.player.StandingPixel), 0, false);
             Game1.activeClickableMenu?.exitThisMenu(false);
             Game1.playSound("wand");
-            Game1.addHUDMessage(new HUDMessage($"{npc.displayName} is here. They'll stay off their schedule until tomorrow.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"{npc.displayName} is here. They'll stay off their schedule until tomorrow.")) { noIcon = true });
         }
 
         /// <summary>Warp the player next to the villager.</summary>
@@ -242,7 +243,7 @@ namespace ValleyTools.Features
             var loc = npc?.currentLocation;
             if (npc == null || loc == null)
             {
-                Game1.showRedMessage("That villager isn't anywhere you can go right now.");
+                Game1.showRedMessage(Tr.T("That villager isn't anywhere you can go right now."));
                 return;
             }
             if (Busy())

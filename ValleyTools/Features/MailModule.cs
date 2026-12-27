@@ -277,9 +277,9 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Post");
             yield return new NoteOption("mail.note", waiting == 0
                 ? "Parcels come with a letter: take the items from it (or close it, and they go to your backpack)."
-                : $"{waiting} {(waiting == 1 ? "parcel is" : "parcels are")} on the way.");
+                : Tr.F($"{waiting} {(waiting == 1 ? Tr.T("parcel is") : Tr.T("parcels are"))} on the way."));
             if (waiting > 0)
-                yield return new ActionsOption("mail.now", "Parcels on the way", Do("Deliver now", () => { int n = DeliverDue(all: true); Game1.addHUDMessage(new HUDMessage($"{n} {(n == 1 ? "letter" : "letters")} in your mailbox.") { noIcon = true }); Mod.RebuildMenu(); }, "Ship"))
+                yield return new ActionsOption("mail.now", "Parcels on the way", Do("Deliver now", () => { int n = DeliverDue(all: true); Game1.addHUDMessage(new HUDMessage(Tr.F($"{n} {(n == 1 ? "letter" : "letters")} in your mailbox.")) { noIcon = true }); Mod.RebuildMenu(); }, "Ship"))
                 {
                     Description = "Puts every parcel that's on the way into your mailbox right now.",
                     Keywords = "mail parcel deliver now post",

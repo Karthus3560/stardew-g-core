@@ -229,7 +229,7 @@ namespace ValleyTools.Features
             Game1.gameTimeInterval = 0;
             if (Game1.IsMasterGame)
                 Game1.netWorldState.Value.UpdateFromGame1(); // send the new time to farmhands now
-            Game1.showGlobalMessage("The clock rolls back to 6:00 AM.");
+            Game1.showGlobalMessage(Tr.T("The clock rolls back to 6:00 AM."));
         }
 
         /************ photo mode ************/
@@ -418,12 +418,12 @@ namespace ValleyTools.Features
 
             yield return new HeaderOption("Powers");
             yield return Slider(GoldenKey, "Golden touch", 0, 20, 0, v => v == 0 ? "Off" : $"{v * 5}%",
-                "Chance that a crop you pick, forage you gather or item you pick up comes out doubled.",
+                "Chance that something new comes out doubled: a crop you pick, forage, wood, stone and ore, dug-up finds, monster loot. Items you dropped, and machines or chests you pick back up, never double.",
                 "double duplicate luck harvest forage", icon: "goldtouch", available: () => self.IsPatched(GoldenKey));
             yield return Toggle(BulletKey, "Bullet time",
-                $"Monsters within {BulletRadius} tiles of you move and attack in slow motion. You stay at full speed.",
+                Tr.F($"Monsters within {BulletRadius} tiles of you move and attack in slow motion. You stay at full speed."),
                 "slow monsters combat matrix", hostOnly: true, icon: "bullettime", available: () => self.IsPatched(BulletKey));
-            yield return Slider(BulletStrengthKey, "Bullet time strength", 1, 9, 5, v => $"{v * 10}% slower",
+            yield return Slider(BulletStrengthKey, "Bullet time strength", 1, 9, 5, v => Tr.F($"{v * 10}% slower"),
                 "How much the monsters near you are slowed down.",
                 "slow monsters", hostOnly: true, icon: "bullettime", available: () => self.IsPatched(BulletKey));
             yield return Slider(BurstKey, "Seed burst", 0, 4, 0, v => v == 0 ? "Off" : $"{v * 2 + 1}x{v * 2 + 1}",

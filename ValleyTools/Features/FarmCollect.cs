@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -108,13 +109,13 @@ namespace ValleyTools.Features
 
             string text;
             if (!collect)
-                text = petted > 0 ? $"Petted {petted} animals." : "No animals to pet.";
+                text = petted > 0 ? Tr.F($"Petted {petted} animals.") : Tr.T("No animals to pet.");
             else if (chest == null)
-                text = petted > 0 ? $"Petted {petted} animals. Place a chest on the farm to collect produce." : "Auto-collect: place a chest on the farm first.";
+                text = petted > 0 ? Tr.F($"Petted {petted} animals. Place a chest on the farm to collect produce.") : Tr.T("Auto-collect: place a chest on the farm first.");
             else if (petted == 0 && collected == 0)
-                text = full ? "Animal produce waiting, but the harvest chest is full!" : "No animals to pet and nothing to collect.";
+                text = full ? Tr.T("Animal produce waiting, but the harvest chest is full!") : Tr.T("No animals to pet and nothing to collect.");
             else
-                text = $"Petted {petted} animals, collected {collected} produce." + (full ? " The chest is full!" : "");
+                text = Tr.F($"Petted {petted} animals, collected {collected} produce.") + (full ? Tr.T(" The chest is full!") : "");
             if (!quiet && (petted > 0 || collected > 0 || full))
                 Notify(text);
             return text;

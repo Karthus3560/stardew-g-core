@@ -614,7 +614,7 @@ namespace ValleyTools.Framework
                     }
                 }
                 if (this.rows.Count == 0)
-                    this.rows.Add(new NoteOption("search.none", $"Nothing matches \"{query}\"."));
+                    this.rows.Add(new NoteOption("search.none", Tr.F($"Nothing matches \"{query}\".")));
             }
             else
                 this.rows.AddRange(this.Page.Options);
@@ -892,7 +892,7 @@ namespace ValleyTools.Framework
             int nextWidth = (int)Game1.smallFont.MeasureString(this.footNextText).X;
             this.footPrev = this.footPrevText.Length > 0 ? new Rectangle(prevFooter.X, prevFooter.Y, 20 + prevWidth, prevFooter.Height) : Rectangle.Empty;
             this.footNext = this.footNextText.Length > 0 ? new Rectangle(this.footer.Right - 20 - nextWidth, this.footer.Y, 20 + nextWidth, this.footer.Height) : Rectangle.Empty;
-            this.footHint = Ui.Fit($"{this.mod.Config.OpenMenuKey} opens this menu  -  right-click a toggle to give it a hotkey  -  {role}", this.footer.Width - 8);
+            this.footHint = Ui.Fit(Tr.F($"{this.mod.Config.OpenMenuKey} opens this menu  -  right-click a toggle to give it a hotkey  -  {role}"), this.footer.Width - 8);
 
             // multiplayer role: under the title page (fallback) or at the start of the right page's footer (spread)
             if (!Context.IsMultiplayer)
@@ -1365,7 +1365,7 @@ namespace ValleyTools.Framework
                 this.mod.OnHotkeysChanged();
             })
             { AllowClear = true });
-            this.captureHint = $"Press a key for \"{toggle.Label}\" (Backspace clears, Esc cancels)";
+            this.captureHint = Tr.F($"Press a key for \"{toggle.Label}\" (Backspace clears, Esc cancels)");
         }
 
         private void EndCapture(SButton? button, bool clear = false)
@@ -2123,7 +2123,9 @@ namespace ValleyTools.Framework
                 {
                     this.hoverText = row.Enabled ? Tr.T(row.Description) : $"{Tr.T(row.Description)}\n({row.DisabledReason})";
                     if (row is ToggleOption && row.Enabled)
-                        this.hoverText += "\n\n" + Tr.T("Right-click: set a hotkey to switch it during play.");
+                        this.hoverText += "\n\n" + (row is ToggleOption { HotkeyOpens: not null }
+                            ? Tr.T("While this is on, the key in its name opens it. Right-click: set one more key that opens it.")
+                            : Tr.T("Right-click: set a hotkey to switch it during play."));
                     if (HasStar(row) && this.StarRect(row).Contains(x, y))
                         this.hoverText = this.mod.Config.Favourites.Contains(row.Id) ? Tr.T("Remove from favourites") : Tr.T("Add to favourites");
                 }
@@ -2211,7 +2213,7 @@ namespace ValleyTools.Framework
         private void DrawFooterClassic(SpriteBatch b)
         {
             string role = !Context.IsMultiplayer ? "Single player" : Context.IsMainPlayer ? "Host" : "Farmhand: world options are locked";
-            string text = $"Stardew G-Core  -  {this.mod.Config.OpenMenuKey} opens this menu  -  right-click a toggle to give it a hotkey  -  {role}";
+            string text = Tr.F($"Stardew G-Core  -  {this.mod.Config.OpenMenuKey} opens this menu  -  right-click a toggle to give it a hotkey  -  {role}");
             Ui.Text(b, Ui.Fit(text, this.footer.Width - 16), this.footer.X + 8, this.footer.Y + 2, Ui.Disabled);
         }
 

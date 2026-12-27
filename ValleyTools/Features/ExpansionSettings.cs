@@ -108,7 +108,7 @@ namespace ValleyTools.Features
                 new("EnableBetterBusStop", "Better bus stop", "Ridgeside's own bus stop map. May clash with other bus stop mods.", "rsv_bus"),
                 new("SeasonalRSVMap", "Seasonal Ridgeside map", "The Ridgeside world map changes with the seasons.", "season"),
                 new("ShowRSVCustomMap", "Ridgeside map button", "A button on the world map that shows Ridgeside's own map.", "mapmarks"),
-                new("EnableRidgesideMusic", "Ridgeside music", "Ridgeside's own music.", "tractor_sound"),
+                new("EnableRidgesideMusic", "Ridgeside music", "Ridgeside's own music.", "addonmusic"),
             }),
             new("Odd jobs", "What the Odd Jobs helpers charge.", "rsv_jobs", new Setting[]
             {
@@ -130,7 +130,7 @@ namespace ValleyTools.Features
                 new("TownMap", "Town map", "Default: matches whatever town map you have. Karmylla or Vanilla: that style.", "sve_map", new[] { "default", "karmylla", "vanilla" }, new[] { "Default", "Karmylla", "Vanilla" }),
                 new("ObeliskOptions", "Obelisk style", "Pick the look of East Scarp's obelisk.", "es_obelisk", new[] { "vanilla", "glass", "garden", "Yri", "Juffuffles" }, new[] { "Vanilla", "Glass", "Garden", "Yri", "Juffuffles" }),
                 new("GoatSkin", "Goat look", "Original: dark void goats. Revised: the new goat look.", "es_goat", new[] { "original", "revised" }, new[] { "Original", "Revised" }),
-                new("PlayCustomMusic", "East Scarp music", "East Scarp's own music.", "tractor_sound"),
+                new("PlayCustomMusic", "East Scarp music", "East Scarp's own music.", "addonmusic"),
             }, EsCore),
             new("Crops & farm cave", "Extra crops, giant chocofruit, perfection and the farm cave trapdoor.", "es_farm", new Setting[]
             {
@@ -206,29 +206,29 @@ namespace ValleyTools.Features
                 new("HeatwaveMoreFireflies", "Heatwave: fireflies", "More fireflies on heatwave nights.", "ww_heat"),
                 new("HeatwaveDrainsStamina", "Heatwave: tires you", "Heatwaves slowly drain your energy outside.", "ww_heat"),
                 new("HeatwaveDryWater", "Heatwave: drought", "In a heatwave, sprinklers don't water your crops.", "ww_heat"),
-                new("HeatwaveMusic", "Heatwave: music", "Its own music on heatwave days.", "tractor_sound"),
+                new("HeatwaveMusic", "Heatwave: music", "Its own music on heatwave days.", "addonmusic"),
                 new("Mist", "Mist", "Misty days can happen.", "sve_mist"),
-                new("MistMusic", "Mist: music", "Its own music on misty days.", "tractor_sound"),
+                new("MistMusic", "Mist: music", "Its own music on misty days.", "addonmusic"),
             }),
             new("Blood moon", "Blood moon nights: monsters, weaker you, music and sound.", "ww_bloodmoon", new Setting[]
             {
                 new("BloodMoon", "Blood moon", "Blood moon nights can happen.", "ww_bloodmoon"),
                 new("BloodMoonSpawnMonsters", "Blood moon: monsters", "Monsters come out on blood moon nights.", "ww_bloodmoon"),
                 new("BloodMoonSkillDebuff", "Blood moon: weaker", "Lower attack and defense on blood moon nights.", "ww_bloodmoon"),
-                new("BloodMoonMusic", "Blood moon: music", "Its own music on blood moon nights.", "tractor_sound"),
-                new("BloodMoonSoundEffect", "Blood moon: sound", "A spooky sound when the blood moon rises.", "tractor_sound"),
+                new("BloodMoonMusic", "Blood moon: music", "Its own music on blood moon nights.", "addonmusic"),
+                new("BloodMoonSoundEffect", "Blood moon: sound", "A spooky sound when the blood moon rises.", "addonsound"),
             }),
             new("Blue & harvest moon", "Blue moon and harvest moon nights.", "ww_moon", new Setting[]
             {
                 new("BlueMoon", "Blue moon", "Blue moon nights can happen.", "ww_bluemoon"),
                 new("BlueMoonLuckBuff", "Blue moon: luck", "Extra luck on blue moon nights.", "ww_bluemoon"),
-                new("BlueMoonMusic", "Blue moon: music", "Its own music on blue moon nights.", "tractor_sound"),
-                new("BlueMoonSoundEffect", "Blue moon: sound", "A sound when the blue moon rises.", "tractor_sound"),
+                new("BlueMoonMusic", "Blue moon: music", "Its own music on blue moon nights.", "addonmusic"),
+                new("BlueMoonSoundEffect", "Blue moon: sound", "A sound when the blue moon rises.", "addonsound"),
                 new("HarvestMoon", "Harvest moon", "Harvest moon nights can happen.", "ww_harvestmoon"),
                 new("HarvestMoonBoostGrow", "Harvest moon: growth", "Crops and trees grow faster on harvest moon nights.", "ww_harvestmoon"),
                 new("HarvestMoonSkillBuff", "Harvest moon: skills", "Better farming and foraging on harvest moon nights.", "ww_harvestmoon"),
-                new("HarvestMoonMusic", "Harvest moon: music", "Its own music on harvest moon nights.", "tractor_sound"),
-                new("HarvestMoonSoundEffect", "Harvest moon: sound", "A sound when the harvest moon rises.", "tractor_sound"),
+                new("HarvestMoonMusic", "Harvest moon: music", "Its own music on harvest moon nights.", "addonmusic"),
+                new("HarvestMoonSoundEffect", "Harvest moon: sound", "A sound when the harvest moon rises.", "addonsound"),
             }),
             new("Look & sound", "Fog colour, layers, shaders, snow style, wind and the clock moon.", "ww_look", new Setting[]
             {
@@ -372,7 +372,7 @@ namespace ValleyTools.Features
             new("General", "Festivals, music and portraits.", "age_guild", new Setting[]
             {
                 new("AllowFestivals", "Guild members at festivals", "The new guild members come to festivals. Turn off if a festival map clashes with another mod.", "festival"),
-                new("UseCustomMusic", "Guild music", "Its own music in events. Off: the game's own music.", "tractor_sound"),
+                new("UseCustomMusic", "Guild music", "Its own music in events. Off: the game's own music.", "addonmusic"),
                 new("UseNyapuPortraits", "Nyapu portraits", "Portraits in Nyapu's style.", "sve_portrait"),
             }),
             new("Monster basement", "Where the monster basement entrances are. Only matters once you've unlocked it.", "age_basement", new Setting[]

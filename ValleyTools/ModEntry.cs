@@ -39,6 +39,7 @@ namespace ValleyTools
             new ChoresModule(),
             new MinesCombatExtras(),
             new PlayerExtrasModule(),
+            new HandyModule(),
             new CookingModule(),
             new CraftMenuModule(),
             new BundlesModule(),
@@ -46,6 +47,7 @@ namespace ValleyTools
             new ProgressModule(),
             new SpecialsModule(),
             new InfoModule(),
+            new WorldLookModule(),
             new JunimosModule(), // "classic" Onionlings: only when the Onionlings mod isn't installed (see Entry)
             new ShopsModule(),
             new MissingModule(),
@@ -235,8 +237,10 @@ namespace ValleyTools
             {
                 new("favourites", "Favourites", "star", () => Enumerable.Empty<MenuOption>()),
                 new("player", "Player", "player", Rows("player")),
+                new("skills", "Skills", TabIcon("tabskills", "levelup"), Rows("skills")),
                 new("time", "Time & Weather", "time", Rows("time")),
                 new("tools", "Tools & Reach", "tools", Rows("tools")),
+                new("mapreset", "Map Reset", TabIcon("tabmapreset", "resetmap"), Rows("mapreset")),
                 new("combat", "Combat", "combat", Rows("combat")),
                 new("movement", "Movement", "movement", Rows("movement")),
                 new("teleport", "Teleport", "teleport", Rows("teleport")) { Preview = new TeleportPreview() },
@@ -250,9 +254,12 @@ namespace ValleyTools
         /// Only these pages swap places among themselves; every other page (top tabs, add-ons, Settings) keeps its slot.</summary>
         private static readonly string[] TabOrder =
         {
-            "favourites", "player", "movement", "teleport", "tools", "farm", "animals", "fishing", "items", "combat", "time",
-            "monsters", "mines", "friends", "machines", "cooking", "craftmenu", "bundles",
+            "favourites", "player", "skills", "movement", "teleport", "tools", "mapreset", "farm", "animals", "fishing", "items", "combat", "time",
+            "monsters", "mines", "friends", "cooking", "craftmenu",
         };
+
+        /// <summary>A tab's own picture, or one we already have until it's drawn.</summary>
+        private string TabIcon(string wanted, string until) => this.Icons.ContainsKey(wanted) ? wanted : until;
 
         private static List<MenuPage> InTabOrder(List<MenuPage> pages)
         {
@@ -278,6 +285,8 @@ namespace ValleyTools
             foreach (var m in this.Modules.Where(m => m.HasPage && (m is not AddonsModule || Framework.Addons.AnyGameRows)))
             {
                 yield return new MenuPage(m.Id, m.Name, m.Icon, rows(m.Id)) { Side = !m.TopTab, Preview = m.CreatePreview() };
+                if (m is InfoModule)
+                    yield return new MenuPage("view", "View & Sound", TabIcon("tabview", "camera"), rows("view"));
                 // G Squad sits right after the Onionlings tab: G-Core's classic one, or the Onionlings mod's in its place
                 if (m is JunimosModule && squad != null)
                     yield return squad;
@@ -321,7 +330,7 @@ namespace ValleyTools
 
         internal void OpenMenuAt(string pageId)
         {
-            Game1.activeClickableMenu = new ToolsMenu(this, this.CreatePages(), pageId);
+            Game1.activeClickableMenu = new ToolsMenu(this, this.CreatePages(), MenuLayout.PageNow(pageId));
         }
 
         private void OpenMenu()
@@ -329,7 +338,7 @@ namespace ValleyTools
             if (Game1.activeClickableMenu is GameMenu gameMenu)
                 gameMenu.exitThisMenuNoSound();
             string? start = this.Config.RememberLastPage ? this.Config.LastPage : null;
-            Game1.activeClickableMenu = new ToolsMenu(this, this.CreatePages(), start);
+            Game1.activeClickableMenu = new ToolsMenu(this, this.CreatePages(), MenuLayout.PageNow(start));
         }
 
         private IEnumerable<MenuOption> BuildSettings()
@@ -347,10 +356,10 @@ namespace ValleyTools
                 Keywords = "hotkey keybind",
             };
             yield return key;
-            yield return new ToggleOption("settings.gamebutton", "Button in game menu", () => this.Config.ShowGameMenuButton, v => this.Config.ShowGameMenuButton = v)
-            { Description = "Show a Stardew G-Core button on the left side of the game's pause menu." };
+            yield return new ToggleOption("settings.gamebutton", "Button in inventory", () => this.Config.ShowGameMenuButton, v => this.Config.ShowGameMenuButton = v)
+            { Description = "Show a Stardew G-Core button on the inventory page." };
             yield return new ToggleOption("settings.boardbuttons", "Calendar and board buttons", () => this.Config.ShowBoardButtons, v => this.Config.ShowBoardButtons = v)
-            { Description = "Under the G-Core button, buttons that open the Calendar, the Help Wanted board, and the Special Orders boards (once you've unlocked them) from anywhere. Closing one brings you back to the menu.", Keywords = "calendar billboard help wanted quest special orders qi board sidebar" };
+            { Description = "On the inventory page, show buttons that open the Calendar, the Help Wanted board, and the Special Orders boards (once you've unlocked them) from anywhere. Closing one brings you back to the menu.", Keywords = "calendar billboard help wanted quest special orders qi board sidebar" };
             yield return new ToggleOption("settings.titlebutton", "Settings button on title screen", () => this.Config.Title.ShowButton, v => this.Config.Title.ShowButton = v)
             { Description = "Show a Settings button above the title screen buttons (Skip the intro, Quiet title screen, Loading speed and add-on title pages). Off: those settings are still in Generic Mod Config Menu.", Keywords = "title screen start settings button" };
             yield return new ToggleOption("settings.lastpage", "Remember last page", () => this.Config.RememberLastPage, v => this.Config.RememberLastPage = v)
@@ -377,6 +386,8 @@ namespace ValleyTools
                 ("settings.key.cursor", "Teleport-to-cursor key", () => this.Config.CursorTeleportKey, v => this.Config.CursorTeleportKey = v),
                 ("settings.key.horse", "Horse whistle key", () => this.Config.HorseKey, v => this.Config.HorseKey = v),
                 ("settings.key.stash", "Stash to chests key", () => this.Config.StashKey, v => this.Config.StashKey = v),
+                ("settings.key.chests", "All chests key", () => this.Config.ChestsKey, v => this.Config.ChestsKey = v),
+                ("settings.key.drag", "Drag a box key", () => this.Config.DragKey, v => this.Config.DragKey = v),
                 ("settings.key.minecart", "Minecart key", () => this.Config.MinecartKey, v => this.Config.MinecartKey = v),
                 ("settings.key.lookup", "Lookup key", () => this.Config.LookupKey, v => this.Config.LookupKey = v),
                 ("settings.key.eventskip", "Skip event key", () => this.Config.EventSkipKey, v => this.Config.EventSkipKey = v),
@@ -385,7 +396,7 @@ namespace ValleyTools
             })
             {
                 KeybindOption? opt = null;
-                opt = new KeybindOption(id, label, () => get().IsBound ? get().ToString() : "(none)", b => set(b.HasValue ? new KeybindList(b.Value) : new KeybindList()))
+                opt = new KeybindOption(id, label, () => get().IsBound ? get().ToString() : Framework.Tr.T("(none)"), b => set(b.HasValue ? new KeybindList(b.Value) : new KeybindList()))
                 {
                     AllowClear = true,
                     Description = "Click, then press a key. Backspace clears it. The power must also be switched on in its page.",
@@ -401,9 +412,9 @@ namespace ValleyTools
             yield return new ActionsOption("settings.preset.new", "New preset", Do("Save current", () =>
             {
                 int n = 1;
-                while (this.Config.Presets.ContainsKey($"Preset {n}"))
+                while (this.Config.Presets.ContainsKey(Framework.Tr.F($"Preset {n}")))
                     n++;
-                this.Config.Presets[$"Preset {n}"] = this.Config.Cheats.Clone();
+                this.Config.Presets[Framework.Tr.F($"Preset {n}")] = this.Config.Cheats.Clone();
                 this.SaveConfig();
                 this.RebuildMenu();
             }, "newRecipe"))
@@ -419,14 +430,14 @@ namespace ValleyTools
                             this.Config.Cheats = preset.LoadedOver(this.Config.Cheats);
                             PlayerFeatures.ResetState();
                             this.SaveConfig();
-                            Game1.showGlobalMessage($"Loaded {name}");
+                            Game1.showGlobalMessage(Framework.Tr.F($"Loaded {name}"));
                         }
                     }, "bigSelect"),
                     Do("Overwrite", () =>
                     {
                         this.Config.Presets[name] = this.Config.Cheats.Clone();
                         this.SaveConfig();
-                        Game1.showGlobalMessage($"Saved {name}");
+                        Game1.showGlobalMessage(Framework.Tr.F($"Saved {name}"));
                     }, "newRecipe"),
                     Do("Delete", () =>
                     {
@@ -486,7 +497,7 @@ namespace ValleyTools
                 PlayerFeatures.ResetState();
                 this.SaveConfig();
             }, "trashcan"))
-            { Description = "Turn every feature off and set every slider back to normal, including the Info & View helpers that start on. Favourites, presets and waypoints are kept." };
+            { Description = "Turn every feature off and set every slider back to normal, including the Info helpers that start on. Favourites, presets and waypoints are kept." };
         }
 
         /// <summary>The add-on API other mods get with <c>ModRegistry.GetApi</c>.</summary>
@@ -521,6 +532,8 @@ namespace ValleyTools
             if (this.menuWasOpen && !menuOpen)
                 this.SaveConfig();
             this.menuWasOpen = menuOpen;
+            if (e.Ticks == 60) // every mod has started and made its patches by now
+                Framework.WarmUp.Start();
             if (!Context.IsWorldReady)
                 return;
             var cheats = this.Config.Cheats;
@@ -528,6 +541,7 @@ namespace ValleyTools
             double elapsed = Game1.currentGameTime?.ElapsedGameTime.TotalMilliseconds ?? 0;
             this.Guard("Time control", () => TimeFeatures.Update(cheats, elapsed));
             this.Guard("Powers", () => PowerFeatures.Update(e.Ticks));
+            this.Guard("Teleport list", TeleportFeatures.CheckNext);
             foreach (var module in this.Modules)
                 this.Guard(module.Name, () => module.Update(e.Ticks));
         }
@@ -590,9 +604,19 @@ namespace ValleyTools
                     if (toggle == null || !toggle.Enabled)
                         continue;
                     this.Helper.Input.SuppressActiveKeybinds(keys);
+                    if (toggle.HotkeyOpens != null)
+                    {
+                        if (toggle.ChipState != true)
+                        {
+                            toggle.Toggle();
+                            this.SaveConfig();
+                        }
+                        toggle.HotkeyOpens();
+                        return;
+                    }
                     toggle.Toggle();
                     PlayerFeatures.ResetState();
-                    Game1.showGlobalMessage($"{toggle.Label}: {(toggle.ChipState == true ? "ON" : "OFF")}");
+                    Game1.showGlobalMessage($"{toggle.DisplayLabel}: {(toggle.ChipState == true ? Framework.Tr.T("ON") : Framework.Tr.T("OFF"))}");
                     this.SaveConfig();
                 }
             });
@@ -661,13 +685,13 @@ namespace ValleyTools
         private void DrawSideButtons(SpriteBatch b, GameMenu menu)
         {
             bool boards = this.Config.ShowBoardButtons;
-            // the world map fills the whole screen, so the side buttons step aside there
-            if (!ReferenceEquals(Game1.activeClickableMenu, menu) || menu.currentTab == GameMenu.mapTab || (!this.Config.ShowGameMenuButton && !boards))
+            // Do not keep clickable shortcuts when changing tabs.
+            if (!ReferenceEquals(Game1.activeClickableMenu, menu) || menu.GetCurrentPage() is not InventoryPage || (!this.Config.ShowGameMenuButton && !boards))
             {
                 MenuSidebar.Clear();
                 return;
             }
-            MenuSidebar.Draw(b, menu, this.Config.ShowGameMenuButton, boards, this.OpenMenu, $"Stardew G-Core ({this.Config.OpenMenuKey})");
+            MenuSidebar.Draw(b, menu, this.Config.ShowGameMenuButton, boards, this.OpenMenu, Framework.Tr.F($"Stardew G-Core ({this.Config.OpenMenuKey})"));
         }
 
         private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)

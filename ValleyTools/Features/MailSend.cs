@@ -15,7 +15,6 @@ namespace ValleyTools.Features
     /// <summary>Sending by mail: a gift to a villager, things to sell to a shop, geodes for Clint to crack.</summary>
     internal sealed partial class MailModule
     {
-        private const string GeodePrice = "mail.geodeprice";
         private static int giftTo, sellTo;
 
         /// <summary>Villagers you know who take gifts, by display name.</summary>
@@ -200,7 +199,7 @@ namespace ValleyTools.Features
             int count = geodes.Sum(g => g.Stack);
             if (count == 0)
                 return;
-            int fee = Math.Max(0, Val(GeodePrice, 25)) * count;
+            int fee = ItemsModule.CurrentGeodeCost() * count;
             if (Game1.player.Money < fee)
             {
                 Game1.showRedMessage($"{Tr.T("Clint charges")} {fee:N0}g {Tr.T("for")} {count} {Tr.T(count == 1 ? "geode" : "geodes")}.");

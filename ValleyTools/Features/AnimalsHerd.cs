@@ -87,9 +87,9 @@ namespace ValleyTools.Features
         {
             return TakeProduce(animal, Game1.player, out bool full) switch
             {
-                true => $"Collected {animal.displayName}'s produce.",
+                true => Tr.F($"Collected {animal.displayName}'s produce."),
                 false when full => "Your bag is full!",
-                _ => $"{animal.displayName} has nothing to collect right now.",
+                _ => Tr.F($"{animal.displayName} has nothing to collect right now."),
             };
         }
 
@@ -169,7 +169,7 @@ namespace ValleyTools.Features
 
             if (count == 0)
                 return full ? "Your bag is full!" : "Nothing to collect right now.";
-            return $"Collected {count} produce." + (full ? " Your bag is full!" : "");
+            return Tr.F($"Collected {count} produce.") + (full ? Tr.T(" Your bag is full!") : "");
         }
 
         /// <summary>Pick up a floor item into the bag, with the same quality roll and XP as by hand.</summary>
@@ -207,7 +207,7 @@ namespace ValleyTools.Features
                 if (name.Length > 0 && name != animal.Name)
                 {
                     if (Utility.areThereAnyOtherAnimalsWithThisName(name))
-                        FarmActions.Notify("Another animal already has that name.");
+                        FarmActions.Notify(Tr.T("Another animal already has that name."));
                     else
                     {
                         animal.Name = name;
@@ -221,7 +221,7 @@ namespace ValleyTools.Features
                 }
                 else
                     Game1.exitActiveMenu();
-            }, $"Rename {animal.displayName}", animal.displayName);
+            }, Tr.F($"Rename {animal.displayName}"), animal.displayName);
         }
 
         /************ pets ************/
@@ -255,6 +255,35 @@ namespace ValleyTools.Features
                 pet.doEmote(20); // heart
             return true;
         }
+
+        private const string MotherMark = "K4rthus.StardewGCore/BabyTonight";
+
+        /// <summary>Why this animal can't have a baby tonight, or null if it can (the game's own conditions, without the luck).</summary>
+        public static string? NoBabyReason(FarmAnimal animal)
+        {
+            if (animal.isBaby())
+                return Tr.T("is still a baby");
+            if (!animal.allowReproduction.Value)
+                return "isn't allowed to have babies";
+            if (animal.home?.GetIndoors() is not AnimalHouse house || !animal.home.AllowsAnimalPregnancy())
+                return Tr.T("has no home that allows births");
+            return house.isFull() ? Tr.T("has no room for a baby at home") : null;
+        }
+
+        public static bool IsMother(FarmAnimal animal) => animal.modData.ContainsKey(MotherMark);
+
+        /// <summary>Pick or drop the animal that gives birth tonight; there is only one at a time.</summary>
+        public static void ChooseMother(FarmAnimal? animal)
+        {
+            foreach (var (other, _) in All())
+                other.modData.Remove(MotherMark);
+            if (animal != null)
+                animal.modData[MotherMark] = "1";
+        }
+
+        /// <summary>The animal picked on the Animals page, if it can still have a baby tonight.</summary>
+        public static FarmAnimal? ChosenMother()
+            => !Context.IsMainPlayer ? null : All().Select(a => a.Animal).FirstOrDefault(a => IsMother(a) && a.CanHavePregnancy() && NoBabyReason(a) == null);
 
         public static void MaxPet(Pet pet) => pet.friendshipTowardFarmer.Value = MaxFriendship;
 

@@ -111,6 +111,7 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
+            this.PatchExtras(harmony);
             this.TryPatch(LayoutPatch, () =>
             {
                 var type = typeof(CraftingPage);
@@ -558,7 +559,7 @@ namespace ValleyTools.Features
             }
             if (state.Plan.Empty)
             {
-                string text = state.SearchOpen && state.LastText.Length > 0 ? "No recipe has that in its name." : Val(KeyReady) == 2 ? "Nothing you can craft right now. (G-Core shows only recipes you have the materials for.)" : "No recipes here.";
+                string text = state.SearchOpen && state.LastText.Length > 0 ? Tr.T("No recipe has that in its name.") : Val(KeyReady) == 2 ? Tr.T("Nothing you can craft right now. (G-Core shows only recipes you have the materials for.)") : Tr.T("No recipes here.");
                 text = Game1.parseText(Tr.T(text), Game1.smallFont, 680);
                 Utility.drawTextWithShadow(b, text, Game1.smallFont, new Vector2(GridX(page) + 12, GridY(page) + 88), Game1.textColor);
             }

@@ -50,6 +50,7 @@ namespace ValleyTools.Features
         public override void Patch(Harmony harmony)
         {
             this.PatchBushes(harmony);
+            this.PatchMoss(harmony);
             var scopePrefix = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Prefix));
             var scopeFinalizer = new HarmonyMethod(typeof(FarmModule), nameof(SeasonScope_Finalizer));
             this.TryPatch(SeasonProof, () =>
@@ -78,17 +79,18 @@ namespace ValleyTools.Features
                 AccessTools.Constructor(typeof(CraftingPage), new[] { typeof(int), typeof(int), typeof(int), typeof(int), typeof(bool), typeof(bool), typeof(List<IInventory>) }),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(CraftingPage_Prefix))));
             this.PatchFruit(harmony);
+            PatchPlanting(this, harmony);
             this.TryPatch(NoCrows, () => harmony.Patch(
                 AccessTools.Method(typeof(Farm), nameof(Farm.addCrows)),
                 prefix: new HarmonyMethod(typeof(FarmModule), nameof(AddCrows_Prefix))));
         }
 
-        private static void CraftingPage_Prefix(ref List<IInventory> materialContainers)
+        private static void CraftingPage_Prefix(bool standaloneMenu, ref List<IInventory> materialContainers)
         {
             if (!On(CraftFromChests) || !Context.IsWorldReady || !Context.IsMainPlayer)
                 return;
             var containers = materialContainers;
-            Guard(instance, CraftFromChests, () => containers = FarmActions.WithFarmChests(containers));
+            Guard(instance, CraftFromChests, () => containers = FarmActions.WithFarmChests(containers, standaloneMenu ? Game1.currentLocation : null));
             materialContainers = containers;
         }
 
@@ -224,7 +226,7 @@ namespace ValleyTools.Features
                 if (!player.hasReceivedToolUpgradeMessageYet)
                 {
                     player.hasReceivedToolUpgradeMessageYet = true;
-                    Game1.showRedMessage($"Your {tool.DisplayName} is ready: make room in your backpack to take it.");
+                    Game1.showRedMessage(Tr.F($"Your {tool.DisplayName} is ready: make room in your backpack to take it."));
                 }
                 return;
             }
@@ -245,7 +247,7 @@ namespace ValleyTools.Features
             yield return new ActionsOption("farm.grow", "Grow everything", Do("Grow now", () =>
             {
                 int n = FarmActions.GrowAll(On(GrowEverywhere));
-                FarmActions.Notify(n > 0 ? $"{n} crops, trees and bushes are ready to harvest." : "Nothing left to grow.");
+                FarmActions.Notify(n > 0 ? Tr.F($"{n} crops, trees and bushes are ready to harvest.") : Tr.T("Nothing left to grow."));
             }, "leafrustle"))
             {
                 Description = "Every crop, fruit tree and planted bush becomes ready to harvest, in the ground and in garden pots or modded planters. Fruit trees fill up with fruit, and tea and modded bushes (Cornucopia and the like) grow up and bloom when in season. Wild berry bushes are left alone.",
@@ -286,7 +288,7 @@ namespace ValleyTools.Features
             yield return new ActionsOption("farm.grow.near", "Grow around me", Do("Grow here", () =>
             {
                 int n = FarmActions.GrowAround(Game1.player.Tile, Val(GrowRadius, 8));
-                FarmActions.Notify(n > 0 ? $"{n} plants grown around you." : "Nothing to grow nearby.");
+                FarmActions.Notify(n > 0 ? Tr.F($"{n} plants grown around you.") : Tr.T("Nothing to grow nearby."));
             }, "leafrustle"))
             {
                 Description = "Only the plants within the radius below are grown. The Grow: switches above choose which kinds.",
@@ -294,13 +296,17 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "leaf",
             };
-            yield return Slider(GrowRadius, "Grow radius", 1, 30, 8, v => $"{v} tiles", "How far 'Grow around me' reaches from where you stand.",
+            yield return Slider(GrowRadius, "Grow radius", 1, 30, 8, v => Tr.F($"{v} tiles"), Tr.T("How far 'Grow around me' reaches from where you stand."),
                 "radius range", hostOnly: true, icon: "reach");
+            yield return this.MossRow();
+
             yield return new HeaderOption("Crops");
             yield return Toggle(SeasonProof, "Crops survive seasons", "Crops stay alive when the season changes and keep growing out of season.",
                 "season change wither die winter", hostOnly: true, icon: "season", available: () => this.IsPatched(SeasonProof));
             yield return Toggle(AnySeason, "Plant in any season", "Seeds can be planted in any season, outdoors too, like in the Greenhouse, and the crops keep growing through season changes. Fruit trees bear in every season too. Works for modded crops.",
                 "plant seeds season winter out of season greenhouse modded crops", hostOnly: true, icon: "anyseason", available: () => this.IsPatched(AnySeason));
+            foreach (var row in this.PlantingRows())
+                yield return row;
 
             yield return new HeaderOption("Harvest & water");
             yield return Toggle(AutoHarvest, "Auto-harvest each morning", "Ripe crops and fruit on the farm and greenhouse go into your harvest chest every morning. Flowers stay for your bees.",
@@ -309,7 +315,7 @@ namespace ValleyTools.Features
                 Do("Mark nearby chest", () => FarmActions.Notify(FarmActions.MarkNearbyChest(Game1.player)), "dwop"),
                 Do("Harvest now", () => FarmActions.Notify(FarmActions.AutoHarvest(quiet: true)), "harvest"))
             {
-                DynamicLabel = () => "Harvest chest: " + FarmActions.DescribeHarvestChest(),
+                DynamicLabel = () => Tr.T("Harvest chest: ") + FarmActions.DescribeHarvestChest(),
                 Description = "Stand next to a chest and mark it. Without a mark, the chest closest to the farmhouse door is used.",
                 Keywords = "chest storage mark auto harvest",
                 HostOnly = true,
@@ -317,7 +323,7 @@ namespace ValleyTools.Features
             };
             yield return Toggle(NoCrows, "Scarecrow aura", "Crows never eat crops on the farm, even without scarecrows.",
                 "crows scarecrow protect crops", hostOnly: true, icon: "scarecrow", available: () => this.IsPatched(NoCrows));
-            yield return Slider(SprinklerBonus, "Bigger sprinklers", 0, 10, 0, v => v == 0 ? "Normal" : $"+{v} tiles", "Every sprinkler waters this many extra tiles in each direction.",
+            yield return Slider(SprinklerBonus, "Bigger sprinklers", 0, 10, 0, v => v == 0 ? Tr.T("Normal") : Tr.F($"+{v} tiles"), Tr.T("Every sprinkler waters this many extra tiles in each direction."),
                 "sprinkler range radius water", hostOnly: true, icon: "sprinkler", available: () => this.IsPatched(SprinklerBonus));
 
             yield return Slider(Quality, "Better quality", 0, FarmQuality.Steps.Length - 1, 0, v => FarmQuality.Steps[Math.Clamp(v, 0, FarmQuality.Steps.Length - 1)],
@@ -333,8 +339,10 @@ namespace ValleyTools.Features
                 yield return row;
 
             yield return new HeaderOption("Buildings");
-            yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse).",
+            yield return Toggle(CraftFromChests, "Craft from farm chests", "Crafting and cooking also use materials from every chest on the farm and inside farm buildings (farmhouse, cabins, coops, barns, sheds, greenhouse). A Workbench or kitchen anywhere else also uses every chest in the same place.",
                 "crafting cooking chests materials ingredients fridge", hostOnly: true, icon: "chestcraft", available: () => this.IsPatched(CraftFromChests));
+            foreach (var row in BetterCraftingNote.Rows(CraftFromChests, "Better Crafting is in charge: it picks the chests."))
+                yield return row;
             yield return Toggle(InstantBuild, "Instant construction", "Anything Robin builds or upgrades is finished as soon as you order it (farmhouse upgrades finish once you step outside).",
                 "robin build upgrade instant", hostOnly: true, icon: "logo_cottage");
             yield return new ActionsOption("farm.build", "Finish construction", Do("Finish now", () => FarmActions.Notify(FarmActions.FinishConstruction(quiet: false)), "axchop"))

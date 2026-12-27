@@ -10,6 +10,7 @@ using StardewValley.GameData.Crops;
 using StardewValley.GameData.FruitTrees;
 using StardewValley.GameData.Machines;
 using StardewValley.Locations;
+using StardewValley.Menus;
 using StardewValley.Monsters;
 using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
@@ -61,7 +62,7 @@ namespace ValleyTools.Features
             => new(KeyLookup, "Lookup", () => LookupOn, v => Set(KeyLookup, v))
             {
                 DynamicLabel = () => Mod.Config.LookupKey.IsBound ? $"{Tr.T("Lookup")} ({Mod.Config.LookupKey})" : "Lookup",
-                Description = "Point at an item, a villager, an animal, a pet, a monster, a crop, a tree or a machine and press the Lookup key (L at first; change it in Settings). A window shows everything worth knowing: gift tastes, birthdays, hearts, prices, recipes, machines, where fish bite, what monsters drop. Click any item or villager in it to look that up too.",
+                Description = "Point at an item, a villager, an animal, a pet, a monster, a crop, a tree or a machine and press the Lookup key (L at first; change it in Settings). It also works on people in the Social tab and on items inside bundles. A window shows everything worth knowing: gift tastes, birthdays, hearts, events, prices, recipes and where to learn them, what machines make, where fish bite, what monsters drop. Click any item or villager in it to look that up too.",
                 Keywords = "lookup look up anything info details gift taste birthday recipe machine monster drop fish where wiki",
                 Icon = "magnifier",
             };
@@ -70,6 +71,26 @@ namespace ValleyTools.Features
 
         private static LookupPage? MenuTarget(StardewValley.Menus.IClickableMenu menu)
         {
+            int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true);
+            if (menu is GameMenu game && game.GetCurrentPage() is SocialPage social)
+            {
+                for (int i = social.slotPosition; i < social.slotPosition + 5 && i < social.SocialEntries.Count && i < social.sprites.Count; i++)
+                {
+                    // each person's row is the full width of the page
+                    var portrait = social.sprites[i].bounds;
+                    if (new Rectangle(social.xPositionOnScreen, portrait.Y - 4, social.width, 112).Contains(mx, my))
+                        return social.SocialEntries[i].Character is NPC npc ? NpcPage(npc) : null;
+                }
+                return null;
+            }
+            if (menu is ProfileMenu profile)
+            {
+                if (profile.Current?.Character is NPC shown)
+                    return profile.hoveredItem is Item liked ? ItemPage(liked) : NpcPage(shown);
+                return null;
+            }
+            if (menu is JunimoNoteMenu note)
+                return (note.hoveredItem ?? BundleHovered(note)) is { } wanted ? ItemPage(wanted) : null;
             var (item, _) = MenuHoveredItem(menu);
             return item != null ? ItemPage(item) : null;
         }
@@ -300,7 +321,7 @@ namespace ValleyTools.Features
                 if (obj.countsForShippedCollection())
                     notes.Add(Game1.player.basicShipped.TryGetValue(item.ItemId, out int shipped) ? $"{Tr.T("Shipped")} {shipped:N0}x" : Tr.T("Never shipped"));
                 if (obj.Category == SObject.FishCategory && Game1.player.fishCaught.TryGetValue(item.QualifiedItemId, out int[]? caught) && caught.Length > 0)
-                    notes.Add($"{Tr.T("Caught")} {caught[0]:N0}x" + (caught.Length > 1 && caught[1] > 0 ? $", {Tr.T("biggest")} {caught[1]} in" : ""));
+                    notes.Add($"{Tr.T("Caught")} {caught[0]:N0}x" + (caught.Length > 1 && caught[1] > 0 ? Tr.F($", {Tr.T("biggest")} {caught[1]} in") : ""));
                 if (Game1.player.recipesCooked.TryGetValue(item.ItemId, out int cooked) && cooked > 0)
                     notes.Add($"{Tr.T("Cooked")} {cooked:N0}x");
             }
@@ -339,50 +360,40 @@ namespace ValleyTools.Features
                 page.Add("Fruit", chips, "sprout");
                 page.Add("Growing", $"{Tr.T("Mature in 28 days")} · {SeasonsText(tree.Seasons)}", "treeinfo");
             }
+
+            // the harvest itself: what it grows from, and when
+            var seeds = SeedsFor(obj);
+            var saplings = SaplingsFor(obj);
+            if (seeds.Count > 0 || saplings.Count > 0)
+            {
+                page.Add("Grows from", seeds.Select(s => ItemChip(s.SeedId)).Concat(saplings.Select(s => ItemChip(s.SaplingId))).Where(c => c != null).Select(c => c!), "seedbag");
+                var seasons = seeds.SelectMany(s => s.Data.Seasons ?? new()).Concat(saplings.SelectMany(s => s.Data.Seasons ?? new())).Distinct().OrderBy(s => (int)s);
+                page.Add("Seasons", SeasonsText(seasons), "season");
+            }
+            page.Add("Wild", string.Join(" · ", ForageText(obj)), "leaf");
+            var animals = AnimalsGiving(obj);
+            if (animals.Count > 0)
+                page.Add("From animals", string.Join(", ", animals), "animals");
         }
 
         private static void AddFishInfo(LookupPage page, SObject fish)
         {
-            var data = Game1.content.Load<Dictionary<string, string>>("Data\\Fish");
-            if (data.TryGetValue(fish.ItemId, out string? raw))
+            var places = FishPlaces(fish);
+            var f = FishFields(fish.ItemId);
+            if (f != null)
             {
-                var f = raw.Split('/');
-                if (f.Length > 1 && f[1] == "trap")
-                    page.Add("Catch it", Tr.T("In a crab pot"), "fish");
+                if (ArgUtility.Get(f, 1) == "trap")
+                    page.Add("Catch it", Tr.T("In a crab pot") + " · " + (ArgUtility.Get(f, 4) == "ocean" ? Tr.T("sea water") : Tr.T("fresh water")), "fish");
                 else if (f.Length > 7)
                 {
-                    var times = f[5].Split(' ');
-                    var spans = new List<string>();
-                    for (int i = 0; i + 1 < times.Length; i += 2)
-                    {
-                        if (int.TryParse(times[i], out int a) && int.TryParse(times[i + 1], out int b))
-                            spans.Add($"{Game1.getTimeOfDayString(a)} - {Game1.getTimeOfDayString(b)}");
-                    }
-                    string weather = f[7] switch { "sunny" => Tr.T("sun"), "rainy" => Tr.T("rain"), _ => Tr.T("any weather") };
-                    page.Add("Catch it", $"{string.Join(", ", spans)} · {weather} · {Tr.T("difficulty")} {f[1]}", "fish");
+                    page.Add("Catch it", $"{FishTimes(f)} · {FishWeather(f)}", "fish");
+                    page.Add("Difficulty", FishDifficulty(f), "bobberbar");
                 }
             }
-            var places = new List<string>();
-            foreach (var (key, location) in DataLoader.Locations(Game1.content))
-            {
-                if (key == "Default" || location.Fish == null)
-                    continue;
-                if (!location.Fish.Any(s => s.ItemId == fish.QualifiedItemId || s.ItemId == fish.ItemId || (s.RandomItemId?.Contains(fish.QualifiedItemId) ?? false)))
-                    continue;
-                string name = key;
-                try
-                {
-                    string? shown = location.DisplayName != null ? StardewValley.TokenizableStrings.TokenParser.ParseText(location.DisplayName) : null;
-                    name = !string.IsNullOrWhiteSpace(shown) ? shown! : Game1.getLocationFromName(key)?.DisplayName ?? TeleportFeatures.Prettify(key);
-                }
-                catch
-                {
-                    name = TeleportFeatures.Prettify(key);
-                }
-                if (!places.Contains(name))
-                    places.Add(name);
-            }
-            page.Add("Where", string.Join(", ", places.Take(12)) + (places.Count > 12 ? $" +{places.Count - 12}" : ""), "pin");
+            page.Add("Seasons", FishSeasons(places), "season");
+            page.Add("Where", PlacesText(fish, places, 12), "pin");
+            if (f != null && f.Length > 12 && places.Count > 0)
+                page.Add("Better odds", string.Join(" · ", FishTips(fish, f, places[0].Spawn)), "targetbait");
         }
 
         private static readonly Dictionary<int, string> AnyOf = new()
@@ -433,7 +444,14 @@ namespace ValleyTools.Features
                                 madeFrom.Add(chip with { Name = chip.Name + suffix });
                         }
                         if (!learned && page.Fields.All(f => f.Label != "Recipe"))
+                        {
                             page.Add("Recipe", Tr.T("You haven't learned this recipe yet."), "recipebook");
+                            if (!NoSpoilers)
+                            {
+                                var sources = RecipeSources(name, cooking);
+                                page.Add("Learn it", sources.Count > 0 ? string.Join(" · ", sources) : Tr.T("The game's data doesn't say. It may come from a quest or another mod."), "scroll");
+                            }
+                        }
                     }
                     // the recipe needs this item
                     if (item is SObject && item.TypeDefinitionId == "(O)" && recipe.recipeList.Keys.Any(id => id == item.ItemId || (int.TryParse(id, out int c) && c < 0 && c == item.Category)))
@@ -478,36 +496,33 @@ namespace ValleyTools.Features
         private static void AddMachines(LookupPage page, Item item)
         {
             var goesInto = new List<LookupChip>();
-            var madeIn = new List<LookupChip>();
             foreach (var (machineId, machine) in DataLoader.Machines(Game1.content))
             {
                 if (machine.OutputRules == null)
                     continue;
-                bool into = false, outOf = false;
-                foreach (var rule in machine.OutputRules)
-                {
-                    if (!into && rule.Triggers != null && rule.Triggers.Any(t => Matches(item, t)))
-                        into = true;
-                    if (!outOf && rule.OutputItem != null && rule.OutputItem.Any(o => !string.IsNullOrWhiteSpace(o.ItemId) && ItemRegistry.QualifyItemId(o.ItemId) == item.QualifiedItemId))
-                        outOf = true;
-                }
-                if (!into && !outOf)
-                    continue;
-                var chip = ItemChip(machineId);
-                if (chip == null)
-                    continue;
-                if (into)
+                bool into = machine.OutputRules.Any(rule => rule.Triggers != null && rule.Triggers.Any(t => Matches(item, t)));
+                if (into && ItemChip(machineId) is { } chip)
                     goesInto.Add(chip);
-                if (outOf)
-                    madeIn.Add(chip);
             }
+            // what each machine makes from it, best price first
+            var becomes = item is SObject ? ArtisanResults(item) : new List<ArtisanResult>();
+            page.Add("Turns into", becomes.Select(r => ItemChip(r.OutputId, $"{(r.Need > 1 ? $"x{r.Need} " : "")}{r.Machine}: {(r.Stack > 1 ? $"{r.Stack} " : "")}{r.Output}, {r.Price * r.Stack:N0}g"))
+                .Where(c => c != null).Select(c => c! with { Wide = true }), "keg");
             page.Add("Goes into", goesInto, "keg");
-            page.Add("Made in", madeIn, "machines");
+
+            // the machines that make it, each with what to put in
+            foreach (var made in MachinesMaking(item))
+            {
+                if (ItemChip(made.MachineId) is not { } machine)
+                    continue;
+                page.Add("Made in", new[] { machine }.Concat(made.From.Take(18)).Concat(made.Also), "machines", more: Math.Max(0, made.From.Count - 18));
+            }
         }
 
-        private static void AddTastes(LookupPage page, Item item)
+        /// <summary>Every villager who can take gifts, by how they feel about this item. Shared with the crafting menu's gift tastes.</summary>
+        internal static Dictionary<int, List<NPC>> TastesByVillager(Item item)
         {
-            var byTaste = new Dictionary<int, List<LookupChip>>();
+            var byTaste = new Dictionary<int, List<NPC>>();
             Utility.ForEachVillager(npc =>
             {
                 try
@@ -516,9 +531,9 @@ namespace ValleyTools.Features
                         return true;
                     int taste = npc.getGiftTasteForThisItem(item);
                     if (!byTaste.TryGetValue(taste, out var list))
-                        byTaste[taste] = list = new List<LookupChip>();
-                    if (list.All(c => c.Npc?.Name != npc.Name))
-                        list.Add(NpcChip(npc));
+                        byTaste[taste] = list = new List<NPC>();
+                    if (list.All(n => n.Name != npc.Name))
+                        list.Add(npc);
                 }
                 catch
                 {
@@ -526,6 +541,12 @@ namespace ValleyTools.Features
                 }
                 return true;
             });
+            return byTaste;
+        }
+
+        private static void AddTastes(LookupPage page, Item item)
+        {
+            var byTaste = TastesByVillager(item).ToDictionary(p => p.Key, p => p.Value.Select(n => NpcChip(n)).ToList());
             foreach (var (taste, label) in new[] { (NPC.gift_taste_love, "Loved by"), (NPC.gift_taste_like, "Liked by"), (NPC.gift_taste_dislike, "Disliked by"), (NPC.gift_taste_hate, "Hated by") })
             {
                 if (byTaste.TryGetValue(taste, out var list))
@@ -618,6 +639,14 @@ namespace ValleyTools.Features
                 page.Add("Friendship", Tr.T("You haven't met yet."), "heartfill");
             if (npc.currentLocation != null)
                 page.Add("Now at", npc.currentLocation.DisplayName, "pin");
+            if (FriendsModule.DayPlansOn && npc.IsVillager)
+                page.Add("Today's plan", FriendsModule.PlanText(npc), "villagermap");
+            bool firstEvent = true;
+            foreach (string line in EventsModule.EventsOf(npc, NoSpoilers))
+            {
+                page.Add(firstEvent ? "Events" : "", line, firstEvent ? "events" : null);
+                firstEvent = false;
+            }
 
             if (npc.CanReceiveGifts())
             {
@@ -788,9 +817,9 @@ namespace ValleyTools.Features
             }
             if (dirt.fertilizer.Value is { Length: > 0 } fert)
             {
-                var chip = ItemChip(fert);
-                if (chip != null)
-                    page.Add("Fertilizer", new[] { chip }, "tr_fertilizer");
+                var chips = FarmModule.ExtraFertilizers(dirt).Append(fert).Select(id => ItemChip(id)!).Where(c => c != null).ToArray();
+                if (chips.Length > 0)
+                    page.Add("Fertilizer", chips, "tr_fertilizer");
             }
             if (harvest != null)
                 page.Add("Harvest", new[] { harvest }, "giantcrop");

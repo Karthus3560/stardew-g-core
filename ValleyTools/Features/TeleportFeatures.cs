@@ -189,6 +189,42 @@ namespace ValleyTools.Features
         {
             Reachable.Clear();
             NameCounts = null;
+            warpsInto = null;
+            toCheck = null;
+        }
+
+        /// <summary>Every warp in the world by the place it leads to, in <see cref="AllLocations"/> order, for the daily check of every place.</summary>
+        private static Dictionary<string, List<Point>>? warpsInto;
+        /// <summary>Places still to check today; null until the list is made.</summary>
+        private static Queue<GameLocation>? toCheck;
+
+        private static Dictionary<string, List<Point>> WarpsInto()
+        {
+            var map = new Dictionary<string, List<Point>>();
+            foreach (var other in AllLocations())
+            {
+                foreach (var warp in other.warps)
+                {
+                    if (warp.TargetName == null)
+                        continue;
+                    if (!map.TryGetValue(warp.TargetName, out var spots))
+                        map[warp.TargetName] = spots = new List<Point>();
+                    spots.Add(new Point(warp.TargetX, warp.TargetY));
+                }
+            }
+            return map;
+        }
+
+        /// <summary>Check one more place each tick, so the first menu of the day doesn't have to check them all at once.</summary>
+        public static void CheckNext()
+        {
+            if (toCheck == null)
+            {
+                toCheck = new Queue<GameLocation>(AllLocations());
+                return;
+            }
+            if (toCheck.Count > 0)
+                IsReachable(toCheck.Dequeue());
         }
 
         /// <summary>Whether teleporting to this place makes sense: it has a tile to stand on. Cutscene-only maps from expansions don't.</summary>
@@ -196,12 +232,12 @@ namespace ValleyTools.Features
         {
             string key = loc.NameOrUniqueName;
             if (!Reachable.TryGetValue(key, out bool ok))
-                Reachable[key] = ok = ModEntry.Instance.Config.ArrivalSpots.ContainsKey(key) || (!IsBackstage(key) && TryEntryTile(loc, out _));
+                Reachable[key] = ok = ModEntry.Instance.Config.ArrivalSpots.ContainsKey(key) || (!IsBackstage(key) && TryEntryTile(loc, out _, warpsInto ??= WarpsInto()));
             return ok;
         }
 
         /// <summary>Like <see cref="EntryTile"/>, but returns false (with a best guess in <paramref name="tile"/>) when no standable tile was found.</summary>
-        public static bool TryEntryTile(GameLocation loc, out Point tile)
+        public static bool TryEntryTile(GameLocation loc, out Point tile, Dictionary<string, List<Point>>? into = null)
         {
             tile = new Point(5, 5);
             try
@@ -220,14 +256,8 @@ namespace ValleyTools.Features
                     candidates.Add(house.getEntryLocation());
 
                 string name = loc.NameOrUniqueName;
-                foreach (var other in AllLocations())
-                {
-                    foreach (var warp in other.warps)
-                    {
-                        if (warp.TargetName == name)
-                            candidates.Add(new Point(warp.TargetX, warp.TargetY));
-                    }
-                }
+                if ((into ?? WarpsInto()).TryGetValue(name, out var spots))
+                    candidates.AddRange(spots);
                 foreach (var warp in loc.warps)
                 {
                     // step in from the exit: warps sit on or just past the map edge
@@ -331,7 +361,7 @@ namespace ValleyTools.Features
         {
             if (Game1.eventUp || Game1.isFestival() || Game1.player.passedOut)
             {
-                Game1.showRedMessage("Can't teleport during an event.");
+                Game1.showRedMessage(Tr.T("Can't teleport during an event."));
                 return false;
             }
             return true;
@@ -344,7 +374,7 @@ namespace ValleyTools.Features
             var loc = Game1.getLocationFromName(locationName);
             if (loc == null)
             {
-                Game1.showRedMessage($"Location '{locationName}' isn't available.");
+                Game1.showRedMessage(Tr.F($"Location '{locationName}' isn't available."));
                 return;
             }
             Game1.activeClickableMenu?.exitThisMenu(false);
@@ -398,7 +428,7 @@ namespace ValleyTools.Features
                         mod.SaveConfig();
                         mod.RebuildMenu();
                     }, "trashcan"))
-                { Description = $"Waypoint in {wp.Location} at tile {wp.X}, {wp.Y}. Move here puts it where you're standing now.", Keywords = "waypoint edit move " + wp.Location };
+                { Description = Tr.F($"Waypoint in {wp.Location} at tile {wp.X}, {wp.Y}. Move here puts it where you're standing now."), Keywords = "waypoint edit move " + wp.Location };
             }
 
             foreach (var row in UnlockRows())
@@ -434,8 +464,8 @@ namespace ValleyTools.Features
                     if (loc == null)
                         return "Arrival spot here";
                     return mod.Config.ArrivalSpots.TryGetValue(loc.NameOrUniqueName, out var s)
-                        ? $"Arrival in {SafeName(loc)}: your spot ({s.X}, {s.Y})"
-                        : $"Arrival in {SafeName(loc)}: automatic";
+                        ? Tr.F($"Arrival in {SafeName(loc)}: your spot ({s.X}, {s.Y})")
+                        : Tr.F($"Arrival in {SafeName(loc)}: automatic");
                 },
                 Description = "If teleporting to the place you're in puts you somewhere odd (some expansion maps), stand where you'd like to arrive and press Use my spot. Teleports to this place then land there, in every save. Reset goes back to the automatic spot.",
                 Keywords = "arrival spot teleport fix warp location edit coordinates expansion",
@@ -609,7 +639,7 @@ namespace ValleyTools.Features
             var block = RailroadBlock();
             if (block != null)
                 block.Value = true;
-            Game1.addHUDMessage(new HUDMessage("The railroad path is blocked again.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.T("The railroad path is blocked again.")) { noIcon = true });
         }, () => MasterMail(RailroadFlag) && Game1.stats.DaysPlayed < 31);
 
         private static IEnumerable<MenuOption> UnlockRows()
@@ -626,11 +656,11 @@ namespace ValleyTools.Features
                         try
                         {
                             p.Unlock();
-                            Game1.addHUDMessage(new HUDMessage($"{p.Name} unlocked.") { noIcon = true });
+                            Game1.addHUDMessage(new HUDMessage(Tr.F($"{p.Name} unlocked.")) { noIcon = true });
                         }
                         catch (Exception ex)
                         {
-                            Game1.showRedMessage($"Couldn't unlock {p.Name}.");
+                            Game1.showRedMessage(Tr.F($"Couldn't unlock {p.Name}."));
                             ModEntry.Instance.Monitor.Log($"Unlocking {p.Name} failed:\n{ex}", LogLevel.Error);
                         }
                     }, () => !Safe(p.Unlocked), "secret1"),
@@ -642,7 +672,7 @@ namespace ValleyTools.Features
                     Keywords = "unlock access open place " + p.Key,
                 };
             }
-            yield return new NoteOption("tp.unlock.note", "Wizard's basement needs 4 hearts with the Wizard; the movie theater comes from the Bundles tab.");
+            yield return new NoteOption("tp.unlock.note", "Wizard's basement needs 4 hearts with the Wizard; the movie theater is under Bundles on this page.");
         }
 
         private static bool Safe(Func<bool> check)
@@ -678,7 +708,7 @@ namespace ValleyTools.Features
         public LocationOption(GameLocation loc) : base("tp.loc." + loc.NameOrUniqueName, TeleportFeatures.SafeName(loc))
         {
             this.name = loc.NameOrUniqueName;
-            this.Description = loc.isStructure.Value ? $"Building interior ({this.name}). Click to preview." : $"{this.name}. Click to preview.";
+            this.Description = loc.isStructure.Value ? Tr.F($"Building interior ({this.name}). Click to preview.") : Tr.F($"{this.name}. Click to preview.");
             this.Keywords = this.name;
         }
 
@@ -842,7 +872,7 @@ namespace ValleyTools.Features
             try
             {
                 this.image = MapImage.Render(loc, size.X, size.Y, out _, out int tw, out int th);
-                this.info = $"{tw} x {th} tiles" + (loc.IsOutdoors ? ", outdoors" : ", indoors");
+                this.info = Tr.F($"{tw} x {th} tiles") + (loc.IsOutdoors ? Tr.T(", outdoors") : Tr.T(", indoors"));
                 this.bookCaption = $"{loc.NameOrUniqueName} - {this.info}";
             }
             catch (Exception ex)

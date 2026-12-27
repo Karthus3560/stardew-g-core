@@ -132,7 +132,7 @@ namespace ValleyTools.Features
                     return "Mark an area in this place first (Work area section), or pick a size.";
                 area = this.MarkRect()!.Value;
                 if (area.Width > MaxPlanSide || area.Height > MaxPlanSide)
-                    return $"The marked area is too big (at most {MaxPlanSide} x {MaxPlanSide}).";
+                    return Tr.F($"The marked area is too big (at most {MaxPlanSide} x {MaxPlanSide}).");
             }
             else
             {
@@ -286,7 +286,7 @@ namespace ValleyTools.Features
             int nx = (area.Width + 1) / period, ny = (area.Height + 1) / period;
             if (nx == 0 || ny == 0)
             {
-                p.Problem = $"The area is too small: this layout needs at least {block} x {block} tiles.";
+                p.Problem = Tr.F($"The area is too small: this layout needs at least {block} x {block} tiles.");
                 return p;
             }
             int usedW = nx * period - 1, usedH = ny * period - 1;
@@ -475,8 +475,8 @@ namespace ValleyTools.Features
             var p = this.BuildPlan(Game1.player.currentLocation);
             if (p.Problem != null)
             {
-                this.planResult = "Can't start: " + p.Problem;
-                Game1.showRedMessage(p.Problem);
+                this.planResult = Tr.T("Can't start: ") + Tr.T(p.Problem);
+                Game1.showRedMessage(Tr.T(p.Problem));
                 return;
             }
             p.Phase = PlanPhase.Clear;
@@ -485,9 +485,9 @@ namespace ValleyTools.Features
             if (!On(OnKey))
                 Set(OnKey, true);
             this.DropCrewJobs();
-            Game1.showGlobalMessage($"Starter farm: the crew clears {p.Area.Width} x {p.Area.Height} tiles, then lays out {p.Layout}.");
+            Game1.showGlobalMessage(Tr.F($"Starter farm: the crew clears {p.Area.Width} x {p.Area.Height} tiles, then lays out {p.Layout}."));
             if (p.HutNote != null && p.HutJob == null && !p.HutNote.Contains("off"))
-                Game1.showRedMessage("Starter farm: " + p.HutNote);
+                Game1.showRedMessage(Tr.T("Starter farm: ") + Tr.T(p.HutNote));
         }
 
         private void StopPlan(bool quiet = false)
@@ -499,8 +499,8 @@ namespace ValleyTools.Features
             this.DropCrewJobs();
             if (!quiet)
             {
-                this.planResult = $"Stopped. Done so far: {p.Tilled} beds, {p.Placed} sprinklers and scarecrows, {p.Paved} path tiles.";
-                Game1.showGlobalMessage("Starter farm stopped. What's done stays.");
+                this.planResult = Tr.F($"Stopped. Done so far: {p.Tilled} beds, {p.Placed} sprinklers and scarecrows, {p.Paved} path tiles.");
+                Game1.showGlobalMessage(Tr.T("Starter farm stopped. What's done stays."));
             }
         }
 
@@ -518,7 +518,7 @@ namespace ValleyTools.Features
         private void FinishPlan(FarmPlan p)
         {
             this.plan = null;
-            string text = $"Starter farm ready: {p.Tilled} beds, {p.Placed} sprinklers and scarecrows, {p.Paved} path tiles";
+            string text = Tr.F($"Starter farm ready: {p.Tilled} beds, {p.Placed} sprinklers and scarecrows, {p.Paved} path tiles");
             if (p.HutJob is { Done: true })
                 text += ", a Junimo Hut";
             text += ".";
@@ -537,7 +537,7 @@ namespace ValleyTools.Features
         {
             PlanPhase.Clear => "clearing",
             PlanPhase.Till => "tilling beds",
-            PlanPhase.Sprinklers => "placing sprinklers and scarecrows",
+            PlanPhase.Sprinklers => Tr.T("placing sprinklers and scarecrows"),
             PlanPhase.Paths => "laying paths",
             PlanPhase.Hut => "building the Junimo Hut",
             _ => "done",
@@ -560,36 +560,36 @@ namespace ValleyTools.Features
                     PlanPhase.Paths => $" ({p.Paved}/{p.Paths})",
                     _ => "",
                 };
-                return $"Status: {PhaseName(p.Phase)}{progress}...";
+                return Tr.F($"Status: {PhaseName(p.Phase)}{progress}...");
             }
             if (this.planResult != null)
-                return "Status: " + this.planResult;
+                return Tr.T("Status: ") + Tr.T(this.planResult);
             if (!Context.IsMainPlayer)
                 return "Status: only the host can plan the farm.";
             var pv = this.PreviewPlan();
             if (pv == null)
                 return "Status: -";
             if (pv.Problem != null)
-                return "Status: " + pv.Problem;
-            string paths = pv.PathItemId != null ? $"{ItemName(pv.PathItemId)} paths" : "no paths";
-            string text = $"Ready: {pv.Layout}, {pv.Beds} beds, {pv.Sprinklers} sprinklers, {paths}";
+                return Tr.T("Status: ") + Tr.T(pv.Problem);
+            string paths = pv.PathItemId != null ? Tr.F($"{ItemName(pv.PathItemId)} paths") : Tr.T("no paths");
+            string text = Tr.F($"Ready: {pv.Layout}, {pv.Beds} beds, {pv.Sprinklers} sprinklers, {paths}");
             if (pv.Scarecrows > 0)
-                text += $", {pv.Scarecrows} scarecrows";
+                text += Tr.F($", {pv.Scarecrows} scarecrows");
             if (pv.HutJob != null)
-                text += ", Junimo Hut";
+                text += Tr.T(", Junimo Hut");
             else if (pv.HutNote != null)
-                text += $" ({pv.HutNote})";
+                text += $" ({Tr.T(pv.HutNote)})";
             if (pv.BlockedCount > 0)
-                text += $", {pv.BlockedCount} tiles skipped";
-            text += this.HasPick(Game1.player.currentLocation!) ? ", at the spot picked on the map" : ", around you";
+                text += Tr.F($", {pv.BlockedCount} tiles skipped");
+            text += this.HasPick(Game1.player.currentLocation!) ? Tr.T(", at the spot picked on the map") : Tr.T(", around you");
             text += ".";
             if (!pv.Free)
             {
                 var chest = this.PlanChest();
                 var missing = pv.Needs.Where(n => Owned(n.Key, chest) < n.Value)
-                    .Select(n => $"{n.Value} {ItemName(n.Key)} (you have {Owned(n.Key, chest)})").ToList();
+                    .Select(n => Tr.F($"{n.Value} {ItemName(n.Key)} (you have {Owned(n.Key, chest)})")).ToList();
                 if (missing.Count > 0)
-                    text += " Needs " + string.Join(", ", missing) + "; it stops placing them when you run out.";
+                    text += Tr.F($" Needs {string.Join(", ", missing)}; it stops placing them when you run out.");
             }
             return text;
         }

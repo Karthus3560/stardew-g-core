@@ -46,7 +46,7 @@ namespace ValleyTools.Features
     internal sealed partial class MailModule
     {
         private const string KeyCarts = "mail.carts";
-        private const string KeyCartsAll = "mail.cartsall";
+        internal const string KeyCartsAll = "mail.cartsall";
         private const string KeyCartsStation = "mail.cartsstation";
         private const string StationId = "Pathoschild.CentralStation";
         private const string StopPrefix = "K4rthus.StardewGCore.Cart.";
@@ -238,10 +238,9 @@ namespace ValleyTools.Features
                 yield return row;
             yield return new ToggleOption(KeyCartsAll, "Every stop open", () => On(KeyCartsAll), v => { Set(KeyCartsAll, v); this.RegisterCartStops(); })
             {
-                Description = "Ignore what each line needs to be unlocked (like the Community Center's minecarts or an expansion's quest). Off: each stop opens as its own mod says.",
-                Keywords = "minecart unlock all open stops",
+                Description = "Every minecart works right away, also before the minecarts are repaired or an expansion's quest is done. Off: each stop opens as its own mod says.",
+                Keywords = "minecart unlock all open stops before repair broken",
                 Icon = "minecartopen",
-                Available = () => Val(KeyCarts, 1) != 0,
             };
             yield return new ToggleOption(KeyCartsStation, "Mix in trains, buses and boats", () => Val(KeyCartsStation, 0) != 0, v => { Set(KeyCartsStation, v ? 1 : 0); this.RegisterCartStops(); })
             {

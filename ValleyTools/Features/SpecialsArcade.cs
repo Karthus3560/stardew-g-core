@@ -238,8 +238,8 @@ namespace ValleyTools.Features
                 rows.Add(new PanelRow("Game speed", ArcadeSpeedKey, SpeedChoices, 2));
                 rows.Add(new PanelRow("", Buttons: new (string, Action)[]
                 {
-                    ("+50 coins", () => { pk.coins += 50; Say("+50 coins"); }),
-                    ("+3 lives", () => { pk.lives = Math.Min(99, pk.lives + 3); Say("+3 lives"); }),
+                    (Tr.T("+50 coins"), () => { pk.coins += 50; Say(Tr.T("+50 coins")); }),
+                    (Tr.T("+3 lives"), () => { pk.lives = Math.Min(99, pk.lives + 3); Say(Tr.T("+3 lives")); }),
                 }));
                 rows.Add(new PanelRow("", Buttons: new (string, Action)[]
                 {
@@ -255,7 +255,7 @@ namespace ValleyTools.Features
                 rows.Add(new PanelRow("Game speed", ArcadeSpeedKey, SpeedChoices, 2));
                 rows.Add(new PanelRow("", Buttons: new (string, Action)[]
                 {
-                    ("+3 lives", () => { KartLives(kart) = Math.Min(99, KartLives(kart) + 3); Say("+3 lives"); }),
+                    (Tr.T("+3 lives"), () => { KartLives(kart) = Math.Min(99, KartLives(kart) + 3); Say(Tr.T("+3 lives")); }),
                     ("Finish this level", () => { panelOpen = false; FinishKartLevel(kart); }),
                 }));
             }
@@ -273,7 +273,7 @@ namespace ValleyTools.Features
         {
             if (AbigailGame.shootoutLevel)
             {
-                Say("Not in a boss fight");
+                Say(Tr.T("Not in a boss fight"));
                 return;
             }
             foreach (var queue in game.spawnQueue)
@@ -424,7 +424,7 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> ArcadeRows()
         {
             yield return new HeaderOption("Arcade cheats");
-            yield return new NoteOption("arcade.note", "For the saloon's arcade machines. While playing, press the G-Core key (" + Mod.Config.OpenMenuKey + ") for a cheat panel; the game pauses while it's open.");
+            yield return new NoteOption("arcade.note", Tr.F($"For the saloon's arcade machines. While playing, press the G-Core key ({Mod.Config.OpenMenuKey}) for a cheat panel; the game pauses while it's open."));
             yield return Toggle(PkGodKey, "Prairie King: can't die", "Enemies and their bullets can't kill you in Journey of the Prairie King.", "arcade prairie king cowboy abigail god invincible lives cheat", icon: "arcadegod");
             yield return Toggle(PkGearKey, "Prairie King: best gear", "Start every round with the best boots, gun, ammo and the spread pistol, as if you'd bought everything from the shop.", "arcade prairie king gear upgrades ammo boots gun spread cheat", icon: "arcadegear");
             yield return Toggle(PkOneShotKey, "Prairie King: one-shot kills", "Every hit kills, bosses included.", "arcade prairie king damage kill boss one shot cheat", icon: "arcadeoneshot");

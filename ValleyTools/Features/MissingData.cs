@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -250,7 +251,7 @@ namespace ValleyTools.Features
 
         /************ conditions ************/
 
-        /// <summary>Check the SEASON / LOCATION_SEASON parts of a condition against the planned season.</summary>
+        /// <summary>Check the SEASON / LOCATION_SEASON / passive festival parts of a condition against the planned season.</summary>
         private static bool SeasonAllows(string? condition, Season worldSeason, Season locationSeason)
         {
             if (string.IsNullOrWhiteSpace(condition))
@@ -271,6 +272,14 @@ namespace ValleyTools.Features
                 {
                     first = 2;
                     season = locationSeason;
+                }
+                else if (key.Equals("IS_PASSIVE_FESTIVAL_OPEN", StringComparison.OrdinalIgnoreCase) || key.Equals("IS_PASSIVE_FESTIVAL_TODAY", StringComparison.OrdinalIgnoreCase))
+                {
+                    // SquidFest, Trout Derby...: only in that festival's season
+                    if (!query.Negated && query.Query.Length > 1 && DataLoader.PassiveFestivals(Game1.content).TryGetValue(query.Query[1], out var festival)
+                        && festival != null && festival.Season != worldSeason)
+                        return false;
+                    continue;
                 }
                 else
                     continue;
@@ -500,7 +509,7 @@ namespace ValleyTools.Features
                     crop.SoldElsewhen.RemoveAll(crop.SoldAt.Contains);
                 }
                 this.Crops.Add(crop);
-                this.AddSeasonal(harvest.QualifiedItemId, $"Crop: {seed.DisplayName}, {crop.GrowDays} days");
+                this.AddSeasonal(harvest.QualifiedItemId, Tr.F($"Crop: {seed.DisplayName}, {crop.GrowDays} days"));
             }
         }
 
@@ -637,19 +646,19 @@ namespace ValleyTools.Features
         {
             if (places.Count <= max)
                 return string.Join(", ", places);
-            return string.Join(", ", places.Take(max)) + $" +{places.Count - max} more";
+            return string.Join(", ", places.Take(max)) + Tr.F($" +{places.Count - max} more");
         }
 
         /// <summary>"6:00 am - 7:00 pm" style text for Data/Fish time spans.</summary>
         public static string TimeText(int[] times)
         {
             if (times.Length < 2)
-                return "any time";
+                return Tr.T("any time");
             var parts = new List<string>();
             for (int i = 0; i + 1 < times.Length; i += 2)
             {
                 if (times[i] <= 600 && times[i + 1] >= 2600)
-                    return "any time";
+                    return Tr.T("any time");
                 parts.Add($"{Game1.getTimeOfDayString(times[i])}-{Game1.getTimeOfDayString(times[i + 1])}");
             }
             return string.Join(", ", parts);

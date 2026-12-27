@@ -108,7 +108,7 @@ namespace ValleyTools.Framework
                 var b = e.SpriteBatch;
                 var first = title.buttons[0].bounds;
                 var last = title.buttons[^1].bounds;
-                const string text = "Settings";
+                string text = Tr.T("Settings");
                 int w = SpriteText.getWidthOfString(text) + 100, h = 76;
                 this.settingsButton = new Rectangle((first.X + last.Right) / 2 - w / 2, first.Y - h - 20, w, h);
                 bool hover = this.settingsButton.Contains(Game1.getMouseX(), Game1.getMouseY());
@@ -309,7 +309,7 @@ namespace ValleyTools.Framework
             int mx = Game1.getMouseX(), my = Game1.getMouseY();
             b.Draw(Game1.fadeToBlackRect, Game1.graphics.GraphicsDevice.Viewport.Bounds, Color.Black * 0.35f);
             IClickableMenu.drawTextureBox(b, x, y, this.width, this.height, Color.White);
-            SpriteText.drawStringWithScrollCenteredAt(b, this.addon?.Name ?? "Stardew G-Core Settings", x + this.width / 2, y - 28);
+            SpriteText.drawStringWithScrollCenteredAt(b, this.addon?.Name ?? Tr.T("Stardew G-Core Settings"), x + this.width / 2, y - 28);
             if (((this.addon != null ? Addons.SafeIcon(this.addon.Icon) : null) ?? Ui.Icon("logo")) is { } logo)
                 b.Draw(logo, new Rectangle(x + 36, y + 36, 56, 56), Color.White);
             string intro = this.addon != null
@@ -384,7 +384,7 @@ namespace ValleyTools.Framework
                 int lines = (this.rows.Length + this.cols - 1) / this.cols;
                 var info = new Rectangle(x + 36, y + Top + lines * this.rowH + 4, this.width - 72, this.infoH - 12);
                 Ui.Fill(b, info, new Color(150, 110, 70) * 0.15f);
-                string text = hovered != null ? $"{hovered.Title}: {hovered.Hint}" : "Point at a setting to read what it does.";
+                string text = hovered != null ? $"{hovered.Title}: {hovered.Hint}" : Tr.T("Point at a setting to read what it does.");
                 string wrapped = Game1.parseText(text, Game1.smallFont, info.Width - 32);
                 var parts = wrapped.Split('\n');
                 for (int l = 0; l < Math.Min(2, parts.Length); l++)

@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -190,9 +191,9 @@ namespace ValleyTools.Features
                 p.OutOfPaths = true;
             if (!p.OutOf.Add(id))
                 return;
-            string note = $"Ran out of {ItemName(id)}.";
+            string note = Tr.F($"Ran out of {ItemName(id)}.");
             p.Notes.Add(note);
-            Game1.showGlobalMessage("Starter farm: " + note);
+            Game1.showGlobalMessage(Tr.T("Starter farm: ") + note);
         }
 
         /// <summary>Whether a cell still needs work; marks it done (already as planned) or failed (something got in the way).</summary>
@@ -325,9 +326,9 @@ namespace ValleyTools.Features
                         else
                         {
                             p.OutOf.Add(NozzleId);
-                            string note = $"Ran out of {ItemName(NozzleId)}: the rest of the sprinklers have none (smaller reach).";
+                            string note = Tr.F($"Ran out of {ItemName(NozzleId)}: the rest of the sprinklers have none (smaller reach).");
                             p.Notes.Add(note);
-                            Game1.showGlobalMessage("Starter farm: " + note);
+                            Game1.showGlobalMessage(Tr.T("Starter farm: ") + note);
                         }
                     }
                     j.Held = sprinkler.getOne();
@@ -403,13 +404,13 @@ namespace ValleyTools.Features
                 }
                 if (missing.Count > 0)
                 {
-                    this.HutSkipped(p, cell, "it needs " + string.Join(", ", missing) + ".");
+                    this.HutSkipped(p, cell, Tr.F($"it needs {string.Join(", ", missing)}."));
                     return;
                 }
             }
             if (!location.buildStructure(HutType, cell.Tile, player, out var built, magicalConstruction: true) || built == null)
             {
-                this.HutSkipped(p, cell, "the spot isn't free.");
+                this.HutSkipped(p, cell, Tr.T("the spot isn't free."));
                 return;
             }
             if (!p.Free)
@@ -427,7 +428,7 @@ namespace ValleyTools.Features
         private void HutSkipped(FarmPlan p, PlanCell cell, string why)
         {
             cell.Failed = true;
-            string note = "Junimo Hut skipped: " + why;
+            string note = Tr.T("Junimo Hut skipped: ") + Tr.T(why);
             p.Notes.Add(note);
             Game1.showRedMessage(note);
         }

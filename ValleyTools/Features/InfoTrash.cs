@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -45,14 +46,14 @@ namespace ValleyTools.Features
 
         private void DescribeTrashCan(GameLocation location, string id)
         {
-            this.hoverTitle = "Trash can";
+            this.hoverTitle = Tr.T("Trash can");
             var lines = new List<string>();
             if (Game1.netWorldState.Value.CheckedGarbage.Contains(id))
-                lines.Add("Already searched today");
+                lines.Add(Tr.T("Already searched today"));
             else if (Val(KeyTrash) != 3)
             {
                 var item = PeekTrash(location, id);
-                lines.Add(item == null ? "Empty today" : item.Stack > 1 ? $"Inside: {item.DisplayName} x{item.Stack}" : $"Inside: {item.DisplayName}");
+                lines.Add(item == null ? Tr.T("Empty today") : item.Stack > 1 ? Tr.F($"Inside: {item.DisplayName} x{item.Stack}") : Tr.F($"Inside: {item.DisplayName}"));
                 string? price = item == null ? null : PriceLine(item.QualifiedItemId, item.Stack);
                 if (price != null)
                     lines.Add(price);
@@ -118,9 +119,9 @@ namespace ValleyTools.Features
             bool book = Game1.player.stats.Get("Book_Trash") != 0;
             float chance = Math.Clamp(normal + luck + (book ? 0.2f : 0f), 0f, 1f);
 
-            lines.Add($"Chance of a find: {Percent(chance)}");
-            string detail = $"Normally {Percent(normal)}, luck {Signed(luck)}";
-            lines.Add(book ? $"{detail}, book +20%" : detail);
+            lines.Add(Tr.F($"Chance of a find: {Percent(chance)}"));
+            string detail = Tr.F($"Normally {Percent(normal)}, luck {Signed(luck)}");
+            lines.Add(book ? Tr.F($"{detail}, book +20%") : detail);
 
             // what only this can has, like the saloon's dish of the day
             float left = 1f;

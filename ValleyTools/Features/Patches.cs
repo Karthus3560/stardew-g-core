@@ -104,6 +104,8 @@ namespace ValleyTools.Features
                 int q = S.XpQuarters;
                 if (q != 4 && __instance.IsLocalPlayer)
                     amount = Math.Max(1, (int)Math.Round(amount * q / 4f));
+                if (__instance.IsLocalPlayer)
+                    amount = PlayerLife.WithStars(__instance, which, amount);
             });
             howMuch = amount;
         }
@@ -121,6 +123,8 @@ namespace ValleyTools.Features
                     WateringCan => S.WaterArea,
                     _ => 0,
                 };
+                if (HandyModule.Working)
+                    size = 0; // a dragged box keeps to its own tiles
                 if (size <= 0 || who == null || !who.IsLocalPlayer)
                     return;
                 var location = who.currentLocation;

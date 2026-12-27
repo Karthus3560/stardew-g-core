@@ -35,7 +35,7 @@ namespace ValleyTools.Features
             catch (Exception ex)
             {
                 Monitor.Log($"Progress: '{what}' failed.\n{ex}", LogLevel.Error);
-                Game1.showRedMessage("That didn't work (see the SMAPI log).");
+                Game1.showRedMessage(Tr.T("That didn't work (see the SMAPI log)."));
             }
             Mod.RebuildMenu();
         }
@@ -75,7 +75,7 @@ namespace ValleyTools.Features
                 yield return new ActionsOption($"progress.quest.{quest.id.Value}.{i}", name,
                     new Act(() => quest.completed.Value ? "Done" : "Complete", () => Run("complete quest", () => CompleteQuest(quest)), () => !quest.completed.Value && Game1.player.questLog.Contains(quest), "questcomplete"))
                 {
-                    DynamicLabel = () => quest.completed.Value ? $"{name} (reward waiting in journal)" : name,
+                    DynamicLabel = () => quest.completed.Value ? Tr.F($"{name} (reward waiting in journal)") : name,
                     Description = "Completes the quest the normal way: follow-up quests start and any reward goes to your journal to claim.",
                     Keywords = "quest journal finish complete reward",
                     Icon = "scroll",
@@ -95,9 +95,9 @@ namespace ValleyTools.Features
                 {
                     DynamicLabel = () => order.questState.Value switch
                     {
-                        SpecialOrderStatus.Complete => $"{name} (complete)",
-                        SpecialOrderStatus.Failed => $"{name} (failed)",
-                        _ => $"{name} ({order.GetCompleteObjectivesCount()}/{order.objectives.Count} goals)",
+                        SpecialOrderStatus.Complete => Tr.F($"{name} (complete)"),
+                        SpecialOrderStatus.Failed => Tr.F($"{name} (failed)"),
+                        _ => Tr.F($"{name} ({order.GetCompleteObjectivesCount()}/{order.objectives.Count} goals)"),
                     },
                     Description = "Marks every goal done so the order finishes and pays out the usual rewards.",
                     Keywords = "special order board qi quest finish complete",
@@ -167,7 +167,7 @@ namespace ValleyTools.Features
                 Do("+10", () => Run("qi gems", () => Game1.player.QiGems += 10), "purchase"),
                 Do("+100", () => Run("qi gems", () => Game1.player.QiGems += 100), "purchase"))
             {
-                DynamicLabel = () => $"Qi Gems: {Game1.player.QiGems}",
+                DynamicLabel = () => Tr.F($"Qi Gems: {Game1.player.QiGems}"),
                 Description = "Adds or removes Qi Gems (spent in Qi's Walnut Room).",
                 Keywords = "qi gem currency walnut room",
                 Icon = "item:(O)858",
@@ -177,7 +177,7 @@ namespace ValleyTools.Features
                 Do("+1", () => Run("walnuts", () => AddWalnuts(1)), "purchase"),
                 Do("+10", () => Run("walnuts", () => AddWalnuts(10)), "purchase"))
             {
-                DynamicLabel = () => $"Golden walnuts: {Game1.netWorldState.Value.GoldenWalnuts} to spend, {Math.Min(130, Game1.netWorldState.Value.GoldenWalnutsFound)}/130 found",
+                DynamicLabel = () => Tr.F($"Golden walnuts: {Game1.netWorldState.Value.GoldenWalnuts} to spend, {Math.Min(130, Game1.netWorldState.Value.GoldenWalnutsFound)}/130 found"),
                 Description = "Adds walnuts to the shared stash and counts them as found (so Qi's door and the found total move too). The island's hint list still tracks the real ones.",
                 Keywords = "golden walnut nut ginger island parrot currency",
                 HostOnly = true,
@@ -189,7 +189,7 @@ namespace ValleyTools.Features
                 Do("+1000", () => Run("club coins", () => Game1.player.clubCoins += 1000), "purchase"),
                 Do("+10000", () => Run("club coins", () => Game1.player.clubCoins += 10000), "purchase"))
             {
-                DynamicLabel = () => $"Casino Qi coins: {Game1.player.clubCoins}",
+                DynamicLabel = () => Tr.F($"Casino Qi coins: {Game1.player.clubCoins}"),
                 Description = "Adds coins for the Calico Desert casino games and shop.",
                 Keywords = "club coins casino qi coins calico desert",
                 Icon = "dice",

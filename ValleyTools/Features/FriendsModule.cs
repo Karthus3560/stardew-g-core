@@ -28,7 +28,7 @@ namespace ValleyTools.Features
 
         public override string Id => "friends";
         public override string Name => "Villagers";
-        public override string Icon => "bestfriend";
+        public override string Icon => "villagers";
 
         public FriendsModule()
         {
@@ -96,6 +96,7 @@ namespace ValleyTools.Features
 
         public override void RenderedHud(SpriteBatch b)
         {
+            DrawTracked(b);
             if (!On(Tastes) || !Context.IsPlayerFree || Game1.currentLocation == null)
                 return;
             var npc = NpcUnderCursor();
@@ -107,13 +108,13 @@ namespace ValleyTools.Features
             if (held != null && held.canBeGivenAsGift())
                 lines.Add($"{held.DisplayName}: {TasteText(npc.getGiftTasteForThisItem(held))}");
             else
-                lines.Add(Game1.parseText("Loves: " + LovedGifts(npc), Game1.smallFont, 440));
+                lines.Add(Game1.parseText(Tr.T("Loves: ") + LovedGifts(npc), Game1.smallFont, 440));
 
             if (Game1.player.friendshipData.TryGetValue(npc.Name, out var friendship) && !On(GiftsAnyDay))
-                lines.Add($"Gifts this week: {friendship.GiftsThisWeek}/2" + (friendship.GiftsToday > 0 ? " (given today)" : ""));
+                lines.Add(Tr.F($"Gifts this week: {friendship.GiftsThisWeek}/2") + (friendship.GiftsToday > 0 ? Tr.T(" (given today)") : ""));
 
             int hearts = (friendship?.Points ?? 0) / PointsPerHeart;
-            string title = $"{npc.displayName}  {hearts}/{Utility.GetMaximumHeartsForCharacter(npc)} hearts";
+            string title = Tr.F($"{npc.displayName}  {hearts}/{Utility.GetMaximumHeartsForCharacter(npc)} hearts");
             IClickableMenu.drawHoverText(b, string.Join("\n", lines), Game1.smallFont, boldTitleText: title);
         }
 
@@ -130,7 +131,7 @@ namespace ValleyTools.Features
                     SetHearts(npc, Utility.GetMaximumHeartsForCharacter(npc));
                     n++;
                 }
-                Game1.addHUDMessage(new HUDMessage($"Max hearts with {n} villagers.") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"Max hearts with {n} villagers.")) { noIcon = true });
             }, "give_gift"))
             {
                 Description = "Raises every villager you can befriend to their highest heart level (8 for singles you aren't dating).",
@@ -143,6 +144,8 @@ namespace ValleyTools.Features
                 "decay friendship loss", icon: "shield", available: () => this.IsPatched(NoDecay));
             yield return Toggle(Tastes, "Gift tastes on hover", "Point at a villager to see how they feel about the item you hold, or what they love.",
                 "gift taste love like hover tooltip", icon: "eye");
+            foreach (var row in TodayRows())
+                yield return row;
             yield return this.VillagerMapRow();
             yield return this.MapMarksRow();
 
@@ -157,7 +160,7 @@ namespace ValleyTools.Features
                 string name = npc.Name;
                 yield return new StepperOption($"friends.npc.{name}", npc.displayName, () => HeartsText(name), d => StepHearts(name, d))
                 {
-                    Description = $"{npc.displayName}: add or remove one heart.\nLoves: {LovedGifts(npc)}\nLikes: {TasteNames(npc, 3)}",
+                    Description = Tr.F($"{npc.displayName}: add or remove one heart.\nLoves: {LovedGifts(npc)}\nLikes: {TasteNames(npc, 3)}"),
                     Keywords = "hearts friendship villager " + name,
                     Icon = "portrait:" + name,
                     IconSize = 64,
@@ -326,7 +329,7 @@ namespace ValleyTools.Features
                             .Distinct()
                             .ToList();
                         if (names.Count > 0)
-                            text = names.Count > 6 ? string.Join(", ", names.Take(6)) + $" +{names.Count - 6} more" : string.Join(", ", names);
+                            text = names.Count > 6 ? string.Join(", ", names.Take(6)) + Tr.F($" +{names.Count - 6} more") : string.Join(", ", names);
                     }
                 }
             }

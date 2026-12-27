@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,11 +38,11 @@ namespace ValleyTools.Features
             ["Hospital"] = new(Town, "Harvey's Clinic", "Harvey", "health"),
             ["IceCreamStand"] = new(Town, "Ice Cream Stand", null, "icecream"),
             ["Traveler"] = new(Town, "Traveling Cart", null, "shopbag"),
-            ["Bookseller"] = new(Town, "Bookseller", null, "recipebook"),
-            ["BooksellerTrade"] = new(Town, "Bookseller (trades)", null, "recipebook"),
-            ["LostItems"] = new(Town, "Lost and Found", null, "chest"),
+            ["Bookseller"] = new(Town, "Bookseller", null, "shop_books"),
+            ["BooksellerTrade"] = new(Town, "Bookseller (trades)", null, "shop_books"),
+            ["LostItems"] = new(Town, "Lost and Found", null, "shop_lost"),
             ["BoxOffice"] = new(Town, "Movie Theater Box Office", null, "cinema"),
-            ["Concessions"] = new(Town, "Movie Theater Concessions", null, "money"),
+            ["Concessions"] = new(Town, "Movie Theater Concessions", null, "shop_cinema"),
 
             // animals & building
             ["AnimalShop"] = new(Farm, "Marnie's Ranch", "Marnie", "animals"),
@@ -54,11 +55,11 @@ namespace ValleyTools.Features
 
             // desert
             ["Sandy"] = new(Desert, "Sandy's Oasis", "Sandy", "money"),
-            ["DesertTrade"] = new(Desert, "Desert Trader", null, "shopbag"),
+            ["DesertTrade"] = new(Desert, "Desert Trader", null, "shop_desert"),
             ["Casino"] = new(Desert, "Casino", null, "dice"),
 
             // island
-            ["IslandTrade"] = new(Island, "Island Trader", null, "shopbag"),
+            ["IslandTrade"] = new(Island, "Island Trader", null, "shop_island"),
             ["ResortBar"] = new(Island, "Island Resort Bar", "Gus", "money"),
             ["VolcanoShop"] = new(Island, "Volcano Dwarf", "Dwarf", "pickaxe"),
             ["QiGemShop"] = new(Island, "Qi's Walnut Room", null, "qiwalnut"),
@@ -66,7 +67,7 @@ namespace ValleyTools.Features
             // special
             ["ShadowShop"] = new(Special, "Krobus (Sewers)", "Krobus", "ghost"),
             ["HatMouse"] = new(Special, "Hat Mouse", null, "hatmouse"),
-            ["Raccoon"] = new(Special, "Raccoon Shop", "Raccoon", "chest"),
+            ["Raccoon"] = new(Special, "Raccoon Shop", "Raccoon", "shop_raccoon"),
 
             // catalogues
             ["Catalogue"] = new(Catalogues, "Wallpaper & Floor Catalogue", null, "catalogue_wall"),
@@ -82,14 +83,14 @@ namespace ValleyTools.Features
             ["Festival_FlowerDance_Pierre"] = new(Festivals, "Flower Dance (Pierre)", "Pierre", "leaf"),
             ["Festival_Luau_Pierre"] = new(Festivals, "Luau (Pierre)", "Pierre", "sun"),
             ["Festival_DanceOfTheMoonlightJellies_Pierre"] = new(Festivals, "Moonlight Jellies (Pierre)", "Pierre", "moon"),
-            ["Festival_StardewValleyFair_StarTokens"] = new(Festivals, "Fair Star Token Shop", null, "star"),
+            ["Festival_StardewValleyFair_StarTokens"] = new(Festivals, "Fair Star Token Shop", null, "shop_startokens"),
             ["Festival_SpiritsEve_Pierre"] = new(Festivals, "Spirit's Eve (Pierre)", "Pierre", "skull"),
             ["Festival_FestivalOfIce_TravelingMerchant"] = new(Festivals, "Festival of Ice Merchant", null, "festival"),
             ["Festival_FeastOfTheWinterStar_Pierre"] = new(Festivals, "Winter Star (Pierre)", "Pierre", "gift"),
-            ["Festival_NightMarket_DecorationBoat"] = new(Festivals, "Night Market Decoration Boat", null, "festival"),
-            ["Festival_NightMarket_MagicBoat_Day1"] = new(Festivals, "Night Market Magic Boat (day 1)", null, "potion"),
-            ["Festival_NightMarket_MagicBoat_Day2"] = new(Festivals, "Night Market Magic Boat (day 2)", null, "potion"),
-            ["Festival_NightMarket_MagicBoat_Day3"] = new(Festivals, "Night Market Magic Boat (day 3)", null, "potion"),
+            ["Festival_NightMarket_DecorationBoat"] = new(Festivals, "Night Market Decoration Boat", null, "shop_decorboat"),
+            ["Festival_NightMarket_MagicBoat_Day1"] = new(Festivals, "Night Market Magic Boat (day 1)", null, "shop_magicboat"),
+            ["Festival_NightMarket_MagicBoat_Day2"] = new(Festivals, "Night Market Magic Boat (day 2)", null, "shop_magicboat"),
+            ["Festival_NightMarket_MagicBoat_Day3"] = new(Festivals, "Night Market Magic Boat (day 3)", null, "shop_magicboat"),
             ["DesertFestival_EggShop"] = new(Festivals, "Desert Festival Egg Shop", null, "egg"),
         };
 
@@ -104,7 +105,7 @@ namespace ValleyTools.Features
             if (id.StartsWith(desertFestival, StringComparison.OrdinalIgnoreCase) && id.Length > desertFestival.Length)
             {
                 string npc = id[desertFestival.Length..];
-                return new(Festivals, $"Desert Festival: {npc}", dataOwner ?? npc, "festival");
+                return new(Festivals, Tr.F($"Desert Festival: {npc}"), dataOwner ?? npc, "festival");
             }
 
             string section = IsFestival(id) ? Festivals : Other;

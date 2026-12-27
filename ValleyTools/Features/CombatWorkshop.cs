@@ -67,7 +67,7 @@ namespace ValleyTools.Features
 
         private static IEnumerable<MenuOption> BuildEnchantments(Farmer player, Tool tool)
         {
-            yield return new NoteOption("combat.ws.tool", $"Editing: {tool.DisplayName} (the item in your hand)");
+            yield return new NoteOption("combat.ws.tool", Tr.F($"Editing: {tool.DisplayName} (the item in your hand)"));
 
             var current = tool.enchantments.Where(IsMain).ToList();
             for (int i = 0; i < current.Count; i++)
@@ -80,7 +80,7 @@ namespace ValleyTools.Features
                     if (player.CurrentTool == tool)
                         ench.OnUnequip(player);
                     tool.RemoveEnchantment(ench);
-                    Done(player, $"Removed {ench.GetDisplayName()}.");
+                    Done(player, Tr.F($"Removed {ench.GetDisplayName()}."));
                 }, "trashcan"))
                 {
                     Description = "An enchantment on this item. Remove takes it off.",
@@ -116,7 +116,7 @@ namespace ValleyTools.Features
                 var proto = options[Math.Clamp(enchantPick, 0, options.Count - 1)];
                 if (tool.enchantments.Any(e => e.GetType() == proto.GetType()))
                 {
-                    Game1.showRedMessage("It already has that enchantment.");
+                    Game1.showRedMessage(Tr.T("It already has that enchantment."));
                     return;
                 }
                 var ench = proto.GetOne();
@@ -134,7 +134,7 @@ namespace ValleyTools.Features
                     }
                     tool.AddEnchantment(ench);
                 }
-                Done(player, $"Added {ench.GetDisplayName()}.");
+                Done(player, Tr.F($"Added {ench.GetDisplayName()}."));
             }, null, "discoverMineral"))
             {
                 Description = "Puts the chosen enchantment on the item in your hand.",
@@ -147,17 +147,17 @@ namespace ValleyTools.Features
 
         private static IEnumerable<MenuOption> BuildForges(Farmer player, MeleeWeapon weapon)
         {
-            yield return new NoteOption("combat.ws.forgenote", "Forges: up to " + weapon.GetMaxForges() + " gem levels in total, as at the forge.");
+            yield return new NoteOption("combat.ws.forgenote", Tr.F($"Forges: up to {weapon.GetMaxForges()} gem levels in total, as at the forge."));
             foreach (var (gem, make, type) in Forges)
             {
                 string name = ItemRegistry.GetData(gem)?.DisplayName ?? gem;
-                yield return new StepperOption($"combat.ws.forge.{type.Name}", $"{name} forge", () => Level(weapon, type).ToString(), dir =>
+                yield return new StepperOption($"combat.ws.forge.{type.Name}", Tr.F($"{name} forge"), () => Level(weapon, type).ToString(), dir =>
                 {
                     if (dir > 0)
                     {
                         if (weapon.GetTotalForgeLevels() >= weapon.GetMaxForges())
                         {
-                            Game1.showRedMessage("No forge slots left on this weapon.");
+                            Game1.showRedMessage(Tr.T("No forge slots left on this weapon."));
                             return;
                         }
                         weapon.AddEnchantment(make());
@@ -181,7 +181,7 @@ namespace ValleyTools.Features
                         string before = weapon.QualifiedItemId;
                         weapon.Forge(ItemRegistry.Create("(O)896"));
                         if (weapon.QualifiedItemId != before)
-                            Done(player, $"It became the {weapon.DisplayName}!");
+                            Done(player, Tr.F($"It became the {weapon.DisplayName}!"));
                     }
                     else
                         Lower(player, weapon, typeof(GalaxySoulEnchantment));
@@ -223,7 +223,7 @@ namespace ValleyTools.Features
                 yield break;
             }
 
-            string[] names = rings.Select((r, i) => $"{r.DisplayName} (slot {player.Items.IndexOf(r) + 1})").ToArray();
+            string[] names = rings.Select((r, i) => Tr.F($"{r.DisplayName} (slot {player.Items.IndexOf(r) + 1})")).ToArray();
             yield return new ChoiceOption("combat.ws.ringa", "First ring", names, () => Math.Clamp(ringA, 0, names.Length - 1), v => ringA = v)
             {
                 Description = "One of the two rings to fuse (from your bag).",
@@ -242,7 +242,7 @@ namespace ValleyTools.Features
                 var b = rings[Math.Clamp(ringB, 0, rings.Count - 1)];
                 if (ReferenceEquals(a, b) || !a.CanCombine(b))
                 {
-                    Game1.showRedMessage("Pick two different rings.");
+                    Game1.showRedMessage(Tr.T("Pick two different rings."));
                     return;
                 }
                 if (!player.Items.Contains(a) || !player.Items.Contains(b))
@@ -252,7 +252,7 @@ namespace ValleyTools.Features
                 RemoveOne(player, a);
                 RemoveOne(player, b);
                 player.addItemToInventoryBool(fused);
-                Done(player, $"Fused into {fused.DisplayName}.");
+                Done(player, Tr.F($"Fused into {fused.DisplayName}."));
             }, "discoverMineral"))
             {
                 Description = "Joins the two rings into one, like the forge does but free. The forge can split them again.",

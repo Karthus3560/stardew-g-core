@@ -20,6 +20,8 @@ namespace ValleyTools.Features
 
         public override void Patch(HarmonyLib.Harmony harmony)
         {
+            this.PatchBigChests(harmony);
+            this.HookChestSwitch();
             Mod.Helper.Events.Display.RenderingActiveMenu += (_, _) => stashButton = Rectangle.Empty;
             // drawn with the backpack slots, so tooltips and the held item go above it
             SideOverlay.AfterGrid += (b, grid) =>
@@ -40,6 +42,7 @@ namespace ValleyTools.Features
             {
                 if (Mod.Helper.Input.IsSuppressed(e.Button))
                     return;
+                if (Game1.activeClickableMenu is not GameMenu current || current.GetCurrentPage() is not InventoryPage || current.GetChildMenu() != null || current.GetCurrentPage().GetChildMenu() != null) return;
                 if (stashButton == Rectangle.Empty || (e.Button != SButton.MouseLeft && e.Button != SButton.ControllerA))
                     return;
                 if (!StashButtonHovered)
@@ -54,7 +57,15 @@ namespace ValleyTools.Features
         private static void DrawStashButton(SpriteBatch b, InventoryPage page)
         {
             var sort = page.organizeButton.bounds;
-            stashButton = new Rectangle(sort.X, sort.Bottom + 16, 64, 64);
+            bool panel = ExtraRings.PanelOn(page);
+            stashButton = panel ? ExtraRings.Shortcut(page, 5) : new Rectangle(sort.X, sort.Bottom + 16, 64, 64);
+            if (panel)
+            {
+                IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(384, 373, 18, 18),
+                    stashButton.X, stashButton.Y, 56, 56, StashButtonHovered ? Color.Wheat : Color.White, 3f, false);
+                Ui.IconAt(b, "stashbutton", stashButton.X + 6, stashButton.Y + 6, 44);
+                return;
+            }
             var box = StashButtonHovered ? new Rectangle(stashButton.X - 2, stashButton.Y - 2, 68, 68) : stashButton;
             Ui.IconAt(b, "stashbutton", box.X, box.Y, box.Width);
         }

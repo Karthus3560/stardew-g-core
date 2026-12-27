@@ -13,7 +13,7 @@ namespace ValleyTools.Features
 {
     /// <summary>Machines page: every machine type you have placed (vanilla and modded), grouped by kind, each with its own
     /// "finish instantly" switch; plus all machines at once and a machine aura that finishes the ones near you.</summary>
-    internal sealed class MachinesModule : FeatureModule
+    internal sealed partial class MachinesModule : FeatureModule
     {
         /// <summary>All machines at once (the key the old Items page row used, so saved settings carry over).</summary>
         private const string AllKey = "items.instantmachines";
@@ -49,6 +49,7 @@ namespace ValleyTools.Features
         public override string Id => "machines";
         public override string Name => "Machines";
         public override string Icon => "machines";
+        public override bool HasPage => false; // its rows live on Items, Chests & Machines
 
         /************ which machines ************/
 
@@ -85,6 +86,9 @@ namespace ValleyTools.Features
         {
             if (!Context.IsWorldReady || !Context.IsMainPlayer || ticks % 10 != 0)
                 return; // the host owns machine timers
+
+            if (ticks % 300 == 60 && On(BatteryKey))
+                CollectBatteries();
 
             bool all = On(AllKey);
             var types = all ? null : TypesOn();
@@ -161,13 +165,13 @@ namespace ValleyTools.Features
 
         /// <summary>A small row under a machine type: finish all of that type now (one time).</summary>
         private static ActionsOption FinishTypeRow(string qid, string name)
-            => new("machines.finish." + qid, $"Finish every {name} now", Do("Finish now", () =>
+            => new("machines.finish." + qid, Tr.F($"Finish every {name} now"), Do("Finish now", () =>
             {
                 int n = FinishType(qid);
-                Game1.addHUDMessage(new HUDMessage(n > 0 ? $"{n} x {name} ready to collect." : $"No {name} is working right now.") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage(n > 0 ? Tr.F($"{n} x {name} ready to collect.") : Tr.F($"No {name} is working right now.")) { noIcon = true });
             }, "furnace"))
             {
-                Description = $"Every {name} that is working right now, everywhere, is ready to collect at once (one time).",
+                Description = Tr.F($"Every {name} that is working right now, everywhere, is ready to collect at once (one time)."),
                 Keywords = $"{name} finish collect ready now {qid}",
                 HostOnly = true,
                 Icon = "item:" + qid,
@@ -236,7 +240,7 @@ namespace ValleyTools.Features
             yield return Toggle(AllKey, "Every machine finishes instantly",
                 "Kegs, furnaces, casks and every other machine (modded too) are ready to collect right after you load them. To pick only some machines, leave this off and switch them on one by one below.",
                 "keg furnace cask preserves jar artisan instant all machines", hostOnly: true, icon: "instantmachines");
-            yield return Slider(AuraKey, "Machine aura", 0, 10, 0, v => v == 0 ? "Off" : $"{v} tile radius",
+            yield return Slider(AuraKey, "Machine aura", 0, 10, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tile radius"),
                 "Machines near you finish as you walk past them, like the growth aura for crops.",
                 "aura nearby radius walk machines instant", hostOnly: true, icon: "machineaura");
             yield return new ActionsOption("machines.finishnow", "Finish everything now", Do("Finish now", () =>
@@ -247,7 +251,7 @@ namespace ValleyTools.Features
                     n += FinishMachines(location, _ => true);
                     return true;
                 });
-                Game1.addHUDMessage(new HUDMessage(n > 0 ? $"{n} machines are ready to collect." : "No machines are working right now.") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage(n > 0 ? Tr.F($"{n} machines are ready to collect.") : Tr.T("No machines are working right now.")) { noIcon = true });
             }, "furnace"))
             {
                 Description = "Every machine that is working right now, everywhere, is ready to collect at once (one time).",
@@ -255,6 +259,8 @@ namespace ValleyTools.Features
                 HostOnly = true,
                 Icon = "machinefinish",
             };
+            yield return SpeedRow();
+            yield return BatteryRow();
             yield return Toggle(ShowAllKey, "Show every machine type",
                 "Also list machines you haven't placed yet (vanilla and modded), so you can switch them on in advance.",
                 "list all machines modded", icon: "search");
@@ -284,16 +290,17 @@ namespace ValleyTools.Features
                 {
                     string key = TypeKey(qid);
                     string state = placed.TryGetValue(qid, out var c)
-                        ? $"{c.Placed} placed: {c.Working} working, {c.Ready} ready to collect."
+                        ? Tr.F($"{c.Placed} placed: {c.Working} working, {c.Ready} ready to collect.")
                         : "None placed yet.";
                     yield return new ToggleOption(key, name, () => On(key), v => Set(key, v))
                     {
-                        Description = $"{state} On: every {name} finishes as soon as it is loaded.",
+                        Description = Tr.F($"{state} On: every {name} finishes as soon as it is loaded."),
                         Keywords = $"{name} machine instant {qid}",
                         HostOnly = true,
                         Icon = "item:" + qid,
                         Available = () => !On(AllKey),
                     };
+                    yield return TypeSpeedRow(qid, name);
                     if (c != null)
                         yield return FinishTypeRow(qid, name);
                 }

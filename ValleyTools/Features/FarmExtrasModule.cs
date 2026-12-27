@@ -255,6 +255,11 @@ namespace ValleyTools.Features
 
         private static void PickPersonalFarmEvent_Postfix(ref FarmEvent __result)
         {
+            if (__result is null or SoundInTheNightEvent && AnimalsHerd.ChosenMother() != null)
+            {
+                __result = new QuestionEvent(QuestionEvent.barnBirth);
+                return;
+            }
             // the game picks either a barn birth or the "dogs in the night" sound here; on "every night" the birth wins
             if (BirthMode != 1 || __result is not SoundInTheNightEvent sound)
                 return;
@@ -271,9 +276,10 @@ namespace ValleyTools.Features
         private static bool QuestionSetUp_Prefix(QuestionEvent __instance, ref bool __result)
         {
             int mode = BirthMode;
-            if (mode == 0 || !instance.IsPatched(Births) || whichQuestion(__instance) != QuestionEvent.barnBirth)
+            var chosen = whichQuestion(__instance) == QuestionEvent.barnBirth ? AnimalsHerd.ChosenMother() : null;
+            if (mode == 0 && chosen == null || !instance.IsPatched(Births) || whichQuestion(__instance) != QuestionEvent.barnBirth)
                 return true;
-            if (mode == 2)
+            if (mode == 2 && chosen == null)
             {
                 __result = true; // nothing happens tonight
                 return false;
@@ -283,11 +289,13 @@ namespace ValleyTools.Features
             bool handled = false;
             Guard(instance, Births, () =>
             {
-                var (house, animal) = FindBirth();
+                var (house, animal) = chosen != null ? (chosen.home?.GetIndoors() as AnimalHouse, chosen) : FindBirth();
                 if (house == null || animal == null)
                     return;
                 questionHouse(evt) = house;
                 evt.animal = animal;
+                if (chosen != null)
+                    AnimalsHerd.ChooseMother(null);
                 Game1.drawObjectDialogue(Game1.content.LoadString("Strings\\Events:AnimalBirth", animal.displayName, animal.shortDisplayType()));
                 Game1.messagePause = true;
                 handled = true;

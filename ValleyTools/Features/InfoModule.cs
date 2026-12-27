@@ -29,7 +29,7 @@ namespace ValleyTools.Features
         /// <summary>A Look closer or Item notes row: greyed out while Hover notes is off.</summary>
         private static MenuOption UnderHover(MenuOption row)
         {
-            if (row is not HeaderOption)
+            if (row is not HeaderOption && row.Id != FoodTipKey) // that one is another mod's tooltip
             {
                 row.ParentOn = () => HoverOn;
                 row.ParentOffReason = "Hover notes is off";
@@ -38,7 +38,7 @@ namespace ValleyTools.Features
         }
 
         public override string Id => "info";
-        public override string Name => "Info & View";
+        public override string Name => "Info";
         public override string Icon => IconOr("info", "eye");
         public override bool TopTab => true;
 
@@ -48,7 +48,12 @@ namespace ValleyTools.Features
 
         public override void Patch(Harmony harmony)
         {
-            // no Harmony patches: the menu overlay needs its own draw event, which the module base doesn't forward
+            this.TryPatch("info.artisan.silentPreview", () => harmony.Patch(
+                AccessTools.Method(typeof(Game1), nameof(Game1.showRedMessage), new[] { typeof(string), typeof(bool) }),
+                prefix: new HarmonyMethod(typeof(InfoModule), nameof(AllowMachineWarning)) { priority = Priority.First }));
+            this.TryPatch(KeyXpAll, () => harmony.Patch(
+                AccessTools.Method(typeof(HUDMessage), nameof(HUDMessage.draw)),
+                prefix: new HarmonyMethod(typeof(InfoModule), nameof(MessageDraw_Prefix))));
             this.HookIconRow();
             this.HookXp();
             this.HookAnimalMarks();
@@ -119,6 +124,7 @@ namespace ValleyTools.Features
                 Icon = IconOr("hovernotes", "info"),
             };
             yield return this.LookupRow();
+            yield return LookupSpoilersRow();
             yield return UnderHover(Toggle(KeyCrops, "Crop info on hover",
                 "Point at a planted crop to see what it is, how many days are left, whether it's watered today and how often it regrows.",
                 "crop hover tooltip days ready watered regrow", icon: "sprout"));

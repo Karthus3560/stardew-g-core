@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -117,7 +118,7 @@ namespace ValleyTools.Features
                 int each = item.sellToStorePrice();
                 if (each <= 0)
                     return null;
-                return stack > 1 ? $"Sells for {each}g each ({each * stack}g)" : $"Sells for {each}g";
+                return stack > 1 ? Tr.F($"Sells for {each}g each ({each * stack}g)") : Tr.F($"Sells for {each}g");
             }
             catch
             {
@@ -143,27 +144,27 @@ namespace ValleyTools.Features
             string seedName = seedId != null ? ItemRegistry.GetData(seedId)?.DisplayName ?? "" : "";
             this.hoverTitle = tree.treeType.Value switch
             {
-                Tree.bushyTree => "Oak tree",
-                Tree.leafyTree => "Maple tree",
-                Tree.pineTree => "Pine tree",
-                Tree.mahoganyTree => "Mahogany tree",
-                Tree.mushroomTree => "Mushroom tree",
-                Tree.palmTree or Tree.palmTree2 => "Palm tree",
-                _ => seedName.Length > 0 ? $"Tree ({seedName})" : "Tree",
+                Tree.bushyTree => Tr.T("Oak tree"),
+                Tree.leafyTree => Tr.T("Maple tree"),
+                Tree.pineTree => Tr.T("Pine tree"),
+                Tree.mahoganyTree => Tr.T("Mahogany tree"),
+                Tree.mushroomTree => Tr.T("Mushroom tree"),
+                Tree.palmTree or Tree.palmTree2 => Tr.T("Palm tree"),
+                _ => seedName.Length > 0 ? Tr.F($"Tree ({seedName})") : Tr.T("Tree"),
             };
             var lines = new List<string>();
             if (tree.stump.Value)
-                lines.Add("Stump");
+                lines.Add(Tr.T("Stump"));
             else
             {
                 int stage = Math.Clamp(tree.growthStage.Value, 0, TreeStages.Length - 1);
-                lines.Add(stage >= Tree.treeStage ? "Fully grown" : $"{TreeStages[stage]} (stage {stage + 1} of {Tree.treeStage + 1})");
+                lines.Add(stage >= Tree.treeStage ? Tr.T("Fully grown") : Tr.F($"{TreeStages[stage]} (stage {stage + 1} of {Tree.treeStage + 1})"));
                 if (tree.fertilized.Value)
-                    lines.Add("Fertilized");
+                    lines.Add(Tr.T("Fertilized"));
                 if (tree.tapped.Value)
-                    lines.Add("Tapped");
+                    lines.Add(Tr.T("Tapped"));
                 if (tree.hasSeed.Value && stage >= Tree.treeStage)
-                    lines.Add("Has a seed to shake");
+                    lines.Add(Tr.T("Has a seed to shake"));
             }
             this.hoverText = string.Join("\n", lines);
         }
@@ -181,23 +182,23 @@ namespace ValleyTools.Features
                 // modded tree without data
             }
             string? fruitName = fruitId != null ? ItemRegistry.GetData(fruitId)?.DisplayName : null;
-            this.hoverTitle = fruitName != null ? $"{fruitName} tree" : sapling?.Replace(" Sapling", " tree") ?? "Fruit tree";
+            this.hoverTitle = fruitName != null ? Tr.F($"{fruitName} tree") : sapling?.Replace(" Sapling", " tree") ?? Tr.T("Fruit tree");
             var lines = new List<string>();
             if (tree.stump.Value)
-                lines.Add("Stump");
+                lines.Add(Tr.T("Stump"));
             else
             {
                 int days = tree.daysUntilMature.Value;
                 if (tree.growthStage.Value < FruitTree.treeStage && days > 0)
-                    lines.Add(days == 1 ? "Mature tomorrow" : $"Mature in {days} days");
+                    lines.Add(days == 1 ? Tr.T("Mature tomorrow") : Tr.F($"Mature in {days} days"));
                 else
                 {
                     // fruit gets better each year after the tree matures
                     int age = -Math.Min(0, days);
                     string quality = age >= 336 ? "Iridium" : age >= 224 ? "Gold" : age >= 112 ? "Silver" : "Normal";
                     int next = age >= 336 ? 0 : 112 - age % 112;
-                    lines.Add(next > 0 ? $"{quality} fruit ({next} days to the next quality)" : $"{quality} fruit");
-                    lines.Add(tree.fruit.Count > 0 ? $"{tree.fruit.Count} fruit on the tree" : tree.IsInSeasonHere() ? "In season" : "Out of season");
+                    lines.Add(next > 0 ? Tr.F($"{quality} fruit ({next} days to the next quality)") : Tr.F($"{quality} fruit"));
+                    lines.Add(tree.fruit.Count > 0 ? Tr.F($"{tree.fruit.Count} fruit on the tree") : tree.IsInSeasonHere() ? Tr.T("In season") : Tr.T("Out of season"));
                 }
                 string? price = PriceLine(fruitId);
                 if (price != null)
@@ -214,7 +215,7 @@ namespace ValleyTools.Features
             if (bush.size.Value != Bush.greenTeaBush)
                 return;
             bool custom = bush.modData.TryGetValue(CustomBushKey, out string? customId) && !string.IsNullOrWhiteSpace(customId);
-            string name = "Tea bush";
+            string name = Tr.T("Tea bush");
             string? productId = "(O)815";
             if (custom)
             {
@@ -225,13 +226,13 @@ namespace ValleyTools.Features
             var lines = new List<string>();
             int age = bush.getAge();
             if (!custom && age < 20)
-                lines.Add(20 - age == 1 ? "Mature tomorrow" : $"Mature in {20 - age} days");
+                lines.Add(20 - age == 1 ? Tr.T("Mature tomorrow") : Tr.F($"Mature in {20 - age} days"));
             else if (bush.tileSheetOffset.Value == 1)
-                lines.Add("Ready to pick");
+                lines.Add(Tr.T("Ready to pick"));
             else if (!custom)
-                lines.Add(bush.IsSheltered() || bush.Location?.IsGreenhouse == true ? "Leaves on days 22-28 (any season here)" : "Leaves on days 22-28");
+                lines.Add(bush.IsSheltered() || bush.Location?.IsGreenhouse == true ? Tr.T("Leaves on days 22-28 (any season here)") : Tr.T("Leaves on days 22-28"));
             else
-                lines.Add($"{age} days old");
+                lines.Add(Tr.F($"{age} days old"));
             string? price = PriceLine(productId);
             if (price != null)
                 lines.Add(price);
@@ -247,17 +248,17 @@ namespace ValleyTools.Features
             var lines = new List<string>();
             if (crop.dead.Value)
             {
-                lines.Add("Dead");
+                lines.Add(Tr.T("Dead"));
             }
             else
             {
                 int days = DaysUntilReady(crop);
-                lines.Add(days <= 0 ? "Ready" : days == 1 ? "Ready tomorrow" : $"Ready in {days} days");
+                lines.Add(days <= 0 ? Tr.T("Ready") : days == 1 ? Tr.T("Ready tomorrow") : Tr.F($"Ready in {days} days"));
                 var data = crop.GetData();
                 if (data == null || data.NeedsWatering)
-                    lines.Add(dirt.isWatered() ? "Watered today" : "Not watered today");
+                    lines.Add(dirt.isWatered() ? Tr.T("Watered today") : Tr.T("Not watered today"));
                 if (data != null && data.RegrowDays > 0)
-                    lines.Add($"Regrows every {data.RegrowDays} day{(data.RegrowDays == 1 ? "" : "s")}");
+                    lines.Add(Tr.F($"Regrows every {data.RegrowDays} day{(data.RegrowDays == 1 ? "" : "s")}"));
                 string? price = PriceLine(crop.forageCrop.Value ? null : crop.indexOfHarvest.Value);
                 if (price != null)
                     lines.Add(price);
@@ -273,7 +274,7 @@ namespace ValleyTools.Features
             string? name = string.IsNullOrWhiteSpace(id) ? null : ItemRegistry.GetData(id)?.DisplayName;
             if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(crop.netSeedIndex.Value))
                 name = ItemRegistry.GetData(crop.netSeedIndex.Value)?.DisplayName;
-            return string.IsNullOrWhiteSpace(name) ? "Crop" : name;
+            return string.IsNullOrWhiteSpace(name) ? Tr.T("Crop") : name;
         }
 
         /// <summary>Days until harvest, mirroring the game's own growth rules (0 = ready now).</summary>
@@ -307,11 +308,11 @@ namespace ValleyTools.Features
         private static string TimeLeft(SObject machine)
         {
             if (machine.readyForHarvest.Value || machine.MinutesUntilReady <= 0)
-                return "Ready";
+                return Tr.T("Ready");
             if (machine is Cask cask && cask.agingRate.Value > 0)
             {
                 int days = (int)Math.Ceiling(cask.daysToMature.Value / cask.agingRate.Value);
-                return days <= 1 ? "Iridium quality tomorrow" : $"Iridium quality in {days} days";
+                return days <= 1 ? Tr.T("Iridium quality tomorrow") : Tr.F($"Iridium quality in {days} days");
             }
 
             int minutes = machine.MinutesUntilReady;
@@ -324,12 +325,12 @@ namespace ValleyTools.Features
             // game days are 1600 minutes long here (the night counts 400 minutes, from 2am to 6am)
             int untilMorning = Utility.CalculateMinutesUntilMorning(Game1.timeOfDay);
             if (minutes <= untilMorning)
-                return "Tomorrow";
+                return Tr.T("Tomorrow");
             int after = minutes - untilMorning;
             int day = 1 + (after - 1) / 1600;
             if (after - (day - 1) * 1600 > 1200)
                 day++;
-            return day == 1 ? "Tomorrow" : $"In {day} days";
+            return day == 1 ? Tr.T("Tomorrow") : Tr.F($"In {day} days");
         }
     }
 }

@@ -45,6 +45,7 @@ namespace ValleyTools.Features
 
             if (chainStumps.Count > 0)
                 Patches.WhileChaining(ClearChainStumps);
+            AutoWork.Update(ticks);
 
             // infinite water
             if (s.InfiniteWater && player.CurrentTool is WateringCan can && can.WaterLeft < can.waterCanMax)
@@ -140,13 +141,14 @@ namespace ValleyTools.Features
             var s = S;
             if (!tool.isScythe() || who == null || !who.IsLocalPlayer || location == null)
                 return;
-            if (s.ScytheRadius <= 0 && !s.ScytheHarvestAll)
-                return;
             if (Game1.ticks - lastSweepTick < 15)
                 return; // DoDamage runs several times per swing
             lastSweepTick = Game1.ticks;
 
             int radius = Math.Max(1, s.ScytheRadius);
+            AutoWork.AfterSweep(location, who, radius);
+            if (s.ScytheRadius <= 0 && !s.ScytheHarvestAll)
+                return;
             foreach (var tile in Circle(who.Tile, radius))
             {
                 if (location.terrainFeatures.TryGetValue(tile, out var feature))
@@ -178,7 +180,7 @@ namespace ValleyTools.Features
                     {
                         bool forage = obj.isForage();
                         obj.Quality = location.GetHarvestSpawnedObjectQuality(who, forage, tile);
-                        Game1.createItemDebris(obj, tile * 64f + new Vector2(32, 32), -1, location);
+                        SpecialsModule.MakeDrops(() => Game1.createItemDebris(obj, tile * 64f + new Vector2(32, 32), -1, location));
                         if (forage)
                             location.OnHarvestedForage(who, obj);
                         location.objects.Remove(tile);
@@ -201,7 +203,7 @@ namespace ValleyTools.Features
         public static bool IsDigSpot(SObject? obj) => obj?.QualifiedItemId is "(O)590" or "(O)SeedSpot";
 
         /// <summary>Spawned things you could pick up by hand: tagged forage, but also modded forage with other categories. Stones, weeds, twigs, dig spots and placed things are left alone.</summary>
-        private static bool IsPickupForage(SObject obj)
+        internal static bool IsPickupForage(SObject obj)
         {
             if (!obj.IsSpawnedObject || obj.bigCraftable.Value || obj is StardewValley.Objects.Chest || obj.questItem.Value)
                 return false;
@@ -212,7 +214,7 @@ namespace ValleyTools.Features
         }
 
         /// <summary>Shake a ripe bush like the action button does (its own drops, modded bushes included).</summary>
-        private static void ShakeBush(Bush bush, Vector2 tile)
+        internal static void ShakeBush(Bush bush, Vector2 tile)
         {
             if (bush.townBush.Value || !bush.inBloom())
                 return;
@@ -285,6 +287,7 @@ namespace ValleyTools.Features
         private const string KeyChopCount = "tools.chain.count";
         private const string KeyChopRange = "tools.chain.range";
         private const string KeyChopStumps = "tools.chain.stumps";
+        private const string KeyChopGap = "tools.chain.gap";
 
         public static void ChainChop(Tree origin, Tool tool, Vector2 originTile)
         {
@@ -294,6 +297,7 @@ namespace ValleyTools.Features
             if (range >= ChainBreak.RangeNoLimit)
                 range = int.MaxValue;
             bool stumps = S.Get(KeyChopStumps, 1) != 0;
+            int gap = Math.Clamp(S.Get(KeyChopGap, 2), 1, 6);
             var location = origin.Location ?? Game1.currentLocation;
             if (stumps && !origin.tapped.Value)
                 chainStumps[origin] = (location, originTile, tool, Game1.Date.TotalDays, Game1.ticks);
@@ -305,9 +309,9 @@ namespace ValleyTools.Features
             while (queue.Count > 0 && targets.Count < cap)
             {
                 var current = queue.Dequeue();
-                for (int dx = -2; dx <= 2; dx++)
+                for (int dx = -gap; dx <= gap; dx++)
                 {
-                    for (int dy = -2; dy <= 2; dy++)
+                    for (int dy = -gap; dy <= gap; dy++)
                     {
                         var tile = new Vector2(current.X + dx, current.Y + dy);
                         if (targets.Count >= cap || Math.Max(Math.Abs(tile.X - originTile.X), Math.Abs(tile.Y - originTile.Y)) > range || !visited.Add(tile))
@@ -473,7 +477,7 @@ namespace ValleyTools.Features
             Game1.flashAlpha = 0.6f;
             Game1.playSound("explosion");
             location.temporarySprites.Add(new TemporaryAnimatedSprite(362, 40f, 6, 1, player.Position + new Vector2(0, -32), false, false) { scale = 2f });
-            Game1.showGlobalMessage(hit == 0 ? "Shockwave! (no monsters nearby)" : $"Shockwave hit {hit} monster{(hit == 1 ? "" : "s")}!");
+            Game1.showGlobalMessage(hit == 0 ? Tr.T("Shockwave! (no monsters nearby)") : Tr.F($"Shockwave hit {hit} monster{(hit == 1 ? "" : "s")}!"));
         }
 
         /************ movement ************/
@@ -555,10 +559,12 @@ namespace ValleyTools.Features
             { Description = "Your watering can never runs dry." };
 
             yield return new HeaderOption("Scythe");
-            yield return new SliderOption("tools.scythe", "Scythe sweep", 0, 15, () => S.ScytheRadius, v => S.ScytheRadius = v, v => v == 0 ? "Normal" : $"{v} tile radius")
+            yield return new SliderOption("tools.scythe", "Scythe sweep", 0, 15, () => S.ScytheRadius, v => S.ScytheRadius = v, v => v == 0 ? Tr.T("Normal") : Tr.F($"{v} tile radius"))
             { Description = "Each scythe swing cuts grass and weeds and harvests scythe crops in a circle around you.", Keywords = "grass weeds harvest radius" };
             yield return new ToggleOption("tools.scytheall", "Scythe harvests everything", () => S.ScytheHarvestAll, v => S.ScytheHarvestAll = v)
             { Description = "The scythe also harvests hand-picked crops, picks up forage (modded forage too) and shakes ripe bushes in its sweep.", Keywords = "harvest forage crops bushes berries modded" };
+            foreach (var row in AutoWork.ScytheRows())
+                yield return row;
             yield return new ToggleOption(KeySkipGrass, "Scythe skips grass", () => S.Get(KeySkipGrass) != 0, v => S.Set(KeySkipGrass, v ? 1 : 0))
             { Description = "Scythe swings leave grass standing (save it for hay) but still clear weeds and harvest.", Keywords = "grass hay keep ignore skip" };
             yield return new ToggleOption(KeyDigNoHoe, "Dig spots without a hoe", () => S.Get(KeyDigNoHoe) != 0, v => S.Set(KeyDigNoHoe, v ? 1 : 0))
@@ -571,10 +577,12 @@ namespace ValleyTools.Features
             { Description = "Large stumps, logs and boulders accept any axe or pickaxe, like an iridium one.", Keywords = "iridium upgrade strength" };
             yield return new ToggleOption("tools.chain", "Chain chop", () => S.ChainChop, v => S.ChainChop = v)
             { Description = "Chopping a grown tree fells every tree connected to it. The rows below set how many, how far, and whether the stumps go too. Tapped trees are skipped.", Keywords = "timber forest axe" };
-            yield return UnderChop(new SliderOption(KeyChopCount, "Trees per chop", 1, MaxCount / ChainBreak.CountStep, () => Steps(KeyChopCount), v => S.Set(KeyChopCount, v * ChainBreak.CountStep), v => $"Up to {v * ChainBreak.CountStep}")
+            yield return UnderChop(new SliderOption(KeyChopCount, "Trees per chop", 1, MaxCount / ChainBreak.CountStep, () => Steps(KeyChopCount), v => S.Set(KeyChopCount, v * ChainBreak.CountStep), v => Tr.F($"Up to {v * ChainBreak.CountStep}"))
             { Description = "The most trees one chop fells, the one you hit included. Default: 40.", Keywords = "chain chop amount limit how many trees", Icon = "chopcount" });
             yield return UnderChop(new SliderOption(KeyChopRange, "Chain chop range", 2, ChainBreak.RangeNoLimit, () => S.Get(KeyChopRange, ChainBreak.RangeNoLimit), v => S.Set(KeyChopRange, v), RangeText)
-            { Description = "How far from the tree you hit the chain may go. At the end of the slider: no limit, as long as the trees stand within two tiles of each other.", Keywords = "chain chop distance tiles radius how far", Icon = "choprange" });
+            { Description = "How far from the tree you hit the chain may go. At the end of the slider: no limit, as long as the trees stand close enough together (the row below).", Keywords = "chain chop distance tiles radius how far", Icon = "choprange" });
+            yield return UnderChop(new SliderOption(KeyChopGap, "Chain chop gap", 1, 6, () => Math.Clamp(S.Get(KeyChopGap, 2), 1, 6), v => S.Set(KeyChopGap, v), v => v == 1 ? Tr.T("1 tile") : Tr.F($"{v} tiles"))
+            { Description = "How far apart two trees may stand for the chain to go from one to the next. Default: 2. In woods where the trees stand 3 to 5 tiles apart, set it higher.", Keywords = "chain chop spacing distance between trees jump aurora vineyard deep woods", Icon = ModEntry.Instance.Icons.ContainsKey("chopgap") ? "chopgap" : "choprange" });
             yield return UnderChop(new ToggleOption(KeyChopStumps, "Chain chop clears stumps", () => S.Get(KeyChopStumps, 1) != 0, v => S.Set(KeyChopStumps, v ? 1 : 0))
             { Description = "Stumps of the trees you chop and the chain fells are cleared once the trees have landed, with their normal wood and XP. Off: the stumps stay for you to chop.", Keywords = "chain chop stump clear remove leave", Icon = "chopstumps" });
             yield return new ToggleOption(ChainBreak.Key, "Chain break", () => ChainBreak.On, v => S.Set(ChainBreak.Key, v ? 1 : 0))
@@ -584,7 +592,7 @@ namespace ValleyTools.Features
                 Icon = "chainbreak",
                 Available = () => ChainBreak.Working,
             };
-            yield return UnderBreak(new SliderOption(ChainBreak.KeyCount, "Rocks per swing", 1, MaxCount / ChainBreak.CountStep, () => Steps(ChainBreak.KeyCount), v => S.Set(ChainBreak.KeyCount, v * ChainBreak.CountStep), v => $"Up to {v * ChainBreak.CountStep}")
+            yield return UnderBreak(new SliderOption(ChainBreak.KeyCount, "Rocks per swing", 1, MaxCount / ChainBreak.CountStep, () => Steps(ChainBreak.KeyCount), v => S.Set(ChainBreak.KeyCount, v * ChainBreak.CountStep), v => Tr.F($"Up to {v * ChainBreak.CountStep}"))
             { Description = "The most rocks one swing breaks, the one you hit included. Default: 40.", Keywords = "chain break amount limit how many rocks stones", Icon = "breakcount" });
             yield return UnderBreak(new SliderOption(ChainBreak.KeyRange, "Chain break range", 1, ChainBreak.RangeNoLimit, () => S.Get(ChainBreak.KeyRange, ChainBreak.RangeNoLimit), v => S.Set(ChainBreak.KeyRange, v), RangeText)
             { Description = "How far from the rock you hit the chain may go. At the end of the slider: no limit, as long as the rocks touch.", Keywords = "chain break distance tiles radius how far", Icon = "breakrange" });
@@ -592,6 +600,8 @@ namespace ValleyTools.Features
             { Description = "Everything: any rock. Ore and gems: geode rocks and coal too, plain rocks are left standing. Same kind: hit copper and only the copper joined to it breaks; plain rocks count as one kind.", Keywords = "chain break filter ore vein gem geode node only same type", Icon = "breakkind" });
             yield return UnderBreak(new SliderOption(ChainBreak.KeyEnergy, "Energy per rock", 0, 4, () => (int)Math.Round(Math.Clamp(S.Get(ChainBreak.KeyEnergy), 0, 100) / 25.0), v => S.Set(ChainBreak.KeyEnergy, v * 25), v => v == 0 ? "Free" : $"{v * 25}%")
             { Description = "What each rock after the first costs, as a share of a normal swing. Free: the whole chain takes one swing's energy. Above that, the chain stops when you're nearly out of energy. Your other energy settings still count.", Keywords = "chain break stamina energy cost", Icon = "breakenergy" });
+
+            yield return AutoWork.ClearRow();
 
             yield return new HeaderOption("Convenience");
             yield return new ToggleOption("tools.auto", "Auto tool", () => S.AutoTool, v => S.AutoTool = v)
@@ -603,7 +613,7 @@ namespace ValleyTools.Features
 
         private static int Steps(string key) => Math.Clamp((int)Math.Round(S.Get(key, ChainBreak.DefaultCount) / (double)ChainBreak.CountStep), 1, MaxCount / ChainBreak.CountStep);
 
-        private static string RangeText(int tiles) => tiles >= ChainBreak.RangeNoLimit ? "No limit" : tiles == 1 ? "1 tile" : $"{tiles} tiles";
+        private static string RangeText(int tiles) => tiles >= ChainBreak.RangeNoLimit ? Tr.T("No limit") : tiles == 1 ? Tr.T("1 tile") : Tr.F($"{tiles} tiles");
 
         private static MenuOption UnderChop(MenuOption row)
         {
@@ -623,15 +633,17 @@ namespace ValleyTools.Features
         {
             yield return new HeaderOption("Reach");
             yield return new SliderOption("reach.magnet", "Pickup radius", 0, 21, () => mod.Config.Cheats.MagnetTiles, v => mod.Config.Cheats.MagnetTiles = v,
-                v => v == 0 ? "Normal" : v == 21 ? "Whole map" : $"+{v} tiles")
+                v => v == 0 ? Tr.T("Normal") : v == 21 ? Tr.T("Whole map") : Tr.F($"+{v} tiles"))
             { Description = "Dropped items fly to you from this far away. At the end of the slider: the whole map.", Keywords = "magnet pickup radius" };
-            yield return new SliderOption("reach.reach", "Long reach", 0, 15, () => S.ReachTiles, v => S.ReachTiles = v, v => v == 0 ? "Normal" : $"{v} tiles")
+            yield return new SliderOption("reach.reach", "Long reach", 0, 15, () => S.ReachTiles, v => S.ReachTiles = v, v => v == 0 ? Tr.T("Normal") : Tr.F($"{v} tiles"))
             { Description = "Right-click (action) things far away: pick forage, open chests, pet animals, talk to people.", Keywords = "interact distance" };
 
+            yield return AutoWork.ForageRow();
+
             yield return new HeaderOption("Auras");
-            yield return new SliderOption("reach.wateraura", "Watering aura", 0, 10, () => S.WaterAura, v => S.WaterAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
+            yield return new SliderOption("reach.wateraura", "Watering aura", 0, 10, () => S.WaterAura, v => S.WaterAura = v, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tile radius"))
             { Description = "Tilled soil around you gets watered as you walk. Other ways: Auto-water every morning (Farm), Onionlings water crops (Onionlings), bigger sprinklers (Farm).", Keywords = "water crops" };
-            yield return new SliderOption("reach.growaura", "Growth aura", 0, 10, () => S.GrowthAura, v => S.GrowthAura = v, v => v == 0 ? "Off" : $"{v} tile radius")
+            yield return new SliderOption("reach.growaura", "Growth aura", 0, 10, () => S.GrowthAura, v => S.GrowthAura = v, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tile radius"))
             { Description = "Crops around you grow one day every 2 seconds while you stand near them.", Keywords = "grow crops fast" };
 
             yield return new HeaderOption("Senses");
@@ -658,16 +670,10 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Shockwave");
             yield return new ToggleOption("combat.shockwave", "Shockwave", () => S.Shockwave, v => S.Shockwave = v)
             {
-                DynamicLabel = () => $"Shockwave ({mod.Config.ShockwaveKey})",
+                DynamicLabel = () => Tr.F($"Shockwave ({mod.Config.ShockwaveKey})"),
                 Description = "Press the shockwave key to blast every monster within 16 tiles. Change the key in Settings.",
                 Keywords = "blast nuke aoe",
             };
-            yield return new ActionsOption("combat.blast", "Blast now", Do("Shockwave!", () =>
-            {
-                Game1.exitActiveMenu();
-                Shockwave();
-            }, "smallSelect"))
-            { Description = "Close the menu and fire a shockwave right now." };
 
             foreach (var row in CombatWorkshop.Build())
                 yield return row;
@@ -682,22 +688,22 @@ namespace ValleyTools.Features
             { Description = "Walk through walls, water, fences and furniture. You can still use doors and map exits. Off during cutscenes, and you can't leave the map edge.", Keywords = "ghost walls collision" };
 
             yield return new HeaderOption("Quick travel");
-            yield return new SliderOption("move.dash", "Dash", 0, 10, () => S.DashTiles, v => S.DashTiles = v, v => v == 0 ? "Off" : $"{v} tiles")
+            yield return new SliderOption("move.dash", "Dash", 0, 10, () => S.DashTiles, v => S.DashTiles = v, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tiles"))
             {
-                DynamicLabel = () => $"Dash ({mod.Config.DashKey})",
+                DynamicLabel = () => Tr.F($"Dash ({mod.Config.DashKey})"),
                 Description = "Press the dash key to blink forward up to this many tiles. It stops at walls unless no-clip is on.",
                 Keywords = "blink jump",
             };
             yield return new ToggleOption("move.cursor", "Teleport to cursor", () => S.CursorTeleport, v => S.CursorTeleport = v)
             {
-                DynamicLabel = () => $"Teleport to cursor ({mod.Config.CursorTeleportKey})",
+                DynamicLabel = () => Tr.F($"Teleport to cursor ({mod.Config.CursorTeleportKey})"),
                 Description = "Press the key to jump to the tile under your mouse cursor.",
                 Keywords = "click warp blink",
             };
 
             yield return new ToggleOption("move.horse", "Horse whistle", () => S.HorseWhistle, v => S.HorseWhistle = v)
             {
-                DynamicLabel = () => $"Horse whistle ({mod.Config.HorseKey})",
+                DynamicLabel = () => Tr.F($"Horse whistle ({mod.Config.HorseKey})"),
                 Description = "Press the key to call your horse to you, like the horse flute but free.",
                 Keywords = "flute summon mount",
             };

@@ -46,9 +46,9 @@ namespace ValleyTools.Features
         public override IEnumerable<MenuOption> Build()
         {
             yield return new HeaderOption("Spawning");
-            yield return Slider(KeyAmount, "Amount per spawn", 1, 20, 3, v => v == 1 ? "1 monster" : $"{v} monsters",
+            yield return Slider(KeyAmount, "Amount per spawn", 1, 20, 3, v => v == 1 ? Tr.T("1 monster") : Tr.F($"{v} monsters"),
                 "How many monsters each Spawn button creates.", "count number", hostOnly: true, icon: "spawner");
-            yield return Slider(KeyStrength, "Stronger spawns", 1, 10, 1, v => v == 1 ? "Normal" : $"x{v} health & damage",
+            yield return Slider(KeyStrength, "Stronger spawns", 1, 10, 1, v => v == 1 ? Tr.T("Normal") : Tr.F($"x{v} health & damage"),
                 "Multiply the health and damage of monsters you spawn.", "health damage hard difficulty", hostOnly: true, icon: "swordplus");
             yield return new ToggleOption(KeyLoot, "Spawned monsters drop loot", () => DropLoot, v => Set(KeyLoot, v))
             {
@@ -135,14 +135,14 @@ namespace ValleyTools.Features
         public static string WhyNot(MonsterKind kind, bool hostOnly)
         {
             if (hostOnly && !Ui.IsHost)
-                return "host only";
+                return Tr.T("host only");
             if (!WorldReady)
-                return "not now";
+                return Tr.T("not now");
             if (!MonstersCatalog.HasData(kind))
-                return "missing data";
+                return Tr.T("missing data");
             if (kind.MineOnly && !MineShaft.IsGeneratedLevel(Game1.currentLocation))
-                return "mine floors only";
-            return "unavailable";
+                return Tr.T("mine floors only");
+            return Tr.T("unavailable");
         }
 
         /************ spawning ************/
@@ -174,7 +174,7 @@ namespace ValleyTools.Features
             var tiles = FindSpawnTiles(location, player.TilePoint, count);
             if (tiles.Count == 0)
             {
-                FarmActions.Notify("No free space around you.");
+                FarmActions.Notify(Tr.T("No free space around you."));
                 Game1.playSound("cancel");
                 return;
             }
@@ -209,7 +209,7 @@ namespace ValleyTools.Features
                 catch (Exception ex)
                 {
                     Monitor.Log($"Couldn't spawn monster '{kind.Name}' (data key '{kind.DataKey}').\n{ex}", LogLevel.Warn);
-                    FarmActions.Notify($"Couldn't spawn {kind.Name}. See the SMAPI log.");
+                    FarmActions.Notify(Tr.F($"Couldn't spawn {kind.Name}. See the SMAPI log."));
                     Game1.playSound("cancel");
                     break;
                 }
@@ -220,7 +220,7 @@ namespace ValleyTools.Features
             if (spawned > 0)
             {
                 location.playSound("shadowpeep");
-                FarmActions.Notify(spawned == 1 ? $"Spawned a {kind.Name}." : $"Spawned {spawned} {kind.Name}s.");
+                FarmActions.Notify(spawned == 1 ? Tr.F($"Spawned a {kind.Name}.") : Tr.F($"Spawned {spawned} {kind.Name}s."));
             }
         }
 
@@ -319,7 +319,7 @@ namespace ValleyTools.Features
             if (removed > 0)
                 location.playSound("monsterdead");
             string what = spawnedOnly ? "spawned monsters" : "monsters";
-            FarmActions.Notify(removed == 0 ? $"No {what} here." : $"Removed {removed} {(removed == 1 ? what.TrimEnd('s') : what)}.");
+            FarmActions.Notify(removed == 0 ? Tr.F($"No {what} here.") : Tr.F($"Removed {removed} {(removed == 1 ? what.TrimEnd('s') : what)}."));
         }
     }
 }

@@ -60,6 +60,8 @@ namespace ValleyTools.Features
             bool Works() => this.IsPatched(LayoutPatch);
 
             yield return new HeaderOption("Tidy menu");
+            foreach (var row in BetterCraftingNote.Rows("craftmenu", "Better Crafting is in charge of this menu."))
+                yield return row;
             yield return Toggle(KeyCraft, "Craft menu", "Sorts the game's crafting menu into groups with tabs, labels and a search. Recipes from other mods are always shown, at worst under Other. Off: the game's own menu.", "organise sort crafting menu groups categories tidy better crafting", icon: "craftmenu", available: Works);
             yield return Toggle(KeyCook, "Cook menu", "The same for the kitchen and Cook anywhere. Dishes are grouped by what they do for you, and the ones you haven't learned come last.", "organise sort cooking kitchen dishes buffs", icon: "cookpot", available: Works);
             yield return new ChoiceOption("craftmenu.show", "Preview", MenuNames, () => showCooking ? 1 : 0, v =>
@@ -74,7 +76,7 @@ namespace ValleyTools.Features
                 Icon = "eye",
                 NoStar = true,
             };
-            yield return new ChoiceOption("craftmenu.every", "Show", PreviewModes, () => showEvery ? 1 : 0, v =>
+            yield return new ChoiceOption("craftmenu.every", "Recipes in the preview", PreviewModes, () => showEvery ? 1 : 0, v =>
             {
                 showEvery = v == 1;
                 Changed(true);
@@ -143,6 +145,9 @@ namespace ValleyTools.Features
                     };
                 }
             }
+
+            foreach (var row in this.ExtraRows())
+                yield return row;
 
             yield return new HeaderOption("Order");
             yield return Choice(KeySort, "Recipe order", SortModes, 0, "The order inside each group. My order is yours: drag recipes in the preview, or use the Its place buttons below.", "sort small big name most used custom", "craftorder");
@@ -223,7 +228,7 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> PickedRows(List<Entry> entries, List<Group> groups, bool cooking)
         {
             var keys = groups.SelectMany(g => Sorted(entries.Where(e => e.Group == g.Id), Val(KeySort), false)).Select(e => e.Key).ToArray();
-            const string pickFirst = "pick a recipe first";
+            string pickFirst = Tr.T("pick a recipe first");
 
             yield return new HeaderOption("Picked recipe");
             yield return new ActionsOption("craftmenu.pick", "None picked",

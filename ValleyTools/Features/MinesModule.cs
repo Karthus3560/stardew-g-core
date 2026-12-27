@@ -167,8 +167,8 @@ namespace ValleyTools.Features
                 Keywords = "skull cavern desert mines volcano island ginger",
                 Icon = "skull",
             };
-            yield return Slider(KeyFloor, "Floor", 1, 120, 1, v => $"Floor {v}", "The floor to jump to in the Mines or Skull Cavern.", "level depth elevator", icon: "minefloor", available: () => Val(KeyArea) != AreaVolcano);
-            yield return Slider(KeyVolcanoFloor, "Volcano floor", 0, 9, 0, v => v == 0 ? "Entrance" : v == 5 ? "Floor 5 (rest stop)" : v == 9 ? "Floor 9 (forge)" : $"Floor {v}",
+            yield return Slider(KeyFloor, "Floor", 1, 120, 1, v => Tr.F($"Floor {v}"), Tr.T("The floor to jump to in the Mines or Skull Cavern."), "level depth elevator", icon: "minefloor", available: () => Val(KeyArea) != AreaVolcano);
+            yield return Slider(KeyVolcanoFloor, "Volcano floor", 0, 9, 0, v => v == 0 ? Tr.T("Entrance") : v == 5 ? Tr.T("Floor 5 (rest stop)") : v == 9 ? Tr.T("Floor 9 (forge)") : Tr.F($"Floor {v}"),
                 "The Volcano Dungeon floor to jump to (pick Volcano Dungeon as the area).", "volcano island ginger level", icon: "minefloor", available: () => Val(KeyArea) == AreaVolcano);
             yield return new ActionsOption("mines.go", "Jump to floor", Do("Go", JumpToFloor, "wand"))
             {
@@ -233,7 +233,7 @@ namespace ValleyTools.Features
                 return;
             if (Game1.eventUp || Game1.isFestival() || Game1.player.passedOut)
             {
-                Game1.showRedMessage("Can't jump floors right now.");
+                Game1.showRedMessage(Tr.T("Can't jump floors right now."));
                 return;
             }
 
@@ -260,7 +260,7 @@ namespace ValleyTools.Features
                 return;
             if (Game1.eventUp || Game1.isFestival() || Game1.player.passedOut)
             {
-                Game1.showRedMessage("Can't jump floors right now.");
+                Game1.showRedMessage(Tr.T("Can't jump floors right now."));
                 return;
             }
 
@@ -288,7 +288,7 @@ namespace ValleyTools.Features
             }
             if (pick == null)
             {
-                Game1.showRedMessage("No free floor to turn infested today.");
+                Game1.showRedMessage(Tr.T("No free floor to turn infested today."));
                 return;
             }
 

@@ -65,7 +65,7 @@ namespace ValleyTools.Features
                 bundles.Add(need.Bundle);
             }
             if (bundles.Count > 0)
-                return "Needed for: " + string.Join(", ", bundles.Take(3)) + (bundles.Count > 3 ? $" +{bundles.Count - 3}" : "");
+                return Tr.T("Needed for: ") + string.Join(", ", bundles.Take(3)) + (bundles.Count > 3 ? $" +{bundles.Count - 3}" : "");
             return lowQuality ? "Needed for a bundle (higher quality)" : "";
         }
     }

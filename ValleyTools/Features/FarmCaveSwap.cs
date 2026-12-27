@@ -42,7 +42,7 @@ namespace ValleyTools.Features
                 return "Everyone has to be out of the cave first.";
             int price = CaveSwapPrice;
             if (Game1.player.Money < price)
-                return $"You need {price}g to swap the cave.";
+                return Tr.F($"You need {price}g to swap the cave.");
 
             int saved = to == CaveMushrooms ? SetUpMushrooms(cave) : TakeMushroomBoxes(cave);
             Game1.player.Money -= price;
@@ -53,7 +53,7 @@ namespace ValleyTools.Features
             if (saved == 0)
                 return done;
             string what = to == CaveBats ? "The mushrooms that were ready are" : "What was in the way is";
-            return $"{done} {what} in your backpack, or in Mayor Lewis's Lost and Found box if it didn't fit.";
+            return Tr.F($"{done} {what} in your backpack, or in Mayor Lewis's Lost and Found box if it didn't fit.");
         }
 
         /// <summary>Remove the six boxes Demetrius placed (they can't be picked up by hand) and hand over the mushrooms in them.</summary>

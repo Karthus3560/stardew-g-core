@@ -118,7 +118,7 @@ namespace ValleyTools.Features
                 rod.attachments[slot] = item;
                 lastAttached[slot] = item.QualifiedItemId;
                 Game1.playSound("button1");
-                Game1.addHUDMessage(new HUDMessage($"{item.DisplayName} put on your rod.") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"{item.DisplayName} put on your rod.")) { noIcon = true });
             }
         }
 

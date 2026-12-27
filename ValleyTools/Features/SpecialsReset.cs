@@ -58,8 +58,8 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> ResetRows()
         {
             yield return new ActionsOption("qol.reset.run", "Reset map features",
-                Do("Reset...", () => AskReset(ResetMode.Reset)),
-                Do("Clear...", () => AskReset(ResetMode.Clear)),
+                Do(Tr.T("Reset..."), () => AskReset(ResetMode.Reset)),
+                Do(Tr.T("Clear..."), () => AskReset(ResetMode.Clear)),
                 Do("Fill gaps...", () => AskReset(ResetMode.Fill)))
             {
                 Description = "Pick below what to touch and where. Reset: take those away and let the map file place its own again (for maps an update or a mod changed mid-save). Clear: only take them away. Fill gaps: the map places its own only where the ground is free, nothing is removed. Nothing is ever placed over buildings, furniture, objects, paths or anything else already there. Asks first.",

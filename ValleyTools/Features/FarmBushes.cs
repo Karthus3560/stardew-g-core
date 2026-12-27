@@ -80,7 +80,7 @@ namespace ValleyTools.Features
                 var location = __instance.Location;
                 int wood = size switch { Bush.smallBush => 2, Bush.mediumBush => 4, _ => 8 };
                 int xp = size switch { Bush.smallBush => 6, Bush.mediumBush => 9, _ => 12 };
-                Game1.createRadialDebris(location, Debris.woodDebris, (int)tileLocation.X, (int)tileLocation.Y, wood, resource: true);
+                SpecialsModule.MakeDrops(() => Game1.createRadialDebris(location, Debris.woodDebris, (int)tileLocation.X, (int)tileLocation.Y, wood, resource: true));
                 t.getLastFarmerToUse()?.gainExperience(Farmer.foragingSkill, xp);
 
                 // away from the farm, the bush grows back
@@ -142,7 +142,7 @@ namespace ValleyTools.Features
             yield return Toggle(BushCut, "Cut down any bush",
                 "Your axe (any level) cuts down any bush, anywhere: in town, the woods, the farm. Small bushes drop 2 wood, medium 4 and large 8, with foraging XP. Golden walnut bushes are left alone.",
                 "bush cut destroy axe chop remove clear wood destroyable", icon: "bushcut", available: () => this.IsPatched(BushCut));
-            yield return Slider(BushRegrow, "Cut bushes grow back", 0, 28, 3, v => v == 0 ? "Never" : v == 1 ? "Next day" : $"After {v} days",
+            yield return Slider(BushRegrow, "Cut bushes grow back", 0, 28, 3, v => v == 0 ? Tr.T("Never") : v == 1 ? Tr.T("Next day") : Tr.F($"After {v} days"),
                 "Bushes you cut away from your farm grow back in the same spot after this many days (if nothing stands there). Bushes on your farm stay gone. In multiplayer, only the host's cuts are remembered.",
                 "bush regrow grow back days respawn", icon: "bushregrow", available: () => On(BushCut));
         }

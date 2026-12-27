@@ -186,13 +186,13 @@ namespace ValleyTools.Features
                 this.markA = tile;
                 this.markB = null;
                 this.markLocation = player.currentLocation.NameOrUniqueName;
-                Game1.showGlobalMessage("Corner A marked. Walk to the opposite corner and press again.");
+                Game1.showGlobalMessage(Tr.T("Corner A marked. Walk to the opposite corner and press again."));
             }
             else
             {
                 this.markB = tile;
                 var r = this.MarkRect()!.Value;
-                Game1.showGlobalMessage($"Work area marked: {r.Width} x {r.Height} tiles.");
+                Game1.showGlobalMessage(Tr.F($"Work area marked: {r.Width} x {r.Height} tiles."));
             }
             this.candidatesTick = -1000; // rescan now
         }
@@ -266,7 +266,7 @@ namespace ValleyTools.Features
             yield return Toggle(OnKey, "Onionling crew",
                 "Little Onionlings, G-Core's spring-onion helpers, follow you and do the chores you pick below with their own tools. They walk around things, are only drawn on your screen and are never saved.",
                 "onionling onionlings onion gnion junimo helper pet follower crew collect", icon: "junimo");
-            yield return Slider(CountKey, "Crew size", 1, 10, DefaultCount, v => v == 1 ? "1 Onionling" : $"{v} Onionlings",
+            yield return Slider(CountKey, "Crew size", 1, 10, DefaultCount, v => v == 1 ? Tr.T("1 Onionling") : Tr.F($"{v} Onionlings"),
                 "How many Onionlings come along.", "junimo count number how many", icon: IconOr("junimocrew", "junimo"));
             yield return new ChoiceOption(ColorKey, "Crew colour", ColorChoices, () => Val(ColorKey), v => Set(ColorKey, v))
             {
@@ -330,13 +330,13 @@ namespace ValleyTools.Features
                 Description = "Where the crew looks for work: around you, anywhere in this location, or inside the area you mark.",
                 Keywords = "junimo area radius range location mark",
             };
-            yield return Slider(RadiusKey, "Radius", 3, 20, DefaultRadius, v => $"{v} tiles",
+            yield return Slider(RadiusKey, "Radius", 3, 20, DefaultRadius, v => Tr.F($"{v} tiles"),
                 "How far from you the crew works in 'Around me' mode.", "junimo radius range distance", icon: "reach");
             yield return new ActionsOption("junimos.mark", "Mark area",
                 new Act(() => this.markA.HasValue && !this.markB.HasValue ? "Mark corner B" : "Mark corner A", this.MarkCorner),
                 Do("Clear mark", this.ClearMark))
             {
-                DynamicLabel = () => $"Mark area ({this.MarkStatus()})",
+                DynamicLabel = () => Tr.F($"Mark area ({this.MarkStatus()})"),
                 Icon = IconOr("markarea", "pin"),
                 Description = "Marks the tile you stand on: press once at one corner and again at the opposite one. Kept until you quit. Without a mark the crew works around you.",
                 Keywords = "junimo mark area corner rectangle",

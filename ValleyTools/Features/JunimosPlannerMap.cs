@@ -22,7 +22,7 @@ namespace ValleyTools.Features
                 return;
             if (!Farmable(location))
             {
-                Game1.showRedMessage("Only on the farm (or other places where crops grow).");
+                Game1.showRedMessage(Tr.T("Only on the farm (or other places where crops grow)."));
                 return;
             }
             try
@@ -32,7 +32,7 @@ namespace ValleyTools.Features
             catch (Exception ex)
             {
                 ModEntry.Instance.LogOnce("planmap", $"Couldn't open the planner map: {ex.Message}");
-                Game1.showRedMessage("Couldn't draw this map.");
+                Game1.showRedMessage(Tr.T("Couldn't draw this map."));
             }
         }
 
@@ -332,7 +332,7 @@ namespace ValleyTools.Features
                 b.Draw(Game1.fadeToBlackRect, new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * 0.6f);
                 Ui.Panel(b, new Rectangle(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height));
                 string layout = this.module.ChosenLayout()?.Name ?? "Auto layout";
-                string title = $"Pick the starter farm spot: {this.location.DisplayName ?? this.location.NameOrUniqueName} ({layout})";
+                string title = Tr.F($"Pick the starter farm spot: {this.location.DisplayName ?? this.location.NameOrUniqueName} ({layout})");
                 Utility.drawTextWithShadow(b, Ui.Fit(title, this.width - 64, Game1.dialogueFont, 0.8f), Game1.dialogueFont,
                     new Vector2(this.xPositionOnScreen + 32, this.yPositionOnScreen + 28), Game1.textColor, 0.8f);
 
@@ -394,15 +394,15 @@ namespace ValleyTools.Features
 
             private static string Summary(FarmPlan p)
             {
-                string text = $"{p.Layout}: {p.Beds} beds, {p.Sprinklers} sprinklers";
+                string text = Tr.F($"{p.Layout}: {p.Beds} beds, {p.Sprinklers} sprinklers");
                 if (p.Scarecrows > 0)
-                    text += $", {p.Scarecrows} scarecrows";
+                    text += Tr.F($", {p.Scarecrows} scarecrows");
                 if (p.HutJob != null)
                     text += ", Junimo Hut";
                 else if (p.HutNote != null)
-                    text += $" ({p.HutNote})";
+                    text += $" ({Tr.T(p.HutNote)})";
                 if (p.BlockedCount > 0)
-                    text += $", {p.BlockedCount} tiles skipped";
+                    text += Tr.F($", {p.BlockedCount} tiles skipped");
                 return text + ".";
             }
         }

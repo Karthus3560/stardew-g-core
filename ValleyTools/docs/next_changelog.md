@@ -1,10 +1,154 @@
+# G-Core 1.14.0 (released 27 December 2026): one mod for a big backpack and many rings
+
+- **Bigger backpack:** up to 204 slots. With Extra backpack rows on Unlocked, the new row **Backpack size** picks 48 to 204 slots (72 as before until you change it). Pierre sells four more packs after the Iridium Pack: 96, 120, 144 and 204 slots.
+- **Scroll bar** beside the backpack: drag it, click it, or use the mouse wheel over your items. The toolbar row stays.
+- **Backpack tools:** four small buttons beside your backpack, in the inventory and in chests.
+  - Search: everything else turns dark.
+  - Lock slots: locked slots aren't sorted, stashed or put into chests with the others.
+  - Move many items: mark them, click a free slot, and they all go there.
+  - Bookmark a row: it shows on the scroll bar, one click brings you back.
+  - Don't want them? Turn off Backpack tools on Items, Chests & Machines.
+- **Up to 18 extra rings** (20 with the normal two). The first four sit in the farmer panel, the others in a box beside the menu.
+- **Moving over from other mods:** remove 2160 Backpack Upgrades or Bigger Backpack and your rows and items stay; G-Core scrolls to all of them. Remove Wear More Rings and G-Core unpacks the rings it left in your left ring slot. G-Core still works beside these mods if you keep them.
+- **New icons:** every icon in the menu, on the tabs and on the buttons now comes from the new set, all in one style.
+
+## Fixes from player reports
+
+- Tilled soil never decays: empty tilled soil now also stays when the season changes, and on Ginger Island. Weeds can still grow over it; use No new debris on the farm to stop those.
+- Seeds, bait and tackle never run out: seeds planted with Drag to work, or by hand in a garden pot, are no longer used up. Fertilizer and grass starters still are.
+- Click the map to travel: you now always land where you can walk to a way out, never between walls or on cliffs.
+- Tracked villager: the arrow now points at the villager instead of away from them.
+- Auto fishing: the rod no longer casts by itself just because you stand at the water. Cast once yourself, then it goes on alone. Moving, pressing a key, putting the rod away or clicking while it waits for a bite stops it until you cast again.
+- Hold to open geodes: this now also works when you pick the geodes up and hold the button down on the anvil, with a mouse or a controller. When you let go, the rest stays in your hand.
+- Chests in a small window or with a large UI scale: the chest name and arrows no longer cover the colour choices. While the colours are open and there is no room above them, only the arrows show, beside the chest.
+
+# G-Core 1.13.0 (released 25 December 2026): World Look, a faster menu and fixes from player reports
+
+## New: World Look (experimental)
+
+- New tab: **World Look** (F7), experimental: an early test, so things may change. Pick how your trees look and see it change at once, no restart or reload needed. Everything starts on Original.
+- Six themes: Deepwood (old forest), Hollowmere (spooky), Honeywood (soft and warm), Lullaby (pastel dream), Otherworld Grove (magic) and Windborne (windy green).
+- Works on 13 trees: apple, apricot, banana, cherry, mango, orange, peach, pomegranate, oak, maple, pine, mahogany and mystic. Saplings, stumps, falling leaves, moss and all four seasons change too.
+- Pick one look for every tree, a different one for each kind, or Mixed for a surprise. You can also click a tree in the picture, and look at the trees in another season.
+- The trees move: they sway and glow. Moving trees switches that off for still trees or a slow PC.
+- Fruit hangs in the leaves of the new trees, also with more than three fruit on a tree.
+- Only the picture changes, and only on your screen. Your trees, fruit and save stay the same.
+- Palm trees, mushroom trees, green rain trees and trees from other mods keep their own look. Support for other mods that change trees or foliage might come later.
+
+## Fixes from player reports
+
+- The menu opens much faster the first time after you start the game, and the first time each morning. The short freeze is mostly gone.
+- Farmer panel and ring slots: they now sit under the last backpack row, so they no longer cover a taller backpack from another mod. If the screen has no room for the panel, the page keeps its normal look and your extra rings and second trinket sit in a small box beside it. On a very small window with a tall backpack from another mod, some slots can still be close together.
+- New switch on Items, Chests & Machines: **Farmer panel**. Turn it off to keep the game's normal inventory page. Extra ring and trinket slots stay in the small box.
+- Wear More Rings: when it is installed, G-Core's own ring slots, second trinket and farmer panel step aside. Rings you wore in G-Core's slots go back to your backpack.
+- Open any chest from anywhere: the key you set on this row now opens the chest list. Before, it only turned the feature on and off.
+- Extra backpack rows: turning this off, or going back from Unlocked to Sold at Pierre's, now gives you back your old backpack size. Rows you got before this version count as bought from Pierre, so Off takes them away and Sold at Pierre's keeps them. Items in the extra rows move to free slots. If they don't all fit, the rows that still hold something stay until you make room, so nothing is lost. Packs you bought from Pierre come back when you turn it on again. Rows from another backpack mod are left alone.
+- Scythe forages the whole map: ripe berry and tea bushes are picked too, also bushes from other mods that work like the game's. Each bush gives its own drops, whenever it has something to pick. If your bag is full, the bush keeps its berries, unless Bag full: scythe to chest is on. Golden walnut bushes and town bushes are left alone.
+- Translations: more than 400 more texts can be translated, such as descriptions, hover notes, the lookup page, the experience bar, the luck and weather badge, and messages. Translators: see i18n/default.json. Older translations keep working. A few texts that were reworded, such as the description of Extra backpack rows, show in English until they are translated again.
+
+# G-Core 1.12.0 (released 22 December 2026): crafting extras, chests, villagers, professions and fixes
+
+**New tab layout**
+- New tabs: **Skills** (skills, professions and masteries), **View & Sound** (camera, living world and sounds) and **Map Reset**.
+- Items, chests and machines now share one tab: **Items, Chests & Machines**. Bundles and the arcade cheats are on **Progress**, and every minecart option is on **Movement**. Info & View is now called **Info**.
+- Your settings, favourites and hotkeys carry over.
+- Joined: "Minecarts before repair" is now part of Every stop open, "All chests" is a button on the Chests row, and Blast now is gone (use the Shockwave key).
+- Long names get smaller letters before they are cut off.
+- 85 new icons: every new tab and feature has its own picture, and many older settings no longer share one.
+- The main icons for Player, Movement, Teleport, Tools, Farm, Animals, Fishing, Events and chests are redrawn in the same new style.
+
+**Fixes in this layout update**
+- Fixed: Show fish swimming could use up Ginger Island's fishing Golden Walnuts while you were in the Volcano, without giving them to you.
+- Fixed: Turn everything off now also turns off mail deliveries, the minecart network, Call any shop, event skipping, Lookup and the hover notes. New options that start on no longer switch on by themselves in a game you already play.
+- Fixed: a profession you pick yourself while All professions at once is on now stays when you turn it off.
+- Fixed: automatic harvest and the fishing crew now see that a chest with no limit still has room. What G Squad's helpers carry keeps its own limit.
+- Fixed: recycling gives back at most what the cheapest way you ever made the item cost, so a big Crafting batch or a low Crafting cost can't make extra materials.
+- Fixed: in split-screen, each player has their own open chest, drag box, item sweep and sewing choice. A chest left open when you lose the connection no longer opens the list in the next save.
+- Fixed: a few names were missing their capital letters.
+
+- New in F7 > Crafting Menu > Extras: Craft an amount. Shift + right-click a recipe to type or pick how many to make and see the total materials. The most you can pick counts your backpack and every chest the menu uses, farm chests too. The game's own Shift-click (5) and Ctrl + Shift-click (25) still work. On by default.
+- New: Recycling (off by default). A recycle button above the crafting menu's trash can: drop a crafted item on it to get back what its recipe costs now. Crafting cost and Crafting batch are taken into account, Free crafting gives nothing back, and quest items, bars, things holding something and recipes that take "any" of a kind are never recycled. It asks first for things worth 1,000g or more.
+- New: Gift tastes in the crafting and cooking tooltip: who loves and likes what a recipe makes. Always, only while Shift is held, or off, and you can limit it to the tastes you've already found out.
+- Craft from farm chests: a Workbench or kitchen anywhere (town, mines, Ginger Island...) now also uses every chest in the same place, not only the ones touching it. Junimo chests count too.
+- Fixed: Free buildings still needed the money. With it on, the build button works with 0g and nothing is taken.
+- Fixed: Free shopping now covers Marnie's animals and Clint's geode cracking, and Animal price > Free works without Any animal.
+- Fixed: What Am I Missing listed Squid in every season. Fish that only come with a festival (SquidFest) now show in that festival's season only.
+- With Better Crafting installed, the Crafting Menu page and Craft from farm chests now say plainly that Better Crafting's menu is in charge, and how to get ours back. G-Core never changes its settings. Thanks to l0gikel for the report and the wish list!
+- The farmer panel and extra ring texts can now be translated, and many older texts were added to the translation file. Thanks to Backtech for reporting the untranslated text!
+
+Everything below is new and off by default unless it says otherwise.
+
+**Lookup and information**
+- Lookup shows what each machine makes from an item, which ingredients make an item, the seasons of a harvested crop, where to learn a recipe you don't know, and a villager's events with what each one needs. It also works on the Social tab and the profile page. Lookup without spoilers hides the recipe and event parts.
+- Info on bundle items (on by default): point at an item in a Community Center bundle to see where it comes from.
+- Fish finder: Chances and tips (on by default) shows how likely each fish is, how hard it is, where to cast and how to improve your chance.
+- Short machine products: only the machine's picture, the amount and the price.
+- Every skill at once: a panel with a bar for every skill, modded SpaceCore skills and Mastery too.
+- What Am I Missing: your own notes, with a tick box and a reminder.
+
+**Villagers**
+- Tracked villager on screen: where they are, where they go next, and an arrow while they're on your map.
+- Where everyone goes today: a list of every villager's plans. Looking up a villager shows their day too (on by default).
+- Still to talk to or gift: a small icon over villagers you haven't talked to today or can still give a gift.
+
+**Farm and tools**
+- Plant crops anywhere, and Hoe any ground: farm in town, the forest, the beach and on modded maps. Seasons still count.
+- Mix fertilizers (one for quality, one for water, one for speed), Fertilize growing crops, and Fertilizer stays between seasons.
+- Drag a box to work: hold Left Ctrl and drag, and the tool, seeds, fertilizer or floor in your hand does the whole box, for the normal energy. The key can be changed in Settings.
+- Pick up forage near you, and Clear twigs and stones while you hold the axe or pickaxe.
+- Scythe: forages the whole map, shakes trees, and sends what doesn't fit in your bag to the harvest chest.
+- Chain chop gap: how far apart two trees may stand (2 tiles, as before).
+- Auto-mine can break crates, hoe dirt, pick up minerals, and work only with Auto tool.
+- Machine speed for all machines or per type, Collect battery packs, Moss on trees, and Gives birth tonight for a barn animal you pick.
+
+**Chests**
+- Open any chest from anywhere (Left Alt + C): one list of every chest and fridge, with search, your own names, arrows to the next chest, and the shipping bin.
+- Chests with no limit, fridges and Junimo chests too. Nothing is lost if you switch it off.
+- Sweep items over (Shift + drag), Wheel moves one (Shift + wheel), and Show chest names.
+- Choose what you sew: when a recipe can become several clothes, pick the one you want.
+
+**Bundles and shops**
+- Hand in from chests: fill bundles with what your chests have.
+- Buttons for Joja's projects, the movie theater and the raccoon's requests on the Progress page.
+- Profit margin: change it for the farm at any time (host only).
+- Geode price: what Clint charges to crack a geode, from free to 100g, at his counter and by mail (host only). It starts at the game's 25g. Free shopping now covers geodes sent by mail too.
+
+**Professions**
+- All professions at once: every profession your levels allow, for modded SpaceCore skills too. Switch it off and only the ones you chose are left. Switch it off before you remove G-Core.
+- Prestige: start a level 10 skill over for 10% more XP in it each time. You keep your professions and choose another at levels 5 and 10. It can be taken back; do that before you remove G-Core. The Mastery Cave stays closed until all five skills are at level 10 again.
+- With Walk of Life or Vanilla Plus Professions installed, both stay off, and the older buttons that pick or reset professions are hidden too, because those mods have their own profession trees.
+
+Thanks to l0gikel and ziva002 for the ideas!
+
+# G-Core 1.11.0 — Farmer panel, extra rings and a second trinket
+
+- The inventory now has a permanent farmer panel with a larger portrait, clothing, compact farm stats and a shortcut bar. The backpack stays the same.
+- New in F7 > Items > Extra rings. Choose two or four extra slots for a total of four or six rings. Fused rings work too.
+- New in F7 > Items > Second trinket. Wear two trinkets once you have unlocked Combat Mastery. Thanks to ziva002 for the equipment ideas!
+- Both extras start off. Locked slots stay visible. Switching off a slot returns its item to your backpack. If your bag is full, free some space or click the tinted slot with an empty hand.
+- Before removing G-Core or downgrading, unequip your extra rings and second trinket, collect any pending returns and save. Back up your save before updating.
+- Trinket companions now spread apart when their sprites overlap. A perched parrot can stay on your farmer while the other companion moves aside.
+- G-Core, calendar, board and stash shortcuts now appear only on the inventory tab. F7 still opens G-Core.
+- Machine Products now suppresses missing-ingredient warnings triggered by recipe previews. Real machine interactions still show warnings. Thanks to ziva002 and ravenlovespasta for reporting the hover popups. Please let us know if they return with your mod setup.
+
+# G-Core 1.10.2: Golden touch fix and a Fear and Hunger switch
+
+## Fixed
+- Fixed: Golden touch could double items you dropped and picked up again. Now only new items can double: crops, forage, wood, stone and ore, dug-up finds, monster loot, barrels and trash cans. Anything that was already in a bag or a chest, or placed in the world (machines, chests, fences, floors, planted seeds and saplings), never does, and neither do items another player dropped. Thanks to ziva002 for the report.
+
+## New
+- New: Fear and Hunger food tooltip (Info > Item notes, shown only with a Fear and Hunger version that supports it). Shows or hides that mod's box with what a food does for hunger, thirst and sanity. It's the same switch as in Fear and Hunger's own settings. Thanks to l0gikel for the report.
+
+## Changed
+- The item notes card now keeps clear of Fear and Hunger's food tooltip, in every Card position.
+
 # G-Core 1.10.1: separate settings per save, and works together with SDV-Radiance
 
 ## New
 - New: every save has its own G-Core settings. What you change in one save no longer changes the others. A save you already had starts with the settings you have now. New farms start with G-Core's defaults, or with a copy of your settings if you pick that (Settings > Saves).
 - New features from later updates start off in saves you already play, until you turn them on there.
 - Keys, menu look, favourites, presets and the Crafting Menu's layout stay shared. Prefer one set for all saves, like before? Turn off "Separate settings per save" in Settings.
-- New: Let Radiance lead (Info & View > Camera & view, shown only with SDV-Radiance installed, on by default). Where Radiance draws the same effect (water reflections, puddles, wind, petals and leaves in the air, sun rays, fireflies), G-Core's own stays away so nothing shows twice. Your G-Core settings are kept, and an effect you turn off in Radiance comes back from G-Core.
+- New: Let Radiance lead (View & Sound > Camera & view, shown only with SDV-Radiance installed, on by default). Where Radiance draws the same effect (water reflections, puddles, wind, petals and leaves in the air, sun rays, fireflies), G-Core's own stays away so nothing shows twice. Your G-Core settings are kept, and an effect you turn off in Radiance comes back from G-Core.
 - Wind still knocks ripe fruit off fruit trees while Radiance moves the plants.
 
 ## Fixed

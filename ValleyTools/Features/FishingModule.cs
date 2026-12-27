@@ -54,6 +54,9 @@ namespace ValleyTools.Features
         /// <summary>Ticks since the player last pressed something or moved.</summary>
         private static int idleTicks;
         private static Vector2 lastPosition;
+
+        /// <summary>The player has cast once themselves, so auto fishing may go on. Moving, pressing something or putting the rod away ends it.</summary>
+        private static bool castByPlayer;
         [ThreadStatic] private static bool rerolling;
 
         private static readonly string[] TreasureModes = { "Normal", "Every catch", "Never" };
@@ -154,6 +157,8 @@ namespace ValleyTools.Features
         {
             if (On(KeyAuto))
                 AutoFish();
+            else // switched on with the line already out: that cast counts
+                castByPlayer = Game1.player?.CurrentTool is FishingRod held && held.inUse();
             if (ticks % 30 == 0 && On(KeyAutoBait))
                 RefillRod();
             if (!On(KeyBite))
@@ -322,13 +327,21 @@ namespace ValleyTools.Features
 
             // idle tracking: walking around resets it
             if (Vector2.DistanceSquared(player.Position, lastPosition) > 1f)
+            {
                 idleTicks = 0;
+                castByPlayer = false;
+            }
             else if (idleTicks < int.MaxValue)
                 idleTicks++;
             lastPosition = player.Position;
 
             if (player.CurrentTool is not FishingRod rod || Game1.eventUp || Game1.isFestival())
+            {
+                castByPlayer = false;
                 return;
+            }
+            if (rod.isTimingCast)
+                castByPlayer = true;
 
             // treasure chest or "inventory full" fish window from our own catch
             if (Game1.activeClickableMenu is ItemGrabMenu grab && (grab.source == ItemGrabMenu.source_fishingChest || grab.context is FishingRod))
@@ -371,14 +384,14 @@ namespace ValleyTools.Features
             }
             if (rod.inUse() || player.UsingTool || rod.showingTreasure || rod.pullingOutOfWater || rod.castingChosenCountdown > 0f || !Context.IsPlayerFree || !player.CanMove)
                 return;
-            if (idleTicks < IdleSecondsBeforeCast * 60 || !FacingWater(player))
+            if (!castByPlayer || idleTicks < IdleSecondsBeforeCast * 60 || !FacingWater(player))
                 return;
             idleTicks = IdleSecondsBeforeCast * 60 - 40; // small gap between casts
 
             if (player.Stamina < 10f && !S.InfiniteEnergy)
             {
                 Set(KeyAuto, false);
-                Game1.showRedMessage("Auto fishing stopped: you're too tired.");
+                Game1.showRedMessage(Tr.T("Auto fishing stopped: you're too tired."));
                 return;
             }
             if (StopWhenFull && player.freeSpotsInInventory() <= 0)
@@ -462,11 +475,15 @@ namespace ValleyTools.Features
             var player = Game1.player;
             if (player?.CurrentTool is not FishingRod rod || Game1.activeClickableMenu != null)
                 return;
+            // a click helps along a bite or a catch; any other key, or a click while waiting for a bite, ends it
+            bool click = e.Button.IsUseToolButton();
+            if (!click || rod.isFishing && !rod.isNibbling && !rod.hit && !rod.isReeling && !rod.pullingOutOfWater && !rod.fishCaught)
+                castByPlayer = false;
             // a fish on the line (minigame, pulling out, holding it up) is never thrown away
             if (rod.hit || rod.isReeling || rod.pullingOutOfWater || rod.fishCaught || rod.showingTreasure)
                 return;
             // clicks with the tool button are the game's own "reel in", leave those alone
-            if (e.Button.IsUseToolButton())
+            if (click)
                 return;
             if (rod.isTimingCast || rod.isCasting || rod.castedButBobberStillInAir || rod.isFishing || rod.isNibbling)
             {

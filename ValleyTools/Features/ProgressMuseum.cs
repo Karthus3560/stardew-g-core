@@ -24,7 +24,7 @@ namespace ValleyTools.Features
             yield return new ActionsOption("progress.museum.donate", "Donate everything you carry",
                 new Act(() => "Donate", () => Run("museum donate", DonateAll), () => Museum != null && CountDonatable() > 0, "newArtifact"))
             {
-                DynamicLabel = () => $"Museum: {Game1.netWorldState.Value.MuseumPieces.Length}/{LibraryMuseum.totalArtifacts} donated ({CountDonatable()} in your bag)",
+                DynamicLabel = () => Tr.F($"Museum: {Game1.netWorldState.Value.MuseumPieces.Length}/{LibraryMuseum.totalArtifacts} donated ({CountDonatable()} in your bag)"),
                 Description = "Gives Gunther every artifact and mineral in your backpack that the museum still needs, placed on free shelves. Collect the rewards from him as usual. Can't be undone (pieces can be moved, not taken back).",
                 Keywords = "museum gunther donate artifact mineral collection library",
                 HostOnly = true,
@@ -39,9 +39,9 @@ namespace ValleyTools.Features
             }
 
             int line = 0;
-            foreach (string text in Wrap("Missing artifacts", missing.Artifacts))
+            foreach (string text in Wrap(Tr.T("Missing artifacts"), missing.Artifacts))
                 yield return new NoteOption($"progress.museum.missing.{line++}", text);
-            foreach (string text in Wrap("Missing minerals", missing.Minerals))
+            foreach (string text in Wrap(Tr.T("Missing minerals"), missing.Minerals))
                 yield return new NoteOption($"progress.museum.missing.{line++}", text);
         }
 
@@ -93,7 +93,7 @@ namespace ValleyTools.Features
             donatableTick = -1000;
             if (donated.Count == 0)
             {
-                Game1.showRedMessage(full ? "No free shelf spots left." : "Nothing in your bag the museum still needs.");
+                Game1.showRedMessage(full ? Tr.T("No free shelf spots left.") : Tr.T("Nothing in your bag the museum still needs."));
                 return;
             }
 
@@ -109,11 +109,11 @@ namespace ValleyTools.Features
             // same as closing the donation menu: grants flag/action rewards, item rewards wait at Gunther's counter
             int rewardsAfter = museum.getRewardsForPlayer(player).Count;
             string names = string.Join(", ", donated.Select(i => i.DisplayName));
-            Game1.addHUDMessage(new HUDMessage($"Donated {donated.Count}: {names}", HUDMessage.achievement_type));
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"Donated {donated.Count}: {names}"), HUDMessage.achievement_type));
             if (rewardsAfter > rewardsBefore)
-                Game1.addHUDMessage(new HUDMessage("New museum reward waiting at Gunther's counter.", HUDMessage.newQuest_type));
+                Game1.addHUDMessage(new HUDMessage(Tr.T("New museum reward waiting at Gunther's counter."), HUDMessage.newQuest_type));
             if (full)
-                Game1.showRedMessage("The shelves are full; some items stayed in your bag.");
+                Game1.showRedMessage(Tr.T("The shelves are full; some items stayed in your bag."));
         }
 
         /// <summary>The game's "farm did X" chat line (Game1.multiplayer isn't public).</summary>

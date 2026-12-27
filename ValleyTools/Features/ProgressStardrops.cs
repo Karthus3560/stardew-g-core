@@ -36,7 +36,7 @@ namespace ValleyTools.Features
             yield return new HeaderOption("Your stardrops");
             yield return new NoteOption("progress.stardrop.count", "")
             {
-                DynamicLabel = () => $"Found {Stardrops.Count(s => HasStardrop(s.Mail))} of {Stardrops.Length}. Max energy now {Game1.player.MaxStamina}.",
+                DynamicLabel = () => Tr.F($"Found {Stardrops.Count(s => HasStardrop(s.Mail))} of {Stardrops.Length}. Max energy now {Game1.player.MaxStamina}."),
             };
 
             foreach (var (mail, label) in Stardrops)
@@ -44,7 +44,7 @@ namespace ValleyTools.Features
                 yield return new ActionsOption("progress.stardrop." + mail, label,
                     new Act(() => HasStardrop(mail) ? "Have it" : "Grant", () => Run("stardrop", () => GrantStardrop(mail)), () => !HasStardrop(mail), "stardrop"))
                 {
-                    DynamicLabel = () => HasStardrop(mail) ? $"{label} (found)" : label,
+                    DynamicLabel = () => HasStardrop(mail) ? Tr.F($"{label} (found)") : label,
                     Description = "Marks this stardrop as found and raises your max energy by 34, like eating it. The normal source won't give it again. Can't be undone here.",
                     Keywords = "stardrop max energy stamina " + mail,
                     Icon = "item:(O)434",
@@ -64,7 +64,7 @@ namespace ValleyTools.Features
             player.Stamina = player.MaxStamina;
             if (player.MaxStamina >= 508)
                 player.mailReceived.Add("gotMaxStamina");
-            Game1.addHUDMessage(new HUDMessage($"Stardrop: max energy +{StardropStamina}", HUDMessage.stamina_type));
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"Stardrop: max energy +{StardropStamina}"), HUDMessage.stamina_type));
         }
     }
 }

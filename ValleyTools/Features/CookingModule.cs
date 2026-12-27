@@ -143,12 +143,12 @@ namespace ValleyTools.Features
             };
             yield return new ActionsOption("cooking.forgetlearned", "Undo learned here", ActionsOption.Do("Forget", ForgetLearned, "trashcan"))
             {
-                DynamicLabel = () => $"Undo learned here ({LearnedHere().Count})",
+                DynamicLabel = () => Tr.F($"Undo learned here ({LearnedHere().Count})"),
                 Description = "Forgets only the recipes this menu taught you (single rows and Learn all). Recipes you learned in the game are kept.",
                 Keywords = "forget reset recipes undo",
                 Icon = IconOr("recipebook", "scroll"),
             };
-            yield return new ChoiceOption(KeyList, "Show", ListModes, () => Math.Clamp(Val(KeyList), 0, ListModes.Length - 1), v => { Set(KeyList, v); Mod.RebuildMenu(); })
+            yield return new ChoiceOption(KeyList, "Recipes in this list", ListModes, () => Math.Clamp(Val(KeyList), 0, ListModes.Length - 1), v => { Set(KeyList, v); Mod.RebuildMenu(); })
             {
                 Description = "Which recipe list appears below.",
                 Keywords = "filter recipes list",
@@ -190,7 +190,7 @@ namespace ValleyTools.Features
                 return "";
             int cookKnown = AllRecipes(true).Keys.Count(k => Game1.player.cookingRecipes.ContainsKey(k));
             int craftKnown = AllRecipes(false).Keys.Count(k => Game1.player.craftingRecipes.ContainsKey(k));
-            return $"You know {cookKnown}/{AllRecipes(true).Count} cooking and {craftKnown}/{AllRecipes(false).Count} crafting recipes.";
+            return Tr.F($"You know {cookKnown}/{AllRecipes(true).Count} cooking and {craftKnown}/{AllRecipes(false).Count} crafting recipes.");
         }
 
         private static IEnumerable<MenuOption> RecipeRows(bool cooking)
@@ -255,9 +255,9 @@ namespace ValleyTools.Features
         {
             var parts = recipe.recipeList.Select(p => $"{p.Value} {recipe.getNameFromIndex(p.Key)}");
             string needs = string.Join(", ", parts);
-            string makes = recipe.numberProducedPerCraft > 1 ? $" Makes {recipe.numberProducedPerCraft}." : "";
+            string makes = recipe.numberProducedPerCraft > 1 ? Tr.F($" Makes {recipe.numberProducedPerCraft}.") : "";
             string how = UnlockHint(recipe.name, cooking);
-            return $"Needs: {needs}.{makes}{how}\nCheck to learn it, uncheck to forget it.";
+            return Tr.F($"Needs: {needs}.{makes}{how}\nCheck to learn it, uncheck to forget it.");
         }
 
         /// <summary>Plain hint for how the game normally teaches the recipe.</summary>
@@ -271,11 +271,11 @@ namespace ValleyTools.Features
             if (CraftingRecipe.TryParseLevelRequirement(name, raw, cooking, out int skill, out int level, logErrors: false))
             {
                 string skillName = Farmer.getSkillDisplayNameFromIndex(skill);
-                return $" Learned at {skillName} level {level}.";
+                return Tr.F($" Learned at {skillName} level {level}.");
             }
             string[] words = ArgUtility.SplitBySpace(condition);
             if (words.Length >= 3 && words[0] == "f")
-                return $" Learned from {words[1]} at {words[2]} hearts.";
+                return Tr.F($" Learned from {words[1]} at {words[2]} hearts.");
             return "";
         }
 
@@ -315,7 +315,7 @@ namespace ValleyTools.Features
                 }
             }
             SaveLearned(learned);
-            Game1.addHUDMessage(new HUDMessage(added > 0 ? $"Learned {added} {(cooking ? "cooking" : "crafting")} recipes." : "You already know them all.", HUDMessage.newQuest_type));
+            Game1.addHUDMessage(new HUDMessage(added > 0 ? Tr.F($"Learned {added} {(cooking ? "cooking" : "crafting")} recipes.") : Tr.T("You already know them all."), HUDMessage.newQuest_type));
         }
 
         private static void ForgetLearned()
@@ -332,7 +332,7 @@ namespace ValleyTools.Features
                     removed++;
             }
             SaveLearned(new HashSet<string>());
-            Game1.addHUDMessage(new HUDMessage($"Forgot {removed} recipes.", HUDMessage.error_type));
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"Forgot {removed} recipes."), HUDMessage.error_type));
             Mod.RebuildMenu();
         }
 
@@ -498,8 +498,13 @@ namespace ValleyTools.Features
                 __result = true;
         }
 
+        /// <summary>What a craft costs right now, in percent.</summary>
+        internal static int CraftPercent => CraftCosts[Math.Clamp(Val(KeyCraftCost), 0, CraftCosts.Length - 1)];
+        internal static bool CraftBatched => Val(KeyCraftBatch) > 0;
+
         private static bool Consume_Prefix(CraftingRecipe __instance)
         {
+            CraftMenuModule.NoteCheapCraft(__instance);
             if (!(On(KeyFree) || On(KeyFreeCraft)))
                 return true;
             bool free = false;

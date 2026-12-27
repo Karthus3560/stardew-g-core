@@ -560,7 +560,7 @@ namespace ValleyTools.Framework
             {
                 Game1.createItemDebris(left, player.getStandingPosition(), player.FacingDirection, player.currentLocation);
                 Game1.playSound("throwDownITem");
-                Game1.showGlobalMessage(left.Stack == stack ? "Backpack full: dropped at your feet." : "Backpack full: the rest was dropped at your feet.");
+                Game1.showGlobalMessage(left.Stack == stack ? Tr.T("Backpack full: dropped at your feet.") : Tr.T("Backpack full: the rest was dropped at your feet."));
             }
             else
                 Game1.playSound("coin");
@@ -981,12 +981,12 @@ namespace ValleyTools.Framework
             for (int i = 0; i < 4; i++)
             {
                 if (this.qualityRects[i].Contains(x, y))
-                    this.hoverText = QualityNames[i] + "\nApplies to crops, forage, fish, animal products and artisan goods.";
+                    this.hoverText = Tr.T(QualityNames[i]) + Tr.T("\nApplies to crops, forage, fish, animal products and artisan goods.");
             }
             if (this.minusRect.Contains(x, y) || this.plusRect.Contains(x, y))
-                this.hoverText = "Shift-click: change by 10";
+                this.hoverText = Tr.T("Shift-click: change by 10");
             if (this.amountBox.Contains(x, y))
-                this.hoverText = "How many to add with a left-click. Items that don't stack always come one at a time.";
+                this.hoverText = Tr.T("How many to add with a left-click. Items that don't stack always come one at a time.");
         }
 
         /************ drawing ************/
@@ -1027,7 +1027,7 @@ namespace ValleyTools.Framework
             Ui.IconAt(b, "spawner", this.header.X + 4, this.header.Y + 6, 48);
             string title = Ui.Fit("Item Spawner", this.searchRect.X - this.header.X - 220, Game1.dialogueFont);
             Utility.drawTextWithShadow(b, title, Game1.dialogueFont, new Vector2(this.header.X + 64, this.header.Y + 8), Game1.textColor);
-            string count = this.shown.Count == 1 ? "1 item" : $"{this.shown.Count} items";
+            string count = this.shown.Count == 1 ? Tr.T("1 item") : Tr.F($"{this.shown.Count} items");
             float titleWidth = Game1.dialogueFont.MeasureString(title).X;
             int countX = this.header.X + 64 + (int)titleWidth + 20;
             if (countX + Ui.Measure(count).X < this.searchRect.X - 16)
@@ -1073,7 +1073,7 @@ namespace ValleyTools.Framework
         {
             if (this.shown.Count == 0)
             {
-                string text = string.IsNullOrWhiteSpace(this.search.Text) ? "Nothing on this shelf." : $"No item matches \"{this.search.Text.Trim()}\".";
+                string text = string.IsNullOrWhiteSpace(this.search.Text) ? Tr.T("Nothing on this shelf.") : Tr.F($"No item matches \"{this.search.Text.Trim()}\".");
                 Ui.Text(b, Ui.Fit(text, this.grid.Width - 20), this.grid.X + 12, this.grid.Y + 12, Ui.Disabled);
                 return;
             }

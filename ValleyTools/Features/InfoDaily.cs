@@ -42,7 +42,7 @@ namespace ValleyTools.Features
                 >= -0.07 => ("Bad luck", new Color(170, 80, 40)),
                 _ => ("Awful luck", new Color(180, 30, 30)),
             };
-            this.luckDetail = $"Today's luck: {luck * 100:+0.0;-0.0;0}%";
+            this.luckDetail = Tr.F($"Today's luck: {luck * 100:+0.0;-0.0;0}%");
 
             string weather = Game1.weatherForTomorrow ?? "Sun";
             int season = Game1.dayOfMonth >= 28 ? (Game1.seasonIndex + 1) % 4 : Game1.seasonIndex;
@@ -78,8 +78,9 @@ namespace ValleyTools.Features
 
             // compact panel: [clover] luck word | tomorrow [icon], right-aligned under the clock box
             var font = Game1.smallFont;
-            Vector2 luckSize = font.MeasureString(this.luckWord);
-            const string tomorrow = "Tmrw";
+            string luck = Tr.T(this.luckWord);
+            Vector2 luckSize = font.MeasureString(luck);
+            string tomorrow = Tr.T("Tmrw");
             Vector2 tmrwSize = font.MeasureString(tomorrow);
             int height = 52;
             int width = 12 + 28 + 6 + (int)luckSize.X + 14 + (int)tmrwSize.X + 6 + 36 + 14;
@@ -97,7 +98,7 @@ namespace ValleyTools.Features
             int cx = x + 12;
             Ui.IconAt(b, "clover", cx, y + (height - 28) / 2, 28);
             cx += 34;
-            Utility.drawTextWithShadow(b, this.luckWord, font, new Vector2(cx, y + (height - luckSize.Y) / 2 + 2), this.luckColor);
+            Utility.drawTextWithShadow(b, luck, font, new Vector2(cx, y + (height - luckSize.Y) / 2 + 2), this.luckColor);
             cx += (int)luckSize.X + 14;
             Utility.drawTextWithShadow(b, tomorrow, font, new Vector2(cx, y + (height - tmrwSize.Y) / 2 + 2), Game1.textColor * 0.8f);
             cx += (int)tmrwSize.X + 6;
@@ -105,7 +106,7 @@ namespace ValleyTools.Features
                 b.Draw(this.weatherTexture, new Vector2(cx, y + (height - 24) / 2), this.weatherSource, Color.White, 0f, Vector2.Zero, 3f, SpriteEffects.None, 1f);
 
             if (panel.Contains(Game1.getMouseX(), Game1.getMouseY()) && Game1.activeClickableMenu == null)
-                IClickableMenu.drawHoverText(b, $"{this.luckDetail}\nTomorrow: {this.weatherWord}", font);
+                IClickableMenu.drawHoverText(b, Tr.F($"{this.luckDetail}\nTomorrow: {this.weatherWord}"), font);
         }
 
         /// <summary>True while the game shows its own pop-up right under the clock box.</summary>
@@ -139,23 +140,23 @@ namespace ValleyTools.Features
             if (today.Count == 1)
             {
                 string gifts = LovedGiftsCarried(today[0]);
-                Game1.addHUDMessage(new HUDMessage($"Today is {today[0].displayName}'s birthday!" + (gifts.Length > 0 ? $" You have: {gifts}" : "")) { noIcon = true, timeLeft = 8000f });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"Today is {today[0].displayName}'s birthday!") + (gifts.Length > 0 ? Tr.F($" You have: {gifts}") : "")) { noIcon = true, timeLeft = 8000f });
             }
             else if (today.Count > 1)
             {
-                Game1.addHUDMessage(new HUDMessage($"Birthdays today: {JoinNames(today)}!") { noIcon = true, timeLeft = 9000f });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"Birthdays today: {JoinNames(today)}!")) { noIcon = true, timeLeft = 9000f });
                 foreach (var npc in today)
                 {
                     string gifts = LovedGiftsCarried(npc);
                     if (gifts.Length > 0)
-                        Game1.addHUDMessage(new HUDMessage($"For {npc.displayName} you have: {gifts}") { noIcon = true, timeLeft = 8000f });
+                        Game1.addHUDMessage(new HUDMessage(Tr.F($"For {npc.displayName} you have: {gifts}")) { noIcon = true, timeLeft = 8000f });
                 }
             }
 
             if (tomorrow.Count == 1)
-                Game1.addHUDMessage(new HUDMessage($"Tomorrow is {tomorrow[0].displayName}'s birthday.") { noIcon = true, timeLeft = 6000f });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"Tomorrow is {tomorrow[0].displayName}'s birthday.")) { noIcon = true, timeLeft = 6000f });
             else if (tomorrow.Count > 1)
-                Game1.addHUDMessage(new HUDMessage($"Birthdays tomorrow: {JoinNames(tomorrow)}.") { noIcon = true, timeLeft = 7000f });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"Birthdays tomorrow: {JoinNames(tomorrow)}.")) { noIcon = true, timeLeft = 7000f });
         }
 
         /// <summary>"Abigail", "Abigail and Claire", "Morgan, Rosa and Michael".</summary>
@@ -178,7 +179,7 @@ namespace ValleyTools.Features
                 Game1.addHUDMessage(new HUDMessage(text) { noIcon = true, timeLeft = 7000f });
             }
             if (cart && CartToday())
-                Game1.addHUDMessage(new HUDMessage("The Traveling Cart is in Cindersap Forest today, 6am to 8pm.") { noIcon = true, timeLeft = 7000f });
+                Game1.addHUDMessage(new HUDMessage(Tr.T("The Traveling Cart is in Cindersap Forest today, 6am to 8pm.")) { noIcon = true, timeLeft = 7000f });
         }
 
         private static bool CartToday()

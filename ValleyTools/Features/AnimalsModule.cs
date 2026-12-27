@@ -155,7 +155,7 @@ namespace ValleyTools.Features
                 Do("Pet & feed", () =>
                 {
                     int n = FarmActions.CareForAnimals(pet: true);
-                    FarmActions.Notify(n > 0 ? $"Petted and fed {n} animals." : "No farm animals found.");
+                    FarmActions.Notify(n > 0 ? Tr.F($"Petted and fed {n} animals.") : Tr.T("No farm animals found."));
                 }, "give_gift"),
                 Do("Collect to bag", () => FarmActions.Notify(AnimalsHerd.CollectAll()), "coin"),
                 Do("Collect to chest", () => FarmActions.CollectAnimalProduce(quiet: false), "coin"),
@@ -164,7 +164,7 @@ namespace ValleyTools.Features
                     var all = AnimalsHerd.All();
                     foreach (var a in all)
                         AnimalsHerd.Max(a.Animal);
-                    FarmActions.Notify(all.Count > 0 ? $"{all.Count} animals at full hearts and happiness." : "No farm animals found.");
+                    FarmActions.Notify(all.Count > 0 ? Tr.F($"{all.Count} animals at full hearts and happiness.") : Tr.T("No farm animals found."));
                 }, "achievement"))
             {
                 Description = "Pet & feed: every animal is petted (if not yet today) and fed until full. Collect to bag: milk, wool and truffles still on the animals, plus eggs and other produce lying in coops, barns and the farm, go into your bag. Collect to chest: the same, into the harvest chest set on the Farm page. Max all: full hearts and happiness (Animals always happy keeps it that way).",
@@ -188,7 +188,7 @@ namespace ValleyTools.Features
             yield return new ActionsOption("farm.animals.chest", "Animal chest",
                 Do("Mark nearby chest", () => FarmActions.Notify(FarmActions.MarkNearbyAnimalChest(Game1.player)), "dwop"))
             {
-                DynamicLabel = () => "Animal chest: " + FarmActions.DescribeAnimalChest(),
+                DynamicLabel = () => Tr.T("Animal chest: ") + FarmActions.DescribeAnimalChest(),
                 Description = "Stand next to a chest and mark it: animal produce goes there, crops keep going to the harvest chest. Handy on farms with two maps, like SVE's Frontier Farm.",
                 Keywords = "chest animal produce mark separate",
                 HostOnly = true,
@@ -199,6 +199,8 @@ namespace ValleyTools.Features
                 "hourly animals collect truffles", hostOnly: true, icon: "sundial", available: () => On(AutoCollect) || PetOn);
             yield return Toggle(AutoFeed, "Auto feed", "Each morning every empty trough in your coops and barns gets hay from your silos, like filling them by hand. When the silos run out, the rest stay empty.",
                 "animals feed hay trough silo automatic", hostOnly: true, icon: "wheat");
+            if (Context.IsWorldReady)
+                yield return BabyRow();
             yield return Slider(SiloSize, "Silo capacity", 1, 10, 1, v => v == 1 ? "Normal" : $"x{v}",
                 "Each silo holds this many times more hay (240 normally).", "silo hay capacity storage", hostOnly: true, icon: "wheat", available: () => this.IsPatched(SiloSize));
 
@@ -237,7 +239,7 @@ namespace ValleyTools.Features
                     AnimalsHerd.MaxPet(pet);
                     n++;
                 }
-                FarmActions.Notify(n > 0 ? $"Max friendship with {n} pets." : "You don't have a pet yet.");
+                FarmActions.Notify(n > 0 ? Tr.F($"Max friendship with {n} pets.") : Tr.T("You don't have a pet yet."));
             }, "achievement"))
             {
                 Description = "Every pet you own goes to full friendship.",
@@ -252,6 +254,23 @@ namespace ValleyTools.Features
             }
         }
 
+        /// <summary>Pick the one animal that gives birth tonight (one time), out of those that can.</summary>
+        private static MenuOption BabyRow()
+        {
+            var able = AnimalsHerd.All().Select(a => a.Animal).Where(a => a.CanHavePregnancy() && AnimalsHerd.NoBabyReason(a) == null)
+                .OrderBy(a => a.displayName, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return new ChoiceOption("animals.baby", "Gives birth tonight", able.Select(a => a.displayName).Prepend("Nobody").ToArray(),
+                () => able.FindIndex(AnimalsHerd.IsMother) + 1,
+                v => AnimalsHerd.ChooseMother(v > 0 ? able[v - 1] : null))
+            {
+                Description = "Pick a barn animal and it gives birth tonight, one time: you name the baby as usual. The list shows grown animals that may have babies and have room at home. If another night event comes first, it's the next free night.",
+                Keywords = "birth baby pregnant barn cow goat sheep pig choose animal tonight",
+                HostOnly = true,
+                Icon = "animalbirths",
+                Available = () => able.Count > 0,
+            };
+        }
+
         private static MenuOption AnimalRow(FarmAnimal animal, GameLocation location)
         {
             string type = AnimalsHerd.TypeName(animal);
@@ -259,18 +278,18 @@ namespace ValleyTools.Features
                 new Act(() => "Pet", () =>
                 {
                     if (AnimalsHerd.Pet(animal, location))
-                        FarmActions.Notify($"Petted {animal.displayName}.");
+                        FarmActions.Notify(Tr.F($"Petted {animal.displayName}."));
                 }, () => !animal.wasPet.Value, "give_gift"),
                 new Act(() => "Collect", () => FarmActions.Notify(AnimalsHerd.Collect(animal)), () => AnimalsHerd.HasProduceToCollect(animal), "coin"),
                 Do("Max", () =>
                 {
                     AnimalsHerd.Max(animal);
-                    FarmActions.Notify($"{animal.displayName}: full hearts and happiness.");
+                    FarmActions.Notify(Tr.F($"{animal.displayName}: full hearts and happiness."));
                 }, "achievement"),
                 Do("Rename", () => AnimalsHerd.Rename(animal), "bigSelect"))
             {
                 DynamicLabel = () => animal.displayName,
-                Description = $"{type}. Collect takes milk, wool or a truffle still on the animal straight into your bag (no pail or shears needed). Eggs are laid on the floor: use Collect all.",
+                Description = Tr.F($"{type}. Collect takes milk, wool or a truffle still on the animal straight into your bag (no pail or shears needed). Eggs are laid on the floor: use Collect all."),
                 Keywords = $"animal {type} {animal.type.Value} hearts pet collect rename",
                 HostOnly = true,
                 IconSize = 64,
@@ -284,12 +303,12 @@ namespace ValleyTools.Features
                 new Act(() => "Pet", () =>
                 {
                     if (AnimalsHerd.PetPet(pet, Game1.player))
-                        FarmActions.Notify($"Petted {pet.displayName}.");
+                        FarmActions.Notify(Tr.F($"Petted {pet.displayName}."));
                 }, () => !pet.grantedFriendshipForPet.Value, "give_gift"),
                 Do("Max", () =>
                 {
                     AnimalsHerd.MaxPet(pet);
-                    FarmActions.Notify($"{pet.displayName}: full friendship.");
+                    FarmActions.Notify(Tr.F($"{pet.displayName}: full friendship."));
                 }, "achievement"))
             {
                 DynamicLabel = () => pet.displayName,

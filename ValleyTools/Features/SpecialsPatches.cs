@@ -29,6 +29,7 @@ namespace ValleyTools.Features
 
             this.TryPatch(GoldenKey, () =>
             {
+                PatchGoldenSources(harmony);
                 harmony.Patch(AccessTools.Method(typeof(Crop), nameof(Crop.harvest)),
                     prefix: H(nameof(Harvest_Prefix)), postfix: H(nameof(Harvest_Postfix)), finalizer: H(nameof(Harvest_Finalizer)));
                 harmony.Patch(AccessTools.Method(typeof(Farmer), nameof(Farmer.addItemToInventoryBool), new[] { typeof(Item), typeof(bool) }),
@@ -81,7 +82,7 @@ namespace ValleyTools.Features
         }
 
         /************ golden touch ************/
-        // Every item that reaches the inventory through a hand harvest, a forage pickup or a debris pickup rolls once.
+        // Every item that reaches the inventory through a hand harvest, a forage pickup or a fresh drop (SpecialsGolden.cs) rolls once.
         // Bonus copies are handed out on the next tick (never from inside the game's own add-item call) and are
         // marked, so a bonus that has to be dropped on the ground can't roll again.
 
@@ -131,6 +132,7 @@ namespace ValleyTools.Features
 
         private void FlushGoldenBonuses()
         {
+            making.Clear(); // always empty between ticks; this only matters if something went badly wrong
             if (golden.Count == 0 || Game1.player?.currentLocation == null)
                 return;
             var items = golden.ToList();
@@ -205,7 +207,7 @@ namespace ValleyTools.Features
         private static void Collect_Prefix(Debris __instance, Farmer farmer)
         {
             collectSnapshot.Remove(__instance);
-            if (Val(GoldenKey) <= 0 || farmer == null || !farmer.IsLocalPlayer)
+            if (Val(GoldenKey) <= 0 || farmer == null || !farmer.IsLocalPlayer || !IsFreshDrop(__instance))
                 return;
             Guard(self, GoldenKey, () =>
             {
@@ -232,7 +234,13 @@ namespace ValleyTools.Features
                 return;
             collectSnapshot.Remove(__instance);
             if (!__result)
-                return; // inventory full: the debris stays and rolls again next time
+            {
+                // the bag had room for part of the stack: that part rolls now, the rest when it's picked up
+                int taken = snapshot.Stack - (__instance.item?.Stack ?? snapshot.Stack);
+                if (taken <= 0)
+                    return;
+                snapshot.Stack = taken;
+            }
             Guard(self, GoldenKey, () =>
             {
                 if (GoldenRoll(snapshot))

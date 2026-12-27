@@ -82,9 +82,9 @@ namespace ValleyTools.Framework
 
         public bool Enabled => (!this.HostOnly || Ui.IsHost) && (this.Available?.Invoke() ?? true) && (this.ParentOn?.Invoke() ?? true);
 
-        public string DisabledReason => this.HostOnly && !Ui.IsHost ? "host only"
+        public string DisabledReason => this.HostOnly && !Ui.IsHost ? Tr.T("host only")
             : this.ParentOn != null && !this.ParentOn() ? Tr.T(this.ParentOffReason)
-            : "unavailable";
+            : Tr.T("unavailable");
 
         public bool Matches(string query)
             => this.DisplayLabel.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -255,7 +255,7 @@ namespace ValleyTools.Framework
                 Almanac.CheckBox(b, box, this.get(), enabled, this.Bounds.Contains(mouse));
             else
                 Ui.Sprite(b, this.get() ? Ui.CheckOn : Ui.CheckOff, box.X, box.Y, 4f, enabled ? Color.White : Color.Gray * 0.6f);
-            string state = this.get() ? "On" : "Off";
+            string state = this.get() ? Tr.T("On") : Tr.T("Off");
             string? key = HotkeyLabel?.Invoke(this.Id);
             if (key != null)
                 state += $"   [{key}]";
@@ -265,6 +265,9 @@ namespace ValleyTools.Framework
 
         /// <summary>Returns the hotkey bound to a toggle id, if any.</summary>
         public static Func<string, string?>? HotkeyLabel { get; set; }
+
+        /// <summary>For a switch that lets you open something: its hotkey opens it (switching it on first) instead of flipping the switch.</summary>
+        public Action? HotkeyOpens { get; init; }
 
         public void Toggle()
         {
@@ -588,6 +591,17 @@ namespace ValleyTools.Framework
         private string last;
 
         public string Placeholder { get; init; } = "Type here";
+        /// <summary>For longer text than a name: the box then scrolls along with what's typed.</summary>
+        public int MaxLength
+        {
+            init
+            {
+                string text = this.last;
+                this.box.textLimit = value;
+                this.box.limitWidth = false;
+                this.box.Text = text;
+            }
+        }
 
         public TextInputOption(string id, string label, string initial, Action<string> changed, Action<string>? submit = null, Action? next = null) : base(id, label)
         {

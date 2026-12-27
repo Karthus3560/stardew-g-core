@@ -112,8 +112,8 @@ namespace ValleyTools.Features
                 return;
 
             int mine = Math.Clamp(Val(KeyAutoMine), 0, 5);
-            if (mine > 0 && ticks % 8 == 0 && InDungeon(location))
-                AutoMine(location, player, mine);
+            if (mine > 0 && ticks % 8 == 0 && InDungeon(location) && AutoWork.MineAllowed && !AutoWork.MineExtras(location, player, mine) && !AutoMine(location, player, mine))
+                AutoWork.MineDirt(location, player, mine);
 
             int aura = Math.Clamp(Val(KeyAura), 0, 5);
             if (aura > 0 && ticks % 30 == 0)
@@ -178,7 +178,7 @@ namespace ValleyTools.Features
                 return;
             if (!Ui.IsHost)
             {
-                Game1.showRedMessage("Only the host can unlock elevator floors.");
+                Game1.showRedMessage(Tr.T("Only the host can unlock elevator floors."));
                 return;
             }
             // never lower progress; skull cavern depths (above 120) are kept as they are
@@ -186,7 +186,7 @@ namespace ValleyTools.Features
                 state.LowestMineLevel = 120;
             if (Game1.player.deepestMineLevel < 120)
                 Game1.player.deepestMineLevel = 120;
-            Game1.addHUDMessage(new HUDMessage("The mine elevator now stops at every floor down to 120.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.T("The mine elevator now stops at every floor down to 120.")) { noIcon = true });
         }
 
         /************ peaceful mines ************/
@@ -218,13 +218,14 @@ namespace ValleyTools.Features
 
         /************ auto-mine ************/
 
-        private static void AutoMine(GameLocation location, Farmer player, int radius)
+        /// <summary>Break the nearest rock. False when there is none (or no pickaxe).</summary>
+        private static bool AutoMine(GameLocation location, Farmer player, int radius)
         {
             if (player.Stamina <= 10f)
-                return; // don't mine the player into exhaustion
+                return true; // don't mine the player into exhaustion
             var pickaxe = player.CurrentTool as Pickaxe ?? player.Items.OfType<Pickaxe>().FirstOrDefault();
             if (pickaxe == null)
-                return;
+                return false;
 
             Vector2 here = player.Tile;
             Vector2? best = null;
@@ -241,12 +242,13 @@ namespace ValleyTools.Features
                 }
             }
             if (best == null)
-                return;
+                return false;
 
             // the game's own pickaxe hit: drops, XP, ladders and the stone-break stats all happen as usual
             var t = best.Value;
             // one rock at a time, also with Chain break on
             Patches.WhileChaining(() => pickaxe.DoFunction(location, (int)t.X * 64, (int)t.Y * 64, 1, player));
+            return true;
         }
 
         /************ attack aura ************/
@@ -400,14 +402,16 @@ namespace ValleyTools.Features
             yield return Toggle(KeyPeaceful, "Peaceful mines",
                 "No monsters in the Mines, Skull Cavern and Volcano. Floors that open only when every monster is dead keep theirs, and monsters you spawn from the Monsters page stay.",
                 "peaceful no monsters safe calm remove", hostOnly: true, icon: "peacefulmines");
-            yield return Slider(KeyAutoMine, "Auto-mine", 0, 5, 0, v => v == 0 ? "Off" : $"{v} tile radius",
+            yield return Slider(KeyAutoMine, "Auto-mine", 0, 5, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tile radius"),
                 "In the Mines, Skull Cavern and Volcano, rocks and nodes near you break as if you hit them with your pickaxe (drops, XP and ladders as usual). Needs a pickaxe in your bag; stops when you're low on energy.",
                 "auto mine break rocks stone ore pickaxe radius", icon: "pickaxe");
+            foreach (var row in AutoWork.MineRows())
+                yield return row;
 
             yield return Slider(KeyLifeSteal, "Life steal", 0, 50, 0, v => v == 0 ? "Off" : $"{v}%",
                 "Damage you deal to monsters heals you by this share.", "vampire heal leech drain health",
                 icon: "item:(O)522", available: () => this.IsPatched(LifeStealPatch));
-            yield return Slider(KeyAura, "Attack aura", 0, 5, 0, v => v == 0 ? "Off" : $"{v} tile radius",
+            yield return Slider(KeyAura, "Attack aura", 0, 5, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"{v} tile radius"),
                 "Twice a second, monsters this close take a hit with your weapon's damage (or a fair punch with no weapon). Kills give loot and XP.",
                 "aura auto attack damage nearby", icon: "attackaura");
             yield return new ChoiceOption(KeyHpBars, "Monster health bars", HpBarModes, () => Math.Clamp(Val(KeyHpBars), 0, 2), v => Set(KeyHpBars, v))

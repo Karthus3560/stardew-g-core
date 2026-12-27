@@ -71,7 +71,7 @@ namespace ValleyTools.Features
             return new ActionsOption("progress.island." + name, label,
                 new Act(() => IsDone() ? "Unlocked" : "Unlock", () => Run("island upgrade", () => Unlock(name, mail, perches)), () => canUnlock && !IsDone(), "secret1"))
             {
-                DynamicLabel = () => IsDone() ? $"{label} (unlocked)" : label,
+                DynamicLabel = () => IsDone() ? Tr.F($"{label} (unlocked)") : label,
                 Description = "Finishes this parrot upgrade as if you had paid the walnuts.",
                 Keywords = "ginger island parrot upgrade walnut unlock " + name,
                 HostOnly = true,

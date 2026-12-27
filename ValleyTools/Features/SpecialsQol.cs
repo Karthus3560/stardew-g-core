@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
+using Netcode;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -12,6 +13,7 @@ using StardewValley.GameData.LocationContexts;
 using StardewValley.GameData.Locations;
 using StardewValley.Locations;
 using StardewValley.Menus;
+using StardewValley.Network;
 using StardewValley.TerrainFeatures;
 using StardewValley.Tools;
 using ValleyTools.Framework;
@@ -75,8 +77,13 @@ namespace ValleyTools.Features
                 AccessTools.Method(typeof(GameLocation), nameof(GameLocation.spawnWeedsAndStones)), prefix: Q(nameof(SpawnWeeds_Prefix))));
             this.TryPatch(QNoSeeds, () => harmony.Patch(
                 AccessTools.Method(typeof(GameLocation), nameof(GameLocation.DayUpdate)), prefix: Q(nameof(LocationDay_Prefix)), postfix: Q(nameof(LocationDay_Postfix))));
-            this.TryPatch(QSoil, () => harmony.Patch(
-                AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetDirtDecayChance)), postfix: Q(nameof(DirtDecay_Postfix))));
+            this.TryPatch(QSoil, () =>
+            {
+                harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.GetDirtDecayChance)), postfix: Q(nameof(DirtDecay_Postfix)));
+                harmony.Patch(AccessTools.DeclaredMethod(typeof(IslandWest), nameof(IslandWest.GetDirtDecayChance)), postfix: Q(nameof(DirtDecay_Postfix)));
+            });
+            this.TryPatch(QSoil + ".season", () => harmony.Patch(
+                AccessTools.Method(typeof(GameLocation), nameof(GameLocation.HandleGrassGrowth)), transpiler: Q(nameof(NewMonth_Transpiler))));
             this.TryPatch(QSprinkler, () =>
             {
                 harmony.Patch(AccessTools.Method(typeof(SObject), nameof(SObject.ApplySprinkler)), prefix: Q(nameof(ApplySprinkler_Prefix)));
@@ -188,11 +195,27 @@ namespace ValleyTools.Features
                     __instance.terrainFeatures.Remove(pair.Key);
         }
 
-        private static void DirtDecay_Postfix(ref double __result)
+        private static void DirtDecay_Postfix(GameLocation __instance, Vector2 tile, ref double __result)
         {
-            if (On(QSoil))
+            // wild onions and ginger grow in a patch of soil of their own: that still goes away
+            if (On(QSoil) && !(__instance.terrainFeatures.TryGetValue(tile, out var feature) && feature is HoeDirt { crop: { } crop } && crop.forageCrop.Value))
                 __result = 0;
         }
+
+        /// <summary>On the first day of a season the game also clears most of the farm's empty soil, apart from the nightly decay.</summary>
+        private static IEnumerable<CodeInstruction> NewMonth_Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var clear = code.Where(i => i.operand is System.Reflection.MethodInfo { Name: "RemoveWhere" }).ToList();
+            if (clear.Count != 1)
+                throw new InvalidOperationException($"expected one place that clears soil, found {clear.Count}");
+            clear[0].opcode = System.Reflection.Emit.OpCodes.Call;
+            clear[0].operand = AccessTools.Method(typeof(SpecialsModule), nameof(ClearEmptySoil));
+            return code;
+        }
+
+        private static int ClearEmptySoil(NetVector2Dictionary<TerrainFeature, NetRef<TerrainFeature>> features, Func<KeyValuePair<Vector2, TerrainFeature>, bool> match)
+            => On(QSoil) ? 0 : features.RemoveWhere(match);
 
         private static bool ApplySprinkler_Prefix(SObject __instance, Vector2 tile)
         {
@@ -351,6 +374,18 @@ namespace ValleyTools.Features
                 float rx = (x - bestRect.X) / (float)Math.Max(1, bestRect.Width);
                 float ry = (y - bestRect.Y) / (float)Math.Max(1, bestRect.Height);
                 Point aim = new(tiles.X + (int)(rx * tiles.Width), tiles.Y + (int)(ry * tiles.Height));
+                if (location != Game1.currentLocation)
+                {
+                    // the game only puts a repaired bridge or a new path on the map when you walk in
+                    try
+                    {
+                        location.MakeMapModifications();
+                    }
+                    catch (Exception ex)
+                    {
+                        Monitor.LogOnce($"Map click teleport: couldn't bring {target} up to date first: {ex.Message}", LogLevel.Trace);
+                    }
+                }
                 Point tile = OpenTileNear(location, aim);
                 Game1.exitActiveMenu();
                 Game1.playSound("wand");
@@ -364,23 +399,137 @@ namespace ValleyTools.Features
             }
         }
 
+        /// <summary>The free tile nearest to where you clicked from which you can walk out of the place again.</summary>
         private static Point OpenTileNear(GameLocation location, Point aim)
         {
-            for (int r = 0; r <= 14; r++)
+            var walkable = TilesWithWayOut(location);
+            Point? best = null;
+            long bestFar = long.MaxValue;
+            foreach (bool strict in new[] { true, false })
             {
-                for (int dx = -r; dx <= r; dx++)
+                foreach (var tile in walkable)
                 {
-                    for (int dy = -r; dy <= r; dy++)
-                    {
-                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r)
-                            continue;
-                        var tile = new Vector2(aim.X + dx, aim.Y + dy);
-                        if (location.isTileOnMap(tile) && location.CanSpawnCharacterHere(tile))
-                            return new Point((int)tile.X, (int)tile.Y);
-                    }
+                    long dx = tile.X - aim.X, dy = tile.Y - aim.Y, far = dx * dx + dy * dy;
+                    if (far >= bestFar || IsTrigger(location, tile) || strict && !location.CanSpawnCharacterHere(new Vector2(tile.X, tile.Y)))
+                        continue;
+                    best = tile;
+                    bestFar = far;
                 }
+                if (best != null)
+                    return best.Value;
             }
             return aim;
+        }
+
+        /// <summary>Standing here would send you somewhere else or start something at once.</summary>
+        private static bool IsTrigger(GameLocation location, Point tile)
+            => location.warps.Any(w => w.X == tile.X && w.Y == tile.Y) || location.doesTileHaveProperty(tile.X, tile.Y, "TouchAction", "Back") != null;
+
+        /// <summary>Every tile connected on foot to a way out of the place.</summary>
+        private static HashSet<Point> TilesWithWayOut(GameLocation location)
+        {
+            // first the exits that lead on, then any exit (the desert only has a shop and a cave), then the spot where you normally arrive
+            var found = Connected(location, ExitTiles(location, leadOn: true));
+            if (found.Count == 0)
+                found = Connected(location, ExitTiles(location, leadOn: false));
+            if (found.Count == 0)
+                found = Connected(location, ArrivalTiles(location));
+            if (found.Count == 0)
+            {
+                // no way out that we know of: at least the largest open part, not a gap between walls
+                var seen = new HashSet<Point>();
+                var layer = location.Map.Layers[0];
+                for (int x = 0; x < layer.LayerWidth; x++)
+                    for (int y = 0; y < layer.LayerHeight; y++)
+                        if (!seen.Contains(new Point(x, y)) && Connected(location, new[] { new Point(x, y) }) is { Count: > 0 } part)
+                        {
+                            seen.UnionWith(part);
+                            if (part.Count > found.Count)
+                                found = part;
+                        }
+            }
+            return found;
+        }
+
+        private static HashSet<Point> Connected(GameLocation location, IEnumerable<Point> starts)
+        {
+            var seen = new HashSet<Point>();
+            var next = new Queue<Point>();
+            void Visit(Point tile)
+            {
+                if (!seen.Contains(tile) && CanWalk(location, tile))
+                {
+                    seen.Add(tile);
+                    next.Enqueue(tile);
+                }
+            }
+            foreach (var start in starts)
+                Visit(start);
+            while (next.TryDequeue(out var at))
+                foreach (var side in Sides)
+                    Visit(at + side);
+            return seen;
+        }
+
+        private static readonly Point[] Sides = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
+        /// <summary>People and animals move on and gates open, so those don't count as in the way.</summary>
+        private static bool CanWalk(GameLocation location, Point at)
+        {
+            var tile = new Vector2(at.X, at.Y);
+            if (!location.isTileOnMap(tile) || !location.isTilePassable(tile) || location.doesTileHaveProperty(at.X, at.Y, "TemporaryBarrier", "Back") != null)
+                return false;
+            if (location.objects.TryGetValue(tile, out var obj) && obj is Fence fence && fence.isGate.Value)
+                return true;
+            return !location.IsTileOccupiedBy(tile, CollisionMask.All & ~(CollisionMask.Characters | CollisionMask.Farmers), CollisionMask.All);
+        }
+
+        private static IEnumerable<Point> ExitTiles(GameLocation location, bool leadOn)
+        {
+            foreach (var warp in location.warps)
+            {
+                if (warp.npcOnly.Value || leadOn && !LeadsOn(location, warp.TargetName))
+                    continue;
+                var at = new Point(warp.X, warp.Y);
+                yield return at;
+                if (!CanWalk(location, at)) // most lie just outside the map
+                    foreach (var side in Sides)
+                        yield return at + side;
+            }
+            foreach (var (door, target) in location.doors.Pairs)
+                if (!leadOn || LeadsOn(location, target))
+                    yield return new Point(door.X, door.Y + 1);
+            if (leadOn)
+                yield break;
+            // tiles that take you elsewhere when you step on them
+            var layer = location.Map.Layers[0];
+            for (int x = 0; x < layer.LayerWidth; x++)
+                for (int y = 0; y < layer.LayerHeight; y++)
+                    if (location.doesTileHaveProperty(x, y, "TouchAction", "Back")?.Contains("Warp") == true)
+                        yield return new Point(x, y);
+        }
+
+        /// <summary>Whether you can get on from that place without coming back here: a shop or a cave with one door isn't a way out.</summary>
+        private static bool LeadsOn(GameLocation from, string? name)
+        {
+            if (string.IsNullOrEmpty(name) || name.StartsWith("UndergroundMine", StringComparison.Ordinal) || name.StartsWith("VolcanoDungeon", StringComparison.Ordinal)
+                || Game1.getLocationFromName(name) is not { } to)
+                return false;
+            return to.warps.Any(w => !w.npcOnly.Value && w.TargetName != from.Name && w.TargetName != to.Name)
+                || to.doors.Values.Any(d => d != from.Name && d != to.Name);
+        }
+
+        /// <summary>Where you'd stand after coming in the usual way.</summary>
+        private static IEnumerable<Point> ArrivalTiles(GameLocation location)
+        {
+            int x = -1, y = -1;
+            Utility.getDefaultWarpLocation(location.Name, ref x, ref y);
+            if (x >= 0 && y >= 0)
+                yield return new Point(x, y);
+            foreach (var other in Game1.locations)
+                foreach (var warp in other.warps)
+                    if (warp.TargetName == location.Name)
+                        yield return new Point(warp.TargetX, warp.TargetY);
         }
 
 

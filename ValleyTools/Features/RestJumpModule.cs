@@ -263,7 +263,7 @@ namespace ValleyTools.Features
 
         public override IEnumerable<MenuOption> Build()
         {
-            yield return Slider(RestKey, "Rest while sitting", 0, 20, 0, v => v == 0 ? "Off" : $"{v}% per 10 s",
+            yield return Slider(RestKey, "Rest while sitting", 0, 20, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"{v}% per 10 s"),
                 "Sitting on a chair, bench or log slowly brings back energy and health: this much of the maximum every 10 seconds.",
                 "sit chair bench rest regen energy health stamina recover", icon: "energy");
             yield return new ToggleOption(RestSanityKey, "Resting restores sanity", () => On(RestSanityKey), v => Set(RestSanityKey, v))
@@ -274,7 +274,7 @@ namespace ValleyTools.Features
                 Available = () => FearAndHungerInstalled && Val(RestKey) > 0,
             };
 
-            yield return Slider(JumpKey, "Jump", 0, 8, 0, v => v == 0 ? "Off" : $"distance {v}",
+            yield return Slider(JumpKey, "Jump", 0, 8, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"distance {v}"),
                 "Press the jump key to leap. Hold a direction to steer in the air and clear fences, rivers, rocks and bushes: higher numbers carry you further. If you come down on something solid or in water, you slide to the nearest free spot. Change the key in Settings.",
                 "jump hop leap fence river over obstacle", icon: "jump");
             yield return Slider(JumpHeightKey, "Jump height", 1, 10, 4, v => v == 4 ? "Normal" : v < 4 ? "Low" : v >= 8 ? "Very high" : "High",

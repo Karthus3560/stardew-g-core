@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,14 +32,14 @@ namespace ValleyTools.Features
                     if (n == -1)
                         return $"{this.Stack:N0}g";
                     string category = SObject.GetCategoryDisplayName(n);
-                    return $"any {(string.IsNullOrEmpty(category) ? "item" : category)}" + (this.Stack > 1 ? $" x{this.Stack}" : "");
+                    return Tr.F($"any {(string.IsNullOrEmpty(category) ? "item" : category)}") + (this.Stack > 1 ? $" x{this.Stack}" : "");
                 }
                 string name = ItemRegistry.GetDataOrErrorItem(this.Id).DisplayName;
                 string quality = this.Quality switch
                 {
-                    1 => "silver ",
-                    2 => "gold ",
-                    >= 3 => "iridium ",
+                    1 => Tr.T("silver "),
+                    2 => Tr.T("gold "),
+                    >= 3 => Tr.T("iridium "),
                     _ => "",
                 };
                 return quality + name + (this.Stack > 1 ? $" x{this.Stack}" : "");
@@ -79,7 +80,7 @@ namespace ValleyTools.Features
                 var missing = this.Ingredients.Where(i => !i.Done).Select(i => i.Text).ToList();
                 int need = this.Slots - this.DoneCount;
                 string list = string.Join(", ", missing);
-                return need < missing.Count ? $"Needs {need} more of: {list}." : $"Missing: {list}.";
+                return need < missing.Count ? Tr.F($"Needs {need} more of: {list}.") : Tr.F($"Missing: {list}.");
             }
         }
 

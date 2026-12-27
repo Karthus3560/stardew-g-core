@@ -58,6 +58,7 @@ namespace ValleyTools.Features
                 "fish list hud overlay location caught collection", icon: "fishfinder");
             yield return Slider(KeyFinderSize, "Fish finder size", 1, 4, 2, v => v switch { 1 => "Small", 2 => "Normal", 3 => "Large", _ => "Huge" },
                 "Size of the fish finder icons.", "fish finder scale bigger smaller", icon: "zoomout", available: () => On(KeyFinder));
+            yield return FinderOddsRow();
             yield return new ToggleOption(KeyFinderRod, "Only with a fishing rod", () => Val(KeyFinderRod, 1) != 0, v => Set(KeyFinderRod, v))
             {
                 Description = "Show the fish finder only while you're holding a fishing rod. Off shows it whenever there's water.",
@@ -99,6 +100,7 @@ namespace ValleyTools.Features
             }
             if (!finderHasWater)
                 return;
+            CountOdds(Game1.currentLocation, (uint)Game1.ticks);
             DrawFinder(b);
         }
 
@@ -258,7 +260,7 @@ namespace ValleyTools.Features
             var font = Game1.smallFont;
 
             int caughtCount = finderList.Count(f => f.Caught);
-            string title = finderList.Count == 0 ? "No fish now" : $"Fish {caughtCount}/{finderList.Count}";
+            string title = finderList.Count == 0 ? Tr.T("No fish now") : Tr.F($"Fish {caughtCount}/{finderList.Count}");
             int titleH = (int)font.MeasureString("Ay").Y;
 
             int x0 = 16;
@@ -266,7 +268,9 @@ namespace ValleyTools.Features
             // stay well clear of the bottom of the screen (toolbar, chat, HUD messages) and of the middle of the screen
             int maxBodyH = Math.Max(24, (int)(Game1.uiViewport.Height * 0.55f) - titleH - pad * 2);
             int maxBodyW = Math.Max(160, (int)(Game1.uiViewport.Width * 0.4f));
-            const int nameWidth = FinderNameWidth;
+            bool withOdds = FinderOdds && odds.Count > 0;
+            const int oddsWidth = 62;
+            int nameWidth = FinderNameWidth + (withOdds ? oddsWidth : 0);
 
             // big lists (modded locations can have dozens of fish): shrink the slots, then cap and show "+N more"
             int count = finderList.Count;
@@ -318,10 +322,14 @@ namespace ValleyTools.Features
                 int inset = slot / 8;
                 b.Draw(fish.Data.GetTexture(), new Rectangle(box.X + inset, box.Y + inset, slot - inset * 2, slot - inset * 2), fish.Data.GetSourceRect(), Color.White);
 
+                string? chance = withOdds ? OddsText(fish.QualifiedId) : null;
+                if (names && chance != null)
+                    Utility.drawTextWithShadow(b, chance, font, new Vector2(box.Right + 8, box.Y + (slot - titleH) / 2 + 2), chance == "0%" ? Game1.textColor * 0.45f : Game1.textColor);
+                int nameX = box.Right + 8 + (withOdds ? oddsWidth : 0);
                 if (names)
                 {
                     string name = fish.ShortName;
-                    Utility.drawTextWithShadow(b, name, font, new Vector2(box.Right + 8, box.Y + (slot - titleH) / 2 + 2),
+                    Utility.drawTextWithShadow(b, name, font, new Vector2(nameX, box.Y + (slot - titleH) / 2 + 2),
                         fish.Caught ? new Color(40, 110, 30) : new Color(160, 40, 30));
                 }
 
@@ -340,13 +348,13 @@ namespace ValleyTools.Features
                 Utility.drawTextWithShadow(b, more, font, new Vector2(box.Center.X - size.X / 2, box.Center.Y - size.Y / 2 + 2), Game1.textColor, slot < 40 ? 0.7f : 1f);
                 if (box.Contains(mx, my) && Game1.activeClickableMenu == null)
                 {
-                    IClickableMenu.drawHoverText(b, $"{hidden} more fish here. The ones you haven't caught are listed first.", font);
+                    IClickableMenu.drawHoverText(b, Tr.F($"{hidden} more fish here. The ones you haven't caught are listed first."), font);
                     return;
                 }
             }
 
             if (hovered != null && Game1.activeClickableMenu == null)
-                IClickableMenu.drawHoverText(b, hovered.Caught ? "Caught before" : "Not caught yet", font, boldTitleText: hovered.Data.DisplayName);
+                IClickableMenu.drawHoverText(b, FinderTip(hovered), font, boldTitleText: hovered.Data.DisplayName);
         }
     }
 }

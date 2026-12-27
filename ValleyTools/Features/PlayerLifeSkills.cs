@@ -59,6 +59,8 @@ namespace ValleyTools.Features
         private static IEnumerable<MenuOption> BuildProfessions()
         {
             yield return new HeaderOption("Professions");
+            if (TreeMod != null)
+                yield break; // that mod's own rules decide; BuildPrestige adds the note
             yield return new NoteOption("player.prof.note", "Pick at level 5 and 10. Switching or resetting works like the Statue of Uncertainty, for free.");
             for (int s = 0; s < PlayerFeatures.SkillNames.Length; s++)
             {
@@ -66,26 +68,26 @@ namespace ValleyTools.Features
                 string name = PlayerFeatures.SkillNames[skill];
                 string icon = SkillIcons[skill];
 
-                yield return new ActionsOption($"player.prof.{skill}.5", $"{name} Lv 5",
+                yield return new ActionsOption($"player.prof.{skill}.5", Tr.F($"{name} Lv 5"),
                     new ActionsOption.Act(() => ProfName(Lv5(skill, 0)), () => ChooseLv5(skill, 0), () => CanLv5(skill, 0)),
                     new ActionsOption.Act(() => ProfName(Lv5(skill, 1)), () => ChooseLv5(skill, 1), () => CanLv5(skill, 1)),
                     new ActionsOption.Act(() => "Reset", () => ResetSkill(skill), () => Enumerable.Range(skill * 6, 6).Any(Has), "dog_bark"))
                 {
                     Icon = icon,
-                    DynamicLabel = () => $"{name} Lv 5: {(Branch(skill) < 0 ? "none" : ProfName(Lv5(skill, Branch(skill))))}",
-                    Description = $"Needs {name} level 5. {ProfText(Lv5(skill, 0))} {ProfText(Lv5(skill, 1))} Switching also drops the level-10 pick that came from it. Reset removes all {name} professions; the game asks you to choose again tonight.",
+                    DynamicLabel = () => Tr.F($"{name} Lv 5: {(Branch(skill) < 0 ? "none" : ProfName(Lv5(skill, Branch(skill))))}"),
+                    Description = Tr.F($"Needs {name} level 5. {ProfText(Lv5(skill, 0))} {ProfText(Lv5(skill, 1))} Switching also drops the level-10 pick that came from it. Reset removes all {name} professions; the game asks you to choose again tonight."),
                     Keywords = "profession skill reset respec " + name,
                 };
 
-                yield return new ActionsOption($"player.prof.{skill}.10", $"{name} Lv 10",
+                yield return new ActionsOption($"player.prof.{skill}.10", Tr.F($"{name} Lv 10"),
                     new ActionsOption.Act(() => Lv10Name(skill, 0), () => ChooseLv10(skill, 0), () => CanLv10(skill, 0)),
                     new ActionsOption.Act(() => Lv10Name(skill, 1), () => ChooseLv10(skill, 1), () => CanLv10(skill, 1)))
                 {
                     Icon = icon,
-                    DynamicLabel = () => $"{name} Lv 10: {Lv10Current(skill)}",
-                    Description = $"Needs {name} level 10 and a level-5 pick. "
-                        + $"After {ProfName(Lv5(skill, 0))}: {ProfText(Lv10(skill, 0, 0))} {ProfText(Lv10(skill, 0, 1))} "
-                        + $"After {ProfName(Lv5(skill, 1))}: {ProfText(Lv10(skill, 1, 0))} {ProfText(Lv10(skill, 1, 1))}",
+                    DynamicLabel = () => Tr.F($"{name} Lv 10: {Lv10Current(skill)}"),
+                    Description = Tr.F($"Needs {name} level 10 and a level-5 pick. ")
+                        + Tr.F($"After {ProfName(Lv5(skill, 0))}: {ProfText(Lv10(skill, 0, 0))} {ProfText(Lv10(skill, 0, 1))} ")
+                        + Tr.F($"After {ProfName(Lv5(skill, 1))}: {ProfText(Lv10(skill, 1, 0))} {ProfText(Lv10(skill, 1, 1))}"),
                     Keywords = "profession skill " + name,
                 };
             }
@@ -138,6 +140,7 @@ namespace ValleyTools.Features
         private static void AddProfession(int profession)
         {
             var p = Game1.player;
+            Claim(profession);
             if (p.professions.Contains(profession))
                 return;
             p.professions.Add(profession);
@@ -147,7 +150,7 @@ namespace ValleyTools.Features
                 p.maxHealth += 25;
             p.health = p.maxHealth;
             p.stamina = p.MaxStamina;
-            Game1.addHUDMessage(new HUDMessage($"Profession: {ProfName(profession)}") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"Profession: {ProfName(profession)}")) { noIcon = true });
         }
 
         /// <summary>Like the Statue of Uncertainty: remove all of the skill's professions (and their perks), then queue the choices for tonight.</summary>
@@ -156,7 +159,7 @@ namespace ValleyTools.Features
             for (int id = skill * 6; id < skill * 6 + 6; id++)
                 GameLocation.RemoveProfession(id);
             LevelUpMenu.AddMissedProfessionChoices(Game1.player);
-            Game1.addHUDMessage(new HUDMessage($"{PlayerFeatures.SkillNames[skill]} professions reset. Choose again when you sleep.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"{PlayerFeatures.SkillNames[skill]} professions reset. Choose again when you sleep.")) { noIcon = true });
         }
 
         /************ masteries ************/
@@ -208,7 +211,7 @@ namespace ValleyTools.Features
                 ActionsOption.Do("+1 level", AddMasteryLevel, "discoverMineral"))
             {
                 Icon = "crown",
-                DynamicLabel = () => $"Mastery Lv {MasteryLevel}/5 ({Math.Max(0, MasteryLevel - MasterySpent)} to spend, {MasteryExp:N0} xp)",
+                DynamicLabel = () => Tr.F($"Mastery Lv {MasteryLevel}/5 ({Math.Max(0, MasteryLevel - MasterySpent)} to spend, {MasteryExp:N0} xp)"),
                 Description = "Mastery XP comes from skill XP once a skill is maxed; each mastery level is one point to spend on a perk. This adds the XP for the next level (max 5).",
                 Keywords = "mastery xp points level",
             };
@@ -216,11 +219,11 @@ namespace ValleyTools.Features
             {
                 int skill = s;
                 string name = PlayerFeatures.SkillNames[skill];
-                yield return new ActionsOption($"player.mastery.{skill}", $"{name} mastery",
+                yield return new ActionsOption($"player.mastery.{skill}", Tr.F($"{name} mastery"),
                     new ActionsOption.Act(() => HasMastery(skill) ? "Unlocked" : "Unlock", () => UnlockMastery(skill), () => !HasMastery(skill), "newArtifact"))
                 {
                     Icon = MasteryIcons[skill],
-                    Description = $"{MasteryPerk(skill)} Gives the {MasteryGifts[skill]}. Uses a mastery point; if you have none, adds the mastery XP for one. Can't be undone.",
+                    Description = Tr.F($"{MasteryPerk(skill)} Gives the {MasteryGifts[skill]}. Uses a mastery point; if you have none, adds the mastery XP for one. Can't be undone."),
                     Keywords = "mastery perk pedestal " + name,
                 };
             }
@@ -274,7 +277,7 @@ namespace ValleyTools.Features
                 if (MasteryTrackerMenu.hasCompletedAllMasteryPlaques())
                     MasteryTrackerMenu.addSpiritCandles();
             }
-            Game1.addHUDMessage(new HUDMessage($"{PlayerFeatures.SkillNames[skill]} mastery unlocked.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"{PlayerFeatures.SkillNames[skill]} mastery unlocked.")) { noIcon = true });
         }
     }
 }

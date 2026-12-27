@@ -30,10 +30,14 @@ namespace ValleyTools.Features
         private static bool MarkSeed => Val(KeyMarkSeed, 1) != 0;
         private static bool MarkMuseum => Val(KeyMarkMuseum, 1) != 0;
         private static bool MarkShip => Val(KeyMarkShip, 1) != 0;
-        private static bool AnyMarkOn => HoverOn && (MarkPrice || MarkSeed || MarkMuseum || MarkShip || On(KeyBundles) || MarkArtisan);
+        private static bool AnyMarkOn => HoverOn && (MarkPrice || MarkSeed || MarkMuseum || MarkShip || On(KeyBundles) || MarkArtisan || On2(KeyBundleItems));
 
         /// <summary>A card line; <paramref name="ItemIcon"/> draws that item's own sprite in place of the icon (a machine).</summary>
-        private sealed record CardLine(string Icon, string Text, Color Color, string? ItemIcon = null);
+        private sealed record CardLine(string Icon, string Text, Color Color, string? ItemIcon = null)
+        {
+            /// <summary>Several small pictures with a text each, in place of the one icon and text.</summary>
+            public List<(string ItemId, string Text)>? Cells { get; init; }
+        }
 
         /// <summary>Lines per item (id, quality, stack, where), so the work runs once per hovered item.</summary>
         private readonly Dictionary<string, List<CardLine>> cardCache = new();
@@ -50,6 +54,7 @@ namespace ValleyTools.Features
         {
             GameMenu game => ((game.GetCurrentPage() as InventoryPage)?.hoveredItem, false),
             ShopMenu shop => (shop.hoveredItem as Item, true),
+            JunimoNoteMenu note => (On2(KeyBundleItems) ? BundleHovered(note) : null, false),
             MenuWithInventory inv => (inv.hoveredItem, false),
             _ => (null, false),
         };
@@ -76,6 +81,11 @@ namespace ValleyTools.Features
         {
             if (item == null || Game1.eventUp)
                 return;
+            if (menu is JunimoNoteMenu)
+            {
+                this.DrawSourceCard(b, item, menu);
+                return;
+            }
             if (this.cardCacheDay != Game1.Date.TotalDays)
             {
                 this.cardCache.Clear();
@@ -97,7 +107,7 @@ namespace ValleyTools.Features
             }
 
             // the switches are part of the key: a line switched off must go right away, also on items already pointed at today
-            string key = $"{item.QualifiedItemId}#{item.Quality}#{item.Stack}#{shop}#{MarkPrice}{MarkSeed}{MarkMuseum}{MarkShip}{MarkArtisan}";
+            string key = $"{item.QualifiedItemId}#{item.Quality}#{item.Stack}#{shop}#{MarkPrice}{MarkSeed}{MarkMuseum}{MarkShip}{MarkArtisan}{On(KeyArtisanCompact)}{Game1.MasterPlayer.difficultyModifier}";
             if (!this.cardCache.TryGetValue(key, out var lines))
                 this.cardCache[key] = lines = BuildCard(item, shop);
 
@@ -122,7 +132,7 @@ namespace ValleyTools.Features
                 int each = obj.sellToStorePrice();
                 if (each > 0)
                 {
-                    string text = item.Stack > 1 ? $"Sells for {each:N0}g  ({each * item.Stack:N0}g for {item.Stack})" : $"Sells for {each:N0}g";
+                    string text = item.Stack > 1 ? Tr.F($"Sells for {each:N0}g  ({each * item.Stack:N0}g for {item.Stack})") : Tr.F($"Sells for {each:N0}g");
                     lines.Add(new CardLine(IconOr("itemprice", "sellprice"), text, PriceColor));
                 }
             }
@@ -135,15 +145,15 @@ namespace ValleyTools.Features
                 {
                     int price = harvest.Value.Item.sellToStorePrice();
                     if (price > 0)
-                        lines.Add(new CardLine("seedprice", $"{harvest.Value.Item.DisplayName} sells for {price:N0}g{harvest.Value.Note}", SeedColor));
+                        lines.Add(new CardLine("seedprice", Tr.F($"{harvest.Value.Item.DisplayName} sells for {price:N0}g{harvest.Value.Note}"), SeedColor));
                 }
             }
 
             if (MarkMuseum && LibraryMuseum.IsItemSuitableForDonation(item.QualifiedItemId))
-                lines.Add(new CardLine("museummark", "The museum wants this", MuseumColor));
+                lines.Add(new CardLine("museummark", Tr.T("The museum wants this"), MuseumColor));
 
             if (MarkShip && obj != null && obj.countsForShippedCollection() && !Game1.player.basicShipped.ContainsKey(obj.ItemId))
-                lines.Add(new CardLine("shipmark", "Never shipped (counts for the collection)", ShipColor));
+                lines.Add(new CardLine("shipmark", Tr.T("Never shipped (counts for the collection)"), ShipColor));
 
             if (MarkArtisan)
                 lines.AddRange(ArtisanLines(item));
@@ -158,7 +168,7 @@ namespace ValleyTools.Features
             {
                 if (ItemRegistry.Create(crop.HarvestItemId, allowNull: true) is SObject produce)
                 {
-                    string note = crop.RegrowDays > 0 ? $", regrows every {crop.RegrowDays} days" : "";
+                    string note = crop.RegrowDays > 0 ? Tr.F($", regrows every {crop.RegrowDays} days") : "";
                     return (produce, note);
                 }
             }
@@ -183,7 +193,9 @@ namespace ValleyTools.Features
             const int gap = 8;
             int mx = Game1.getMouseX(ui_scale: true), my = Game1.getMouseY(ui_scale: true);
             int screenW = Game1.uiViewport.Width, screenH = Game1.uiViewport.Height;
-            var tips = SideOverlay.Tooltips;
+            var tips = new List<Rectangle>(SideOverlay.Tooltips);
+            if (FoodTipBounds() is { } food)
+                tips.Add(food); // Fear and Hunger draws its food tooltip before or after this card, so it's asked, not watched
             var cursor = new Rectangle(mx - 4, my - 4, 40, 44);
             var block = tips.Count > 0 ? tips[0] : cursor;
             foreach (var tip in tips)
@@ -228,23 +240,44 @@ namespace ValleyTools.Features
         {
             var font = Game1.smallFont;
             const int icon = 34, gap = 10, lineH = 42, pad = 16;
-            int textW = lines.Max(l => (int)font.MeasureString(l.Text).X);
+            const int cellGap = 18;
+            int CellWidth(string text) => icon + 6 + (int)font.MeasureString(text).X;
+            // cells line up under each other
+            int cellW = lines.Where(l => l.Cells != null).SelectMany(l => l.Cells!).Select(c => CellWidth(c.Text)).DefaultIfEmpty(0).Max();
+            int textW = lines.Max(l => l.Cells != null ? l.Cells.Count * (cellW + cellGap) - cellGap - icon - gap : (int)font.MeasureString(l.Text).X);
             int width = pad * 2 + icon + gap + textW;
             int height = pad * 2 + lineH * lines.Count - 4;
             var (x, y) = PlaceCard(width, height);
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), x, y, width, height, Color.White, 1f, drawShadow: true);
 
             int ly = y + pad;
+            void Sprite(string id, int sx, int sy)
+            {
+                // the item's own sprite, fitted into the icon square (machines are twice as tall as wide)
+                if (ItemRegistry.GetData(id) is not { } data)
+                    return;
+                var src = data.GetSourceRect();
+                float scale = Math.Min(icon / (float)src.Width, icon / (float)src.Height);
+                int w = (int)(src.Width * scale), h = (int)(src.Height * scale);
+                b.Draw(data.GetTexture(), new Rectangle(sx + (icon - w) / 2, sy + (lineH - 4 - h) / 2, w, h), src, Color.White);
+            }
             foreach (var line in lines)
             {
-                if (line.ItemIcon != null && ItemRegistry.GetData(line.ItemIcon) is { } data)
+                if (line.Cells != null)
                 {
-                    // the item's own sprite, fitted into the icon square (machines are twice as tall as wide)
-                    var src = data.GetSourceRect();
-                    float scale = Math.Min(icon / (float)src.Width, icon / (float)src.Height);
-                    int w = (int)(src.Width * scale), h = (int)(src.Height * scale);
-                    b.Draw(data.GetTexture(), new Rectangle(x + pad + (icon - w) / 2, ly + (lineH - 4 - h) / 2, w, h), src, Color.White);
+                    int cx = x + pad;
+                    foreach (var (id, text) in line.Cells)
+                    {
+                        Sprite(id, cx, ly);
+                        Vector2 cs = font.MeasureString(text);
+                        Utility.drawTextWithShadow(b, text, font, new Vector2(cx + icon + 6, ly + (lineH - 4 - cs.Y) / 2 + 2), Color.Lerp(line.Color, Game1.textColor, 0.35f));
+                        cx += cellW + cellGap;
+                    }
+                    ly += lineH;
+                    continue;
                 }
+                if (line.ItemIcon != null && ItemRegistry.GetData(line.ItemIcon) != null)
+                    Sprite(line.ItemIcon, x + pad, ly);
                 else if (Mod.Icons.ContainsKey(line.Icon))
                     Ui.IconAt(b, line.Icon, x + pad, ly + (lineH - 4 - icon) / 2, icon);
                 Vector2 size = font.MeasureString(line.Text);
@@ -262,6 +295,8 @@ namespace ValleyTools.Features
                 Keywords = "item notes card position offset place side overlap tooltip above below left right corner",
                 Icon = "cardspot",
             };
+            if (FoodTipsApi() != null)
+                yield return FoodTipRow();
             yield return RowToggle(KeyMarkPrice, "Sell price", "Point at an item in your toolbar, inventory or a chest: a small note above it says what it sells for, and what the whole stack is worth. Your professions are counted.",
                 "sell price value stack gold money hover item inventory", IconOr("itemprice", "sellprice"));
             yield return RowToggle(KeyMarkSeed, "Harvest price on seeds", "Seeds and saplings say what their crop or fruit sells for, and how often it regrows. Works in shops too, so you can pick the best seed.",
@@ -273,6 +308,9 @@ namespace ValleyTools.Features
             yield return RowToggleOff(KeyBundles, "Bundle hints", "If an unfinished Community Center bundle still needs the item, the card names the bundle.",
                 "bundle community center needed hover inventory chest", IconOr("bundle", "basket"));
             yield return ArtisanRow();
+            yield return ArtisanCompactRow();
+            yield return RowToggle(KeyBundleItems, "Info on bundle items", "Open a bundle in the Community Center and point at an item it wants: a note says where the item comes from. For fish that's the season, the time, the weather and the place.",
+                "bundle community center item info fish season time place where get junimo note", IconOr("bundletip", "bundle"));
         }
     }
 }

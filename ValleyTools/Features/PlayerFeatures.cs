@@ -208,9 +208,9 @@ namespace ValleyTools.Features
             for (int i = 0; i < SkillNames.Length; i++)
             {
                 int skill = i;
-                yield return new StepperOption($"player.skill.{skill}", SkillNames[skill], () => $"Lv {SkillLevel(skill)}", d => ChangeSkill(skill, d))
+                yield return new StepperOption($"player.skill.{skill}", SkillNames[skill], () => Tr.F($"Lv {SkillLevel(skill)}"), d => ChangeSkill(skill, d))
                 {
-                    DynamicLabel = () => $"{SkillNames[skill]} ({Game1.player.experiencePoints[skill]:N0} xp)",
+                    DynamicLabel = () => Tr.F($"{SkillNames[skill]} ({Game1.player.experiencePoints[skill]:N0} xp)"),
                     Description = "Raising a level grants the XP, so you still pick professions when you sleep. Lowering keeps professions you already have.",
                     Keywords = "skill level",
                 };
@@ -231,7 +231,7 @@ namespace ValleyTools.Features
                 Do("+100k", () => AddMoney(100_000), "money"),
                 Do("+1M", () => AddMoney(1_000_000), "money"))
             {
-                DynamicLabel = () => $"Money: {Game1.player.Money:N0}g",
+                DynamicLabel = () => Tr.F($"Money: {Game1.player.Money:N0}g"),
                 Description = "Add or remove gold. With shared money in multiplayer this changes the team's wallet.",
                 Keywords = "gold cash g",
             };
@@ -246,7 +246,7 @@ namespace ValleyTools.Features
                         if (it.Owned())
                             return;
                         it.Give();
-                        Game1.addHUDMessage(new HUDMessage($"Got {it.Name}.") { noIcon = true });
+                        Game1.addHUDMessage(new HUDMessage(Tr.F($"Got {it.Name}.")) { noIcon = true });
                     }, () => !it.Owned(), "getNewSpecialItem"))
                 {
                     Icon = it.Icon,

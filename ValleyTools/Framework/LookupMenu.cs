@@ -10,7 +10,7 @@ using StardewValley.Menus;
 namespace ValleyTools.Framework
 {
     /// <summary>One thing in a lookup list: an item or a villager, with a name; clicking it opens its own page.</summary>
-    internal sealed record LookupChip(string Name, Item? Item = null, NPC? Npc = null, Func<LookupPage?>? Open = null, bool Owned = false, bool Faded = false);
+    internal sealed record LookupChip(string Name, Item? Item = null, NPC? Npc = null, Func<LookupPage?>? Open = null, bool Owned = false, bool Faded = false, bool Wide = false);
 
     /// <summary>One line of a lookup page: plain text, or a row of chips.</summary>
     internal sealed class LookupField
@@ -56,12 +56,12 @@ namespace ValleyTools.Framework
                 this.Fields.Add(new LookupField(label, text!, icon));
         }
 
-        public void Add(string label, IEnumerable<LookupChip> chips, string? icon = null, int cap = 60)
+        public void Add(string label, IEnumerable<LookupChip> chips, string? icon = null, int cap = 60, int more = 0)
         {
             var list = chips.ToList();
             if (list.Count == 0)
                 return;
-            int more = Math.Max(0, list.Count - cap);
+            more += Math.Max(0, list.Count - cap);
             this.Fields.Add(new LookupField(label, list.Take(cap), icon, more));
         }
     }
@@ -140,17 +140,17 @@ namespace ValleyTools.Framework
                     string text = Game1.parseText(Tr.T(field.Text), font, valueWidth);
                     foreach (string line in text.Split('\n'))
                     {
-                        this.rows.Add(new Row { Height = TextLine, Label = first ? field.Label : null, Icon = first ? field.Icon : null, Text = line });
+                        this.rows.Add(new Row { Height = TextLine, Label = first ? Tr.T(field.Label) : null, Icon = first ? field.Icon : null, Text = line });
                         first = false;
                     }
                 }
                 else if (field.Chips != null)
                 {
-                    var row = new Row { Height = ChipLine, Label = field.Label, Icon = field.Icon, Chips = new() };
+                    var row = new Row { Height = ChipLine, Label = Tr.T(field.Label), Icon = field.Icon, Chips = new() };
                     int x = 0;
                     foreach (var chip in field.Chips)
                     {
-                        int w = ChipIcon + 10 + (int)Math.Min(font.MeasureString(chip.Name).X, 260) + 16;
+                        int w = ChipIcon + 10 + (int)Math.Min(font.MeasureString(chip.Name).X, chip.Wide ? valueWidth - ChipIcon - 40 : 260) + 24;
                         if (x > 0 && x + w > valueWidth)
                         {
                             this.rows.Add(row);

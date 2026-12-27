@@ -208,7 +208,7 @@ namespace ValleyTools.Features
             var item = tree.fruit[tree.fruit.Count - 1];
             tree.fruit.RemoveAt(tree.fruit.Count - 1);
             var from = new Vector2(tree.Tile.X * 64f + 32f + R(-40f, 40f), tree.Tile.Y * 64f - 128f);
-            Game1.createItemDebris(item, from, g.Dir > 0 ? 1 : 3, loc, (int)(tree.Tile.Y * 64f + 48f));
+            MakeDrops(() => Game1.createItemDebris(item, from, g.Dir > 0 ? 1 : 3, loc, (int)(tree.Tile.Y * 64f + 48f)));
         }
 
         /************ drifting leaves, petals, pollen, snow ************/

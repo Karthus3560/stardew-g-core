@@ -31,6 +31,8 @@ namespace ValleyTools.Features
                 yield return o;
             foreach (var o in BuildProfessions())
                 yield return o;
+            foreach (var o in BuildPrestige())
+                yield return o;
             foreach (var o in BuildMasteries())
                 yield return o;
         }
@@ -63,7 +65,7 @@ namespace ValleyTools.Features
             yield return new ActionsOption("player.rename.self", "Your name", Do("Rename", RenameSelf, "bigSelect"))
             {
                 Icon = IconOr("nametag", "scroll"),
-                DynamicLabel = () => $"Your name: {Game1.player.Name}",
+                DynamicLabel = () => Tr.F($"Your name: {Game1.player.Name}"),
                 Description = "Type a new name for your farmer. It can't be empty, too long, or the same as a villager or another farmer.",
                 Keywords = "rename name farmer",
             };
@@ -71,7 +73,7 @@ namespace ValleyTools.Features
             {
                 Icon = IconOr("nametag", "scroll"),
                 HostOnly = true,
-                DynamicLabel = () => $"Farm name: {Game1.MasterPlayer.farmName.Value}",
+                DynamicLabel = () => Tr.F($"Farm name: {Game1.MasterPlayer.farmName.Value}"),
                 Description = "Type a new name for the farm (without the word \"Farm\"). Shared by everyone on the farm.",
                 Keywords = "rename name farm",
             };
@@ -97,7 +99,7 @@ namespace ValleyTools.Features
                 }
                 Game1.player.Name = name;
                 Game1.player.displayName = name;
-                Say($"You're now called {name}.");
+                Say(Tr.F($"You're now called {name}."));
                 return true;
             });
         }
@@ -115,7 +117,7 @@ namespace ValleyTools.Features
                 // farmhands keep their own copy of the farm name; offline ones are saved by the host
                 foreach (var farmer in Game1.getAllFarmers())
                     farmer.farmName.Value = name;
-                Say($"The farm is now {name} Farm.");
+                Say(Tr.F($"The farm is now {name} Farm."));
                 return true;
             });
         }
@@ -233,7 +235,7 @@ namespace ValleyTools.Features
             foreach (var p in pets)
             {
                 var pet = p;
-                yield return new ChoiceOption("player.pet." + pet.petId.Value, pet.Name, labels,
+                yield return new ChoiceOption("player.pet." + pet.petId.Value, string.Format(Tr.T("{0}'s breed"), pet.Name), labels,
                     () => breeds.FindIndex(b => b.Type == pet.petType.Value && b.Id == pet.whichBreed.Value),
                     i => SetBreed(pet, breeds[i]))
                 {

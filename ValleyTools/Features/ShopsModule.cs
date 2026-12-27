@@ -71,6 +71,32 @@ namespace ValleyTools.Features
         /// <summary>Portrait lookups for this build (NPC name to "portrait:Name", or null if the NPC has none).</summary>
         private readonly Dictionary<string, string?> portraitCache = new(StringComparer.OrdinalIgnoreCase);
 
+        /************ profit margin ************/
+
+        private static readonly float[] Margins = { 1f, 0.75f, 0.5f, 0.25f };
+
+        /// <summary>The save's own profit margin, the one picked for a new farm. The game reads it from the host each time it prices something.</summary>
+        private static MenuOption MarginRow()
+        {
+            float now = Game1.MasterPlayer.difficultyModifier;
+            var values = Margins.ToList();
+            if (!values.Any(m => Math.Abs(m - now) < 0.001f))
+                values.Insert(0, now); // a margin another mod set stays on the list
+            return new ChoiceOption("shops.margin", "Profit margin", values.Select(m => $"{Math.Round(m * 100)}%").ToArray(),
+                () => Math.Max(0, values.FindIndex(m => Math.Abs(m - Game1.MasterPlayer.difficultyModifier) < 0.001f)),
+                v =>
+                {
+                    if (Context.IsMainPlayer)
+                        Game1.player.difficultyModifier = values[v];
+                })
+            {
+                Description = "The profit margin you pick for a new farm, changed on this one: how much of the normal price your goods sell for. Seeds and some other goods in shops get cheaper with it too, as in a new game. It works right away, is saved with your farm, and you can change it back any time.",
+                Keywords = "profit margin difficulty sell price 75 50 25 percent harder challenge",
+                Icon = Mod.Icons.ContainsKey("profitmargin") ? "profitmargin" : "sellmult",
+                HostOnly = true,
+            };
+        }
+
         public override IEnumerable<MenuOption> Build()
         {
             this.portraitCache.Clear();
@@ -89,6 +115,9 @@ namespace ValleyTools.Features
                 Keywords = "escape back return close shop menu",
                 Icon = "rewind",
             };
+
+            if (Context.IsWorldReady)
+                yield return MarginRow();
 
             // collect rows per section
             var rows = ShopsCatalog.Sections.ToDictionary(s => s, _ => new List<MenuOption>());
@@ -118,7 +147,7 @@ namespace ValleyTools.Features
                         : () => OpenShop(shopId, info.Name, info.Owner);
                     rows[info.Section].Add(new ActionsOption("shops.open." + id, info.Name, Do("Open", open, "bigSelect"))
                     {
-                        Description = info.Section == ShopsCatalog.Other ? $"Opens the shop \"{id}\"." : $"Opens {info.Name} wherever you are.",
+                        Description = info.Section == ShopsCatalog.Other ? Tr.F($"Opens the shop \"{id}\".") : Tr.F($"Opens {info.Name} wherever you are."),
                         Keywords = $"shop store buy {id} {info.Owner}",
                         Icon = this.PortraitIcon(info.Owner) ?? (data != null && PickOwner(shopId, data, out NPC? pickedNpc) is { } picked ? "portrait:" + (PortraitKey(picked) ?? pickedNpc?.Name) : null) ?? info.Icon,
                     });
@@ -200,7 +229,7 @@ namespace ValleyTools.Features
                 var location = Game1.currentLocation;
                 if (Game1.eventUp || Game1.isFestival() || location.IsTemporary || location is MineShaft || location is VolcanoDungeon)
                 {
-                    Game1.showRedMessage("Can't open that here. Try again from the farm or town.");
+                    Game1.showRedMessage(Tr.T("Can't open that here. Try again from the farm or town."));
                     return false;
                 }
             }
@@ -212,7 +241,7 @@ namespace ValleyTools.Features
         {
             if (ex != null)
                 Monitor.Log($"Couldn't open {name}.\n{ex}", LogLevel.Warn);
-            Game1.showRedMessage($"{name} can't open right now.");
+            Game1.showRedMessage(Tr.F($"{name} can't open right now."));
         }
 
         /// <summary>
@@ -309,7 +338,7 @@ namespace ValleyTools.Features
             if (Context.IsWorldReady && Game1.player?.daysLeftForToolUpgrade.Value > 0)
             {
                 string tool = Game1.player.toolBeingUpgraded.Value?.DisplayName ?? "your tool";
-                Game1.showRedMessage($"Clint is still working on {tool}.");
+                Game1.showRedMessage(Tr.F($"Clint is still working on {tool}."));
                 return;
             }
             OpenShop(ClintUpgradeId, name, "Clint");
@@ -335,7 +364,7 @@ namespace ValleyTools.Features
         {
             if (builder == "Robin" && Context.IsWorldReady && Game1.IsThereABuildingUnderConstruction("Robin"))
             {
-                Game1.showRedMessage("Robin is busy with a building already.");
+                Game1.showRedMessage(Tr.T("Robin is busy with a building already."));
                 return;
             }
             if (!Prepare(needsNormalPlace: true))
@@ -348,7 +377,7 @@ namespace ValleyTools.Features
             }
             catch (Exception ex)
             {
-                Fail($"{builder}'s building menu", ex);
+                Fail(Tr.F($"{builder}'s building menu"), ex);
             }
         }
 

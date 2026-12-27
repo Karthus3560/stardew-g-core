@@ -25,6 +25,8 @@ namespace ValleyTools.Features
         public override string Icon => "player";
         public override bool HasPage => false;
 
+        private static string IconOr(string wanted, string fallback) => Mod.Icons.ContainsKey(wanted) ? wanted : fallback;
+
         private const string BuffPrefix = "player.buff.";
         private const string BuffDurationKey = "player.buff.duration";
         private const string BuffId = "ValleyTools.CustomBuff";
@@ -33,7 +35,6 @@ namespace ValleyTools.Features
         private const string HorseBuffId = "ValleyTools.HorseSpeed";
         private const string StashKey = "tools.stash";
         private const string StashRadiusKey = "tools.stashradius";
-        private const string MinecartAnyKey = "move.minecartany";
 
         /************ buff maker ************/
 
@@ -70,7 +71,7 @@ namespace ValleyTools.Features
                 if (v <= 0)
                     continue;
                 stat.Field(effects).Value = v * stat.PerStep;
-                parts.Add($"{stat.Label} +{v}{stat.Unit}");
+                parts.Add($"{Tr.T(stat.Label)} +{v}{Tr.T(stat.Unit)}");
             }
             if (parts.Count == 0)
             {
@@ -181,7 +182,7 @@ namespace ValleyTools.Features
         /************ chests ************/
 
         /// <summary>A chest the player stores things in (not shipping bins, hoppers or enrichers).</summary>
-        private static bool IsStorage(Chest chest)
+        internal static bool IsStorage(Chest chest)
             => chest.playerChest.Value
             && chest.SpecialChestType is Chest.SpecialChestTypes.None or Chest.SpecialChestTypes.BigChest or Chest.SpecialChestTypes.JunimoChest;
 
@@ -239,7 +240,7 @@ namespace ValleyTools.Features
             for (int i = Farmer.hotbarSize; i < p.Items.Count; i++)
             {
                 var item = p.Items[i];
-                if (item == null || item is Tool)
+                if (item == null || item is Tool || ItemsModule.SlotLocked(p, i))
                     continue;
                 foreach (var chest in chests)
                 {
@@ -316,7 +317,7 @@ namespace ValleyTools.Features
 
             StardewValley.GameData.Minecarts.MinecartNetworkData? network = null;
             string? condition = null;
-            if (On(MinecartAnyKey) && DataLoader.Minecarts(Game1.content).TryGetValue("Default", out network))
+            if (On(MailModule.KeyCartsAll) && DataLoader.Minecarts(Game1.content).TryGetValue("Default", out network))
             {
                 condition = network.UnlockCondition;
                 network.UnlockCondition = null; // only while the menu is built
@@ -398,14 +399,14 @@ namespace ValleyTools.Features
                 return "No datable villagers";
             string display = romanceList.FirstOrDefault(p => p.Name == romanceSelected).Display ?? romanceSelected;
             if (!Game1.player.friendshipData.TryGetValue(romanceSelected, out var f))
-                return $"{display}: not met";
+                return Tr.F($"{display}: not met");
             string state = f.Status switch
             {
                 FriendshipStatus.Dating => "dating",
-                FriendshipStatus.Engaged => f.WeddingDate != null ? $"engaged, wedding in {Math.Max(0, f.CountdownToWedding)} day(s)" : "engaged",
+                FriendshipStatus.Engaged => f.WeddingDate != null ? Tr.F($"engaged, wedding in {Math.Max(0, f.CountdownToWedding)} day(s)") : "engaged",
                 FriendshipStatus.Married => "married",
                 FriendshipStatus.Divorced => "divorced",
-                _ => $"{f.Points / 250} hearts",
+                _ => Tr.F($"{f.Points / 250} hearts"),
             };
             return $"{display}: {state}";
         }
@@ -496,7 +497,7 @@ namespace ValleyTools.Features
             if (kids.Count == 0)
                 return "Your children (none yet)";
             int grown = kids.Count(k => k.Age >= 3);
-            return $"Your children ({kids.Count}, {grown} walking)";
+            return Tr.F($"Your children ({kids.Count}, {grown} walking)");
         }
 
         private static void GrowKids()
@@ -525,6 +526,8 @@ namespace ValleyTools.Features
 
         public override void Update(uint ticks)
         {
+            UpdateRemote();
+            SyncBigGrid();
             var p = Game1.player;
             if (!Context.IsWorldReady || p == null)
                 return;
@@ -548,6 +551,11 @@ namespace ValleyTools.Features
                 Mod.Helper.Input.SuppressActiveKeybinds(Mod.Config.StashKey);
                 StashNearby();
             }
+            else if (On(ChestsAnywhereKey) && Mod.Config.ChestsKey.JustPressed() && Context.IsPlayerFree)
+            {
+                Mod.Helper.Input.SuppressActiveKeybinds(Mod.Config.ChestsKey);
+                OpenChestList();
+            }
             else if (Mod.Config.MinecartKey.IsBound && Mod.Config.MinecartKey.JustPressed())
             {
                 Mod.Helper.Input.SuppressActiveKeybinds(Mod.Config.MinecartKey);
@@ -564,8 +572,8 @@ namespace ValleyTools.Features
             {
                 var s = stat;
                 yield return Slider(BuffPrefix + s.Key, s.Label, 0, s.Max, 0,
-                    v => v == 0 ? "Off" : s.Key == "energy" ? $"+{v * 25}" : $"+{v}{s.Unit}",
-                    $"How much {s.Label.ToLowerInvariant()} the custom buff gives. Press Apply below to get it.",
+                    v => v == 0 ? "Off" : s.Key == "energy" ? $"+{v * 25}" : $"+{v}{Tr.T(s.Unit)}",
+                    Tr.F($"How much {s.Label.ToLowerInvariant()} the custom buff gives. Press Apply below to get it."),
                     "buff maker custom potion " + s.Label.ToLowerInvariant(), icon: s.Icon);
             }
             yield return Slider(BuffDurationKey, "Buff lasts", 0, DurationNames.Length - 1, DurationNames.Length - 1, v => DurationNames[Math.Clamp(v, 0, DurationNames.Length - 1)],
@@ -581,7 +589,7 @@ namespace ValleyTools.Features
             };
 
             // Player > Survival
-            yield return Slider(AutoEatKey, "Auto-eat when tired", 0, 5, 0, v => v == 0 ? "Off" : $"below {v * 10}%",
+            yield return Slider(AutoEatKey, "Auto-eat when tired", 0, 5, 0, v => v == 0 ? Tr.T("Off") : Tr.F($"below {v * 10}%"),
                 "When energy or health drops below this, you eat the cheapest snack in your backpack. Cooked dishes and artisan goods are never eaten. Not during events or menus.",
                 "auto eat food tired energy health hunger snack", icon: "item:(O)20");
 
@@ -591,19 +599,16 @@ namespace ValleyTools.Features
             yield return new ActionsOption("move.minecart", "Minecart",
                 new Act(() => "Ride", OpenMinecart, () => Context.IsWorldReady, "smallSelect"))
             {
-                DynamicLabel = () => Mod.Config.MinecartKey.IsBound ? $"Minecart ({Mod.Config.MinecartKey})" : "Minecart",
-                Description = "Opens the minecart destination list from anywhere, once the minecarts are repaired. You can set a key for it in Settings.",
+                DynamicLabel = () => Mod.Config.MinecartKey.IsBound ? Tr.F($"Minecart ({Mod.Config.MinecartKey})") : Tr.T("Minecart"),
+                Description = "Opens the minecart destination list from anywhere, once the minecarts are repaired (or right away with Every stop open). You can set a key for it in Settings.",
                 Keywords = "minecart mine cart travel quarry bus town",
                 Icon = "minecart",
             };
-            yield return Toggle(MinecartAnyKey, "Minecarts before repair",
-                "The minecart list opens even before the minecarts are repaired.",
-                "minecart unlock repair broken", icon: "unlock");
 
             // Tools > Chests
             yield return new ToggleOption(StashKey, "Stash to nearby chests", () => On(StashKey), v => Set(StashKey, v))
             {
-                DynamicLabel = () => $"Stash to nearby chests ({Mod.Config.StashKey})",
+                DynamicLabel = () => Tr.F($"Stash to nearby chests ({Mod.Config.StashKey})"),
                 Description = "Press the stash key to put backpack items into nearby chests that already hold the same item. Your toolbar row is left alone.",
                 Keywords = "stash quick stack chest deposit store nearby",
                 Icon = "chest",
@@ -614,23 +619,48 @@ namespace ValleyTools.Features
                 Keywords = "stash quick stack chest button inventory convenient",
                 Icon = "stashbutton",
             };
-            yield return Slider(StashRadiusKey, "Stash radius", 1, 15, 5, v => $"{v} tiles",
+            yield return Slider(StashRadiusKey, "Stash radius", 1, 15, 5, v => Tr.F($"{v} tiles"),
                 "How far away a chest can be for the stash key and the stash button.", "stash chest radius range distance", icon: "chest",
                 available: () => On(StashKey) || StashButtonOn);
             yield return new ActionsOption("tools.chests", "Chests",
-                new Act(() => "Find item", OpenChestFinder, () => Context.IsWorldReady, "bigSelect"),
-                new Act(() => "Sort chests here", SortChestsHere, () => Context.IsWorldReady, "Ship"))
+                new Act(() => "List", OpenChestList, () => Context.IsWorldReady && On(ChestsAnywhereKey), "bigSelect"),
+                new Act(() => "Find", OpenChestFinder, () => Context.IsWorldReady, "bigSelect"),
+                new Act(() => "Sort", SortChestsHere, () => Context.IsWorldReady, "Ship"))
             {
-                Description = "Find item searches every chest in the world (fridges and the Junimo chest too) and shows where things are and how many. Sort tidies every chest in this location.",
-                Keywords = "chest find search where item sort organize tidy fridge junimo",
-                Icon = "search",
+                Description = "List shows every chest and fridge (needs Open any chest from anywhere). Find searches every chest in the world (fridges and the Junimo chest too) and shows where things are and how many. Sort tidies every chest in this location.",
+                Keywords = "chests anywhere list open all chest find search where item sort organize tidy fridge junimo",
+                Icon = IconOr("chestlist", "search"),
+            };
+
+            yield return new ToggleOption(ChestsAnywhereKey, "Open any chest from anywhere", () => On(ChestsAnywhereKey), v => Set(ChestsAnywhereKey, v))
+            {
+                DynamicLabel = () => Tr.F($"Open any chest from anywhere ({Mod.Config.ChestsKey})"),
+                HotkeyOpens = OpenChestList,
+                Description = "One list of every chest and fridge in the world: click one to open it, give it a name, or search by chest, place or item. The list also opens the shipping bin. An open chest gets arrows to go to the next one, and the left and right arrow keys do the same. Names from the Chests Anywhere mod are used too. In co-op, chests in a place where another player is can't be opened from far away.",
+                Keywords = "chests anywhere remote open all list storage fridge rename name switch",
+                Icon = IconOr("chestsanywhere", "chest"),
+            };
+            yield return new ToggleOption(ChestNamesKey, "Show chest names", () => On(ChestNamesKey), v => Set(ChestNamesKey, v))
+            {
+                Description = "Point at a chest you named to see its name. Give names in the list of all chests.",
+                Keywords = "chest name label tooltip hover",
+                Icon = IconOr("chestnames", "chest"),
+            };
+            yield return new ToggleOption(BigChestsKey, "Chests with no limit", () => On(BigChestsKey), v => Set(BigChestsKey, v))
+            {
+                Description = OtherStorageMod
+                    ? "Off: another storage mod you have installed already handles chest size."
+                    : "Chests, big chests, stone chests, Junimo chests and fridges take as many items as you put in. Scroll or use the arrows to see them all. Switched off or without G-Core nothing is lost: the first page shows, and the rest moves up as you take items out.",
+                Keywords = "unlimited storage chest size bigger fridge capacity space infinite",
+                Icon = IconOr("chestunlimited", "chest"),
+                Available = () => !OtherStorageMod && this.IsPatched(BigChestsKey),
             };
 
             // Villagers > Romance
             if (Context.IsWorldReady)
             {
                 var names = RefreshRomance();
-                string[] labels = names.Count > 0 ? names.ConvertAll(n => n.Display).ToArray() : new[] { "(none)" };
+                string[] labels = names.Count > 0 ? names.ConvertAll(n => n.Display).ToArray() : new[] { Tr.T("(none)") };
                 yield return new ChoiceOption("friends.romancepick", "Sweetheart", labels, RomanceIndex, SelectRomance)
                 {
                     Description = "Choose who Date and Marry tomorrow work on. Only villagers you can date are listed.",

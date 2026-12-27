@@ -217,7 +217,7 @@ namespace ValleyTools.Features
                             rows.Add(new string(line.Select(c => LayoutChars.IndexOf(c) >= 0 ? c : char.ToUpperInvariant(c) is var u && LayoutChars.IndexOf(u) >= 0 ? u : ' ').ToArray()));
                     }
                     if (rows.Count > 0 && rows.Max(r => r.Length) <= MaxPlanSide && rows.Count <= MaxPlanSide)
-                        layout = new PlanLayout { Name = "Mine: " + name, About = about.Length > 0 ? about : "Your layout from " + Path.GetFileName(file) + ".", Rows = rows.ToArray(), Custom = true };
+                        layout = new PlanLayout { Name = Tr.T("Mine: ") + name, About = about.Length > 0 ? about : Tr.F($"Your layout from {Path.GetFileName(file)}."), Rows = rows.ToArray(), Custom = true };
                     else
                         ModEntry.Instance.LogOnce("layout-" + file, $"Starter farm layout {Path.GetFileName(file)} is empty or bigger than {MaxPlanSide} x {MaxPlanSide}; skipped.");
                 }
@@ -260,7 +260,7 @@ namespace ValleyTools.Features
                 else if (!Game1.buildingData.TryGetValue(HutType, out var data))
                     p.HutNote = "no hut: building data missing";
                 else if (rect.Width != Math.Max(1, data.Size.X) || rect.Height != Math.Max(1, data.Size.Y) || hutTiles.Count != rect.Width * rect.Height)
-                    p.HutNote = $"no hut: the H tiles must be a {data.Size.X} x {data.Size.Y} block";
+                    p.HutNote = Tr.F($"no hut: the H tiles must be a {data.Size.X} x {data.Size.Y} block");
                 else
                 {
                     var front = new Point(rect.X + rect.Width / 2, rect.Bottom);
@@ -350,7 +350,7 @@ namespace ValleyTools.Features
             if (layout != null)
             {
                 rows = layout.Rows;
-                about = $"{layout.Name}, {layout.Width} x {layout.Height}. {layout.About}";
+                about = $"{Tr.T(layout.Name)}, {layout.Width} x {layout.Height}. {Tr.T(layout.About)}";
             }
             else
             {

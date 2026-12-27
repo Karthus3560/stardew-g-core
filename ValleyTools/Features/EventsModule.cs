@@ -39,6 +39,7 @@ namespace ValleyTools.Features
 
         private static List<EventInfo>? events;
         private static string lastEvent = "";
+        private bool readFailed;
         private static string? watching;
         private static int forgetStoppedIn;
         private static string stoppedEvent = "";
@@ -48,6 +49,7 @@ namespace ValleyTools.Features
         public override void DayStarted()
         {
             events = null;
+            reading = null;
             var repeat = RepeatList();
             int removed = repeat.Count(id => Game1.player.eventsSeen.Remove(id));
             if (removed > 0)
@@ -57,12 +59,29 @@ namespace ValleyTools.Features
         /// <summary>Every event in every location's event data (all locations, modded ones too).</summary>
         private static List<EventInfo> Events()
         {
-            if (events != null)
-                return events;
+            while (events == null)
+                ReadNext();
+            return events;
+        }
+
+        /// <summary>The event data is read one place at a time, a place per tick, so the first menu of the day doesn't have to read it all at once.</summary>
+        private static IEnumerator<GameLocation>? reading;
+
+        private static void ReadNext()
+        {
+            reading ??= ReadEvents().GetEnumerator();
+            if (!reading.MoveNext())
+                reading = null;
+        }
+
+        /// <summary>Reads every place's events, pausing after each place, and sets <see cref="events"/> at the end.</summary>
+        private static IEnumerable<GameLocation> ReadEvents()
+        {
             var list = new List<EventInfo>();
             var seenIds = new HashSet<string>();
-            foreach (var location in Game1.locations)
+            foreach (var location in Game1.locations.ToList())
             {
+                yield return location;
                 Dictionary<string, string>? data;
                 try
                 {
@@ -102,7 +121,6 @@ namespace ValleyTools.Features
                 }
             }
             events = list;
-            return list;
         }
 
         /************ preconditions in plain words ************/
@@ -145,58 +163,58 @@ namespace ValleyTools.Features
             string text = name switch
             {
                 "Friendship" => string.Join(", ", Enumerable.Range(0, (a.Length - 1) / 2).Select(i =>
-                    $"{(int.TryParse(Arg(2 + i * 2), out int pts) ? pts / 250 : 0)} hearts with {Npc(Arg(1 + i * 2))}")),
-                "Dating" => $"dating {Npc(Arg(1))}",
-                "Spouse" => $"married to {Npc(Arg(1))}",
-                "NotSpouse" => $"not married to {Npc(Arg(1))}",
-                "Roommate" => "has a roommate",
-                "NotRoommate" => "no roommate",
-                "SawEvent" => $"seen event {Rest(1)}",
-                "NotSawEvent" => $"not seen event {Rest(1)}",
-                "Time" => $"between {Time(Arg(1))} and {Time(Arg(2))}",
-                "Weather" => Arg(1) == "rainy" ? "raining" : Arg(1) == "sunny" ? "not raining" : $"weather: {Rest(1)}",
-                "Season" => $"season: {Rest(1)}",
-                "NotSeason" => $"not in {Rest(1)}",
-                "DayOfWeek" => $"on {Rest(1)}",
-                "NotDayOfWeek" => $"not on {Rest(1)}",
-                "DayOfMonth" => $"on day {Rest(1)} of the month",
-                "Year" => Arg(1) == "1" ? "in year 1" : $"year {Arg(1)} or later",
-                "DaysPlayed" => $"played at least {Arg(1)} days",
-                "LocalMail" or "HostMail" or "HostOrLocalMail" => $"has flag {Rest(1)}",
-                "NotLocalMail" or "NotHostMail" or "NotHostOrLocalMail" => $"doesn't have flag {Rest(1)}",
-                "WorldState" => $"world flag {Rest(1)}",
-                "HasItem" => $"carrying {ItemRegistry.GetData(Arg(1))?.DisplayName ?? Arg(1)}",
-                "NpcVisibleHere" => $"{Npc(Arg(1))} is here",
-                "NpcVisible" => $"{Npc(Arg(1))} is out and about",
-                "Random" => float.TryParse(Arg(1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float chance) ? $"{Math.Round(chance * 100)}% chance" : "random chance",
-                "FreeInventorySlots" => $"{Arg(1)} free backpack slots",
-                "HasMoney" => $"carrying {Arg(1)}g",
-                "EarnedMoney" => $"earned {Arg(1)}g in total",
-                "NotFestivalDay" => "no festival today",
-                "FestivalDay" => "a festival day",
-                "NotUpcomingFestival" => $"no festival in the next {Arg(1)} days",
-                "UpcomingFestival" => $"a festival in the next {Arg(1)} days",
-                "CommunityCenterOrWarehouseDone" => "Community Center or Joja warehouse finished",
-                "NotCommunityCenterOrWarehouseDone" => "Community Center and Joja warehouse not finished",
-                "JojaBundlesDone" => "Joja warehouse finished",
-                "InUpgradedHouse" => $"house upgraded {(a.Length > 1 ? Arg(1) : "2")}+ times",
-                "ChoseDialogueAnswers" => "picked a certain answer earlier",
-                "Tile" => "entering from a certain spot",
-                "Gender" => Arg(1) == "male" ? "playing a male farmer" : "playing a female farmer",
-                "ReachedMineBottom" => "reached the bottom of the mines",
-                "GoldenWalnuts" => $"found {Arg(1)} golden walnuts",
-                "Shipped" => "shipped certain items",
-                "SawSecretNote" => $"read secret note {Arg(1)}",
-                "MissingPet" => "no pet yet",
-                "IsHost" => "host player",
-                "SpouseBed" => "spouse sleeps in your bed",
-                "Skill" => $"{Arg(1)} level {Arg(2)}",
-                "GameStateQuery" => "a special game condition",
-                "ActiveDialogueEvent" => "a dialogue topic is active",
-                "NotActiveDialogueEvent" => "a dialogue topic isn't active",
+                    Tr.F($"{(int.TryParse(Arg(2 + i * 2), out int pts) ? pts / 250 : 0)} hearts with {Npc(Arg(1 + i * 2))}"))),
+                "Dating" => Tr.F($"dating {Npc(Arg(1))}"),
+                "Spouse" => Tr.F($"married to {Npc(Arg(1))}"),
+                "NotSpouse" => Tr.F($"not married to {Npc(Arg(1))}"),
+                "Roommate" => Tr.T("has a roommate"),
+                "NotRoommate" => Tr.T("no roommate"),
+                "SawEvent" => Tr.F($"seen event {Rest(1)}"),
+                "NotSawEvent" => Tr.F($"not seen event {Rest(1)}"),
+                "Time" => Tr.F($"between {Time(Arg(1))} and {Time(Arg(2))}"),
+                "Weather" => Arg(1) == "rainy" ? Tr.T("raining") : Arg(1) == "sunny" ? Tr.T("not raining") : Tr.F($"weather: {Rest(1)}"),
+                "Season" => Tr.F($"season: {Rest(1)}"),
+                "NotSeason" => Tr.F($"not in {Rest(1)}"),
+                "DayOfWeek" => Tr.F($"on {Rest(1)}"),
+                "NotDayOfWeek" => Tr.F($"not on {Rest(1)}"),
+                "DayOfMonth" => Tr.F($"on day {Rest(1)} of the month"),
+                "Year" => Arg(1) == "1" ? Tr.T("in year 1") : Tr.F($"year {Arg(1)} or later"),
+                "DaysPlayed" => Tr.F($"played at least {Arg(1)} days"),
+                "LocalMail" or "HostMail" or "HostOrLocalMail" => Tr.F($"has flag {Rest(1)}"),
+                "NotLocalMail" or "NotHostMail" or "NotHostOrLocalMail" => Tr.F($"doesn't have flag {Rest(1)}"),
+                "WorldState" => Tr.F($"world flag {Rest(1)}"),
+                "HasItem" => Tr.F($"carrying {ItemRegistry.GetData(Arg(1))?.DisplayName ?? Arg(1)}"),
+                "NpcVisibleHere" => Tr.F($"{Npc(Arg(1))} is here"),
+                "NpcVisible" => Tr.F($"{Npc(Arg(1))} is out and about"),
+                "Random" => float.TryParse(Arg(1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float chance) ? Tr.F($"{Math.Round(chance * 100)}% chance") : Tr.T("random chance"),
+                "FreeInventorySlots" => Tr.F($"{Arg(1)} free backpack slots"),
+                "HasMoney" => Tr.F($"carrying {Arg(1)}g"),
+                "EarnedMoney" => Tr.F($"earned {Arg(1)}g in total"),
+                "NotFestivalDay" => Tr.T("no festival today"),
+                "FestivalDay" => Tr.T("a festival day"),
+                "NotUpcomingFestival" => Tr.F($"no festival in the next {Arg(1)} days"),
+                "UpcomingFestival" => Tr.F($"a festival in the next {Arg(1)} days"),
+                "CommunityCenterOrWarehouseDone" => Tr.T("Community Center or Joja warehouse finished"),
+                "NotCommunityCenterOrWarehouseDone" => Tr.T("Community Center and Joja warehouse not finished"),
+                "JojaBundlesDone" => Tr.T("Joja warehouse finished"),
+                "InUpgradedHouse" => Tr.F($"house upgraded {(a.Length > 1 ? Arg(1) : "2")}+ times"),
+                "ChoseDialogueAnswers" => Tr.T("picked a certain answer earlier"),
+                "Tile" => Tr.T("entering from a certain spot"),
+                "Gender" => Arg(1) == "male" ? Tr.T("playing a male farmer") : Tr.T("playing a female farmer"),
+                "ReachedMineBottom" => Tr.T("reached the bottom of the mines"),
+                "GoldenWalnuts" => Tr.F($"found {Arg(1)} golden walnuts"),
+                "Shipped" => Tr.T("shipped certain items"),
+                "SawSecretNote" => Tr.F($"read secret note {Arg(1)}"),
+                "MissingPet" => Tr.T("no pet yet"),
+                "IsHost" => Tr.T("host player"),
+                "SpouseBed" => Tr.T("spouse sleeps in your bed"),
+                "Skill" => Tr.F($"{Arg(1)} level {Arg(2)}"),
+                "GameStateQuery" => Tr.T("a special game condition"),
+                "ActiveDialogueEvent" => Tr.T("a dialogue topic is active"),
+                "NotActiveDialogueEvent" => Tr.T("a dialogue topic isn't active"),
                 _ => precondition,
             };
-            return not ? $"NOT ({text})" : text;
+            return not ? Tr.F($"NOT ({text})") : text;
         }
 
         private static bool Met(EventInfo e, string precondition)
@@ -219,9 +237,45 @@ namespace ValleyTools.Features
                 string name = Canonical(ArgUtility.SplitBySpaceQuoteAware(p)[0]);
                 if (name == "SendMail" || momentaryOnly && !Momentary(name))
                     continue;
-                parts.Add($"{Describe(p)} ({(Met(e, p) ? "yes" : "not yet")})");
+                parts.Add($"{Tr.T(Describe(p))} ({(Met(e, p) ? Tr.T("yes") : Tr.T("not yet"))})");
             }
-            return parts.Count == 0 ? "No conditions." : string.Join("; ", parts) + ".";
+            return parts.Count == 0 ? Tr.T("No conditions.") : string.Join("; ", parts) + ".";
+        }
+
+        /// <summary>A villager's own events for the Lookup window: the seen ones in one line, then each one still to come with what it needs.</summary>
+        internal static List<string> EventsOf(NPC npc, bool noSpoilers)
+        {
+            var lines = new List<string>();
+            var own = Events().Where(e => !e.Marker && e.Hearts.Any(h => h.Npc == npc.Name)).OrderBy(e => e.Hearts.First(h => h.Npc == npc.Name).Hearts).ToList();
+            if (own.Count == 0)
+                return lines;
+            int HeartsOf(EventInfo e) => e.Hearts.First(h => h.Npc == npc.Name).Hearts;
+            var seen = own.Where(e => Seen(e.Id)).ToList();
+            var coming = own.Where(e => !Seen(e.Id)).ToList();
+            if (seen.Count > 0)
+                lines.Add($"{Tr.T("Seen")}: {string.Join(", ", seen.Select(HeartsOf).Distinct())} {Tr.T("hearts")}");
+            if (noSpoilers)
+            {
+                if (coming.Count > 0)
+                    lines.Add($"{coming.Count} {Tr.T("still to see")}");
+                return lines;
+            }
+            foreach (var e in coming)
+            {
+                var needs = new List<string>();
+                foreach (string p in e.Preconditions)
+                {
+                    string[] words = ArgUtility.SplitBySpaceQuoteAware(p);
+                    string name = Canonical(words[0]);
+                    if (name is "SendMail" or "NotSawEvent" or "NotActiveDialogueEvent" || name == "Friendship" && words.Length == 3)
+                        continue; // the hearts are said first
+                    string need = Tr.T(Describe(p));
+                    needs.Add(Momentary(name) ? need : $"{need} ({(Met(e, p) ? Tr.T("done") : Tr.T("not yet"))})");
+                }
+                string where = e.Location.DisplayName ?? e.Location.Name;
+                lines.Add($"{HeartsOf(e)} {Tr.T("hearts")}, {where}" + (needs.Count > 0 ? ": " + string.Join("; ", needs) : ""));
+            }
+            return lines;
         }
 
         private static bool Seen(string id) => Game1.player.eventsSeen.Contains(id);
@@ -259,14 +313,14 @@ namespace ValleyTools.Features
         {
             if (Game1.CurrentEvent != null || Game1.eventUp)
             {
-                Game1.showRedMessage("An event is already playing.");
+                Game1.showRedMessage(Tr.T("An event is already playing."));
                 return;
             }
             bool wasSeen = Seen(id);
             Game1.exitActiveMenu();
             watching = wasSeen ? null : id;
             if (!Game1.PlayEvent(id, checkPreconditions: false, checkSeen: false))
-                Game1.showRedMessage($"Event {id} can't be played from here.");
+                Game1.showRedMessage(Tr.F($"Event {id} can't be played from here."));
         }
 
         private static void Forget(string id)
@@ -291,8 +345,8 @@ namespace ValleyTools.Features
                 seen ? Do("Forget", () => Forget(e.Id)) : Do("Mark seen", () => MarkSeen(e.Id)),
                 Do(repeats ? "Stop repeating" : "Repeat", () => ToggleRepeat(e.Id)))
             {
-                Description = $"Event {e.Id} at {where}. {(seen ? "Seen." : "Not seen yet.")}{(repeats ? " Repeats every day." : "")}\nNeeds: {Conditions(e)}\n"
-                    + "Watch plays it now wherever you are (its conditions are skipped). Forget lets it happen again by itself. Repeat forgets it every morning.",
+                Description = Tr.F($"Event {e.Id} at {where}. {(seen ? Tr.T("Seen.") : Tr.T("Not seen yet."))}{(repeats ? Tr.T(" Repeats every day.") : "")}\nNeeds: {Conditions(e)}\n")
+                    + Tr.T("Watch plays it now wherever you are (its conditions are skipped). Forget lets it happen again by itself. Repeat forgets it every morning."),
                 Keywords = $"event {e.Id} {e.Location.Name} {where}",
                 Icon = icon ?? (seen ? "heartfill" : "eye"),
             };
@@ -304,12 +358,24 @@ namespace ValleyTools.Features
         {
             if (!Context.IsWorldReady)
                 return;
+            if (events == null && !this.readFailed)
+            {
+                try
+                {
+                    ReadNext();
+                }
+                catch (Exception)
+                {
+                    this.readFailed = true; // the page tries again and says what's wrong
+                    reading = null;
+                }
+            }
             var current = Game1.CurrentEvent;
             if (current != null && current.id != lastEvent && !current.isFestival)
             {
                 lastEvent = current.id;
                 if (On(KeyShowId))
-                    Game1.addHUDMessage(new HUDMessage($"Event {current.id}") { noIcon = true });
+                    Game1.addHUDMessage(new HUDMessage(Tr.F($"Event {current.id}")) { noIcon = true });
             }
             if (current == null && watching != null)
                 watching = null;
@@ -345,7 +411,7 @@ namespace ValleyTools.Features
                 {
                     current.skipEvent();
                     if (On(KeyShowId))
-                        Game1.addHUDMessage(new HUDMessage($"Event {current.id} skipped") { noIcon = true });
+                        Game1.addHUDMessage(new HUDMessage(Tr.F($"Event {current.id} skipped")) { noIcon = true });
                 }
                 catch (Exception ex)
                 {
@@ -365,7 +431,7 @@ namespace ValleyTools.Features
                     var home = Utility.getHomeOfFarmer(Game1.player);
                     var bed = home.GetPlayerBedSpot();
                     Game1.warpFarmer(home.NameOrUniqueName, bed.X, bed.Y, 2);
-                    Game1.addHUDMessage(new HUDMessage($"Event {current.id} stopped. You're back home; it can happen again.") { noIcon = true });
+                    Game1.addHUDMessage(new HUDMessage(Tr.F($"Event {current.id} stopped. You're back home; it can happen again.")) { noIcon = true });
                 }
                 catch (Exception ex)
                 {
@@ -426,9 +492,9 @@ namespace ValleyTools.Features
             foreach (string id in repeat)
             {
                 if (byId.TryGetValue(id, out var ev))
-                    rows.Add(EventRow(ev, $"Repeats: {ev.Location.DisplayName ?? ev.Location.Name} ({id})", "rewind"));
+                    rows.Add(EventRow(ev, Tr.F($"Repeats: {ev.Location.DisplayName ?? ev.Location.Name} ({id})"), "rewind"));
                 else
-                    rows.Add(new ActionsOption("events.rep." + id, $"Repeats: event {id}", Do("Stop repeating", () => ToggleRepeat(id)))
+                    rows.Add(new ActionsOption("events.rep." + id, Tr.F($"Repeats: event {id}"), Do("Stop repeating", () => ToggleRepeat(id)))
                     {
                         Description = "This event isn't in the game data any more (its mod may be gone).",
                         Icon = "eventreplay",
@@ -454,9 +520,9 @@ namespace ValleyTools.Features
                     Keywords = "event heart villager npc friendship cutscene lookup",
                     Icon = "portrait:" + npc,
                 });
-                rows.Add(new NoteOption("events.npcsum", $"{Npc(npc)}: {seenCount} of {list.Count} heart events seen."));
+                rows.Add(new NoteOption("events.npcsum", Tr.F($"{Npc(npc)}: {seenCount} of {list.Count} heart events seen.")));
                 foreach (var (ev, hearts) in list)
-                    rows.Add(EventRow(ev, $"{hearts} hearts: {ev.Location.DisplayName ?? ev.Location.Name}{(Seen(ev.Id) ? " (seen)" : "")}"));
+                    rows.Add(EventRow(ev, Tr.F($"{hearts} hearts: {ev.Location.DisplayName ?? ev.Location.Name}{(Seen(ev.Id) ? Tr.T(" (seen)") : "")}")));
             }
             else
                 rows.Add(new NoteOption("events.nohearts", "No heart events found."));
@@ -477,7 +543,7 @@ namespace ValleyTools.Features
                 rows.Add(new NoteOption("events.noready", "Nothing new can happen today from where you've been."));
             foreach (var ev in ready)
             {
-                var row = EventRow(ev, $"{ev.Location.DisplayName ?? ev.Location.Name}: {(ev.Hearts.Count > 0 ? string.Join(", ", ev.Hearts.Select(h => $"{Npc(h.Npc)} {h.Hearts} hearts")) : $"event {ev.Id}")}");
+                var row = EventRow(ev, $"{ev.Location.DisplayName ?? ev.Location.Name}: {(ev.Hearts.Count > 0 ? string.Join(", ", ev.Hearts.Select(h => Tr.F($"{Npc(h.Npc)} {h.Hearts} hearts"))) : Tr.F($"event {ev.Id}"))}");
                 rows.Add(row);
             }
             rows.Add(new NoteOption("events.readynote", "Listed when everything but the moment is ready: hover a row to see what's still needed (the hour, who's around, what you carry, the weather)."));
@@ -547,7 +613,7 @@ namespace ValleyTools.Features
                     isLetter ? Do("Tomorrow", () => { Game1.player.mailForTomorrow.Add(id); Game1.playSound("smallSelect"); Mod.RebuildMenu(); }) : null!,
                     got ? Do("Forget", () => { Game1.player.mailReceived.Remove(id); Mod.RebuildMenu(); }) : Do("Mark received", () => { Game1.player.mailReceived.Add(id); Mod.RebuildMenu(); }))
                 {
-                    Description = isLetter ? $"Letter: {preview}" : "Not a letter: a flag the game and mods use to remember things. Marking or forgetting it can unlock or reset things.",
+                    Description = isLetter ? Tr.F($"Letter: {preview}") : Tr.T("Not a letter: a flag the game and mods use to remember things. Marking or forgetting it can unlock or reset things."),
                     Icon = "eventmail",
                 });
             }
@@ -566,7 +632,7 @@ namespace ValleyTools.Features
             if (id.Length == 0)
                 return;
             bool has = Game1.player.dialogueQuestionsAnswered.Contains(id);
-            rows.Add(new ActionsOption("events.r." + id, $"Reply {id}{(has ? " (answered)" : "")}",
+            rows.Add(new ActionsOption("events.r." + id, Tr.F($"Reply {id}{(has ? Tr.T(" (answered)") : "")}"),
                 has ? Do("Forget", () => { Game1.player.dialogueQuestionsAnswered.Remove(id); Mod.RebuildMenu(); })
                     : Do("Mark answered", () => { Game1.player.dialogueQuestionsAnswered.Add(id); Mod.RebuildMenu(); }))
             {
@@ -607,7 +673,7 @@ namespace ValleyTools.Features
                 rows.Add(new ActionsOption("events.q." + qid, $"{ArgUtility.Get(fields, 1, qid)}{(has ? " (in journal)" : "")}",
                     has ? Do("Complete", () => { Game1.player.completeQuest(qid); Mod.RebuildMenu(); }) : Do("Add", () => { Game1.player.addQuest(qid); Mod.RebuildMenu(); }))
                 {
-                    Description = $"Quest {qid}: {ArgUtility.Get(fields, 2, "")}",
+                    Description = Tr.F($"Quest {qid}: {ArgUtility.Get(fields, 2, "")}"),
                     Icon = "eventquest",
                 });
             }

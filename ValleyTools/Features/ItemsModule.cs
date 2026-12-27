@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using StardewModdingAPI;
 using StardewValley;
@@ -40,14 +41,18 @@ namespace ValleyTools.Features
 
         public override string Id => "items";
         public override bool TopTab => true;
-        public override string Name => "Items";
-        public override string Icon => "chest";
+        public override string Name => "Items, Chests & Machines";
+        public override string Icon => Mod.Icons.ContainsKey("tabitems") ? "tabitems" : "chest";
 
         /************ patches ************/
 
         public override void Patch(Harmony harmony)
         {
             this.PatchBackpack(harmony);
+            this.PatchPackView(harmony);
+            this.PatchGeodePrice(harmony);
+            this.TryPatch("items.patch.petSpacing", () => TrinketSpacing.Install(harmony));
+            this.TryPatch("items.patch.extraRings", () => ExtraRings.Install(harmony, Mod.Helper));
             this.TryPatch(PatchSell, () => harmony.Patch(
                 Require(AccessTools.Method(typeof(SObject), nameof(SObject.sellToStorePrice))),
                 postfix: new HarmonyMethod(typeof(ItemsModule), nameof(SellPrice_Postfix))));
@@ -61,6 +66,9 @@ namespace ValleyTools.Features
                 harmony.Patch(
                     Require(AccessTools.Method(typeof(Farmer), nameof(Farmer.reduceActiveItemByOne))),
                     prefix: new HarmonyMethod(typeof(ItemsModule), nameof(ReduceActive_Prefix)));
+                harmony.Patch(
+                    Require(AccessTools.DeclaredMethod(typeof(IndoorPot), nameof(IndoorPot.performObjectDropInAction))),
+                    postfix: new HarmonyMethod(typeof(ItemsModule), nameof(PotPlant_Postfix)));
             });
 
             this.TryPatch(PatchBait, () => harmony.Patch(
@@ -87,10 +95,20 @@ namespace ValleyTools.Features
             __result = result;
         }
 
+        /// <summary>Seeds never run out: planting this one, by hand or with a dragged box, doesn't use it up.</summary>
+        internal static bool KeepsSeed(Item? item) => On(Endless) && item?.Category == SObject.SeedsCategory;
+
         private static void PlaceItem_Prefix(SObject item)
         {
             placingSeed = false;
-            Guard(instance, PatchSeeds, () => placingSeed = On(Endless) && item?.Category == SObject.SeedsCategory);
+            Guard(instance, PatchSeeds, () => placingSeed = KeepsSeed(item));
+        }
+
+        /// <summary>Garden pots take the seed themselves; the game then asks this flag whether to use one up.</summary>
+        private static void PotPlant_Postfix(Item dropInItem, bool probe, Farmer who, bool __result)
+        {
+            if (!probe && __result && who?.IsLocalPlayer == true)
+                Guard(instance, PatchSeeds, () => who.ignoreItemConsumptionThisFrame |= KeepsSeed(dropInItem));
         }
 
         private static void PlaceItem_Finalizer()
@@ -118,6 +136,16 @@ namespace ValleyTools.Features
         public override void Update(uint ticks)
         {
             this.UpdateGeodeHold();
+            if (ticks % 30 == 0 && Context.IsPlayerFree && !Game1.player.UsingTool)
+            {
+                FitRows();
+                TellRowsStay();
+            }
+            if (ticks % 15 == 0 && Context.IsPlayerFree && this.IsPatched("items.patch.extraRings"))
+            {
+                ExtraRings.MoveRingsIfOn();
+                ExtraRings.ReturnDisabled(Game1.player);
+            }
 
             // free shopping: zero the prices and trade costs of a shop once when it opens
             if (On(FreeShop) && Ui.IsHost && Game1.activeClickableMenu is ShopMenu shop && shop.itemPriceAndStock != null && !ReferenceEquals(shop.itemPriceAndStock, this.freeStock))
@@ -153,7 +181,7 @@ namespace ValleyTools.Features
             if (player == null || player.MaxItems >= Farmer.maxInventorySpace)
                 return;
             player.increaseBackpackSize(Farmer.maxInventorySpace - player.MaxItems);
-            Game1.showGlobalMessage($"Backpack upgraded to {player.MaxItems} slots.");
+            Game1.showGlobalMessage(Tr.F($"Backpack upgraded to {player.MaxItems} slots."));
         }
 
         /************ rows ************/
@@ -170,13 +198,13 @@ namespace ValleyTools.Features
 
             yield return new HeaderOption("Money");
             yield return Toggle(FreeShop, "Free shopping",
-                "Everything in shops costs nothing, including items that normally cost other items.",
+                "Everything in shops costs nothing, including items that normally cost other items, Marnie's animals and Clint's geode cracking.",
                 "shop buy price free store", hostOnly: true, icon: "pricetag");
             yield return Slider(SellMult, "Sell price multiplier", 1, 40, 4, v => v == 4 ? "Normal" : $"x{v / 4f:0.##}",
                 "Multiply what items sell for in shops and the shipping bin.",
                 "sell price money ship multiplier", hostOnly: true, icon: "money", available: () => this.IsPatched(PatchSell));
 
-            yield return new HeaderOption("Supplies & geodes");
+            yield return new HeaderOption("Backpack");
             yield return new ActionsOption("items.backpack", "Bigger backpack",
                 new Act(() => CanUpgradeBackpack ? "Upgrade to 36 slots" : "Already full size", UpgradeBackpack, () => CanUpgradeBackpack, "coin"))
             {
@@ -185,6 +213,53 @@ namespace ValleyTools.Features
                 Icon = "backpack",
             };
             yield return this.BigPackRow();
+            yield return this.PackSizeRow();
+            yield return PackToolsRow();
+            yield return new HeaderOption("Rings");
+            yield return new ToggleOption(ExtraRings.PanelKey, "Farmer panel", () => S.Get(ExtraRings.PanelKey, 1) != 0, v => S.Set(ExtraRings.PanelKey, v ? 1 : 0))
+            {
+                Description = "Shows your farmer, all ring slots, clothes, trinkets and farm details together under the backpack. It moves down when a mod shows more backpack rows. Off, or when the screen has no room for it: the inventory page keeps its normal look, and your extra ring and trinket slots sit in a small box beside it.",
+                Keywords = "inventory page portrait layout equipment backpack rows",
+                Icon = "farmerpanel",
+                Available = () => ExtraRings.PanelReady,
+                ParentOn = () => !ExtraRings.OtherRings,
+                ParentOffReason = "Wear More Rings is installed: use its slots",
+            };
+            yield return new ToggleOption(ExtraRings.EnabledKey, "Extra rings",
+                () => On(ExtraRings.EnabledKey), v => Set(ExtraRings.EnabledKey, v))
+            {
+                Description = "Show extra ring slots on the inventory page. Turning this off returns the rings to your backpack. If full, click the tinted slots to collect them.",
+                Keywords = "equipment jewelry jewellery inventory slots fused",
+                Icon = "extrarings",
+                ParentOn = () => !ExtraRings.OtherRings,
+                ParentOffReason = "Wear More Rings is installed: use its slots",
+                Available = () => this.IsPatched("items.patch.extraRings"),
+            };
+            yield return new ChoiceOption(ExtraRings.CountKey, "Extra ring slots", new[] { "+2 rings", "+4 rings", "+6 rings", "+8 rings", "+10 rings", "+12 rings", "+14 rings", "+16 rings", "+18 rings" },
+                () => ExtraRings.SlotChoice(S), v => Set(ExtraRings.CountKey, (v + 1) * 2))
+            {
+                Description = "How many extra ring slots you get, from 2 up to 18 (20 rings with the original two). The first four sit in the farmer panel, the others in a box beside the menu. Rings from removed slots return to your backpack.",
+                Keywords = "equipment jewelry jewellery inventory fused count",
+                Icon = "ringslots",
+                ParentOn = () => !ExtraRings.OtherRings,
+                ParentOffReason = "Wear More Rings is installed: use its slots",
+                Available = () => this.IsPatched("items.patch.extraRings") && On(ExtraRings.EnabledKey),
+            };
+            if (ExtraRings.CanMoveRings)
+                yield return new ActionsOption("items.moverings", "Rings from Wear More Rings", new Act(() => "Move them over", () => ExtraRings.MoveRings(), () => ExtraRings.CanMoveRings))
+                {
+                    Description = "Wear More Rings left your rings packed inside one ring in your left slot. This takes them out: two go to your normal slots, the others to your extra slots or back to your backpack. With Extra rings on, it happens by itself.",
+                    Keywords = "wear more rings move over import",
+                    Icon = "ringsmove",
+                };
+            yield return new HeaderOption("Trinkets");
+            var secondTrinket = Toggle(ExtraRings.TrinketKey, "Second trinket",
+                "Wear two trinkets after unlocking Combat Mastery. Turning this off returns the second trinket to your backpack.",
+                "equipment mastery accessory frog fairy parrot", icon: "secondtrinket", available: () => ExtraRings.PanelReady);
+            secondTrinket.ParentOn = () => !ExtraRings.OtherRings;
+            secondTrinket.ParentOffReason = "Wear More Rings is installed: use its slots";
+            yield return secondTrinket;
+            yield return new HeaderOption("Supplies & geodes");
             yield return Toggle(Endless, "Seeds, bait and tackle never run out",
                 "Planting a seed keeps it in your hand, and fishing never uses up bait or wears out tackle.",
                 "infinite seeds bait tackle endless", icon: "seedbag", available: () => this.IsPatched(PatchSeeds) || this.IsPatched(PatchBait));

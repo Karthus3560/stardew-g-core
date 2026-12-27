@@ -29,6 +29,8 @@ namespace ValleyTools.Framework
 
         /// <summary>Row labels use the game's dialogue font, a bit smaller (like the vanilla options page).</summary>
         public const float LabelScale = 0.8f;
+        /// <summary>The smallest a long row label is drawn before it's cut.</summary>
+        public const float SmallLabelScale = 0.58f;
 
         public static Texture2D? Icon(string name) => ModEntry.Instance.Icons.TryGetValue(name, out var t) ? t : null;
 
@@ -64,9 +66,13 @@ namespace ValleyTools.Framework
         /// <summary>A row label: dialogue font, fitted to the width, vertically centred.</summary>
         public static void Label(SpriteBatch b, string text, Rectangle r, int dx, int maxWidth, Color? color = null)
         {
-            text = Fit(Tr.T(text), maxWidth, Game1.dialogueFont, LabelScale);
-            float h = Game1.dialogueFont.MeasureString("Ay").Y * LabelScale;
-            Utility.drawTextWithShadow(b, text, Game1.dialogueFont, new Vector2(r.X + dx, r.Y + (r.Height - h) / 2 + 2), color ?? Game1.textColor, LabelScale);
+            text = Tr.T(text);
+            float wide = Measure(text, Game1.dialogueFont).X, scale = LabelScale;
+            if (wide * scale > maxWidth) // a long name gets smaller letters first, and is only cut when that's not enough
+                scale = System.Math.Max(SmallLabelScale, maxWidth / wide);
+            text = Fit(text, maxWidth + 1, Game1.dialogueFont, scale);
+            float h = Game1.dialogueFont.MeasureString("Ay").Y * scale;
+            Utility.drawTextWithShadow(b, text, Game1.dialogueFont, new Vector2(r.X + dx, r.Y + (r.Height - h) / 2 + 2), color ?? Game1.textColor, scale);
         }
 
         public static int ButtonWidth(string text) => (int)Measure(Tr.T(text)).X + 32;

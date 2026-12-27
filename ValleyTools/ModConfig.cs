@@ -85,6 +85,17 @@ namespace ValleyTools
             "friends.mapmarks", "shops.return", "time.weather.useplan",
             "tools.stashbutton",
             "specials.reflections", "specials.puddles", "specials.seasonfx", "specials.sunrays", "specials.fireflies", "specials.fruitfall", "specials.leaflitter",
+            "info.hover", "info.lookup", "info.foodtip", "info.bundleitems", "events.skip", "events.stop",
+            "mail.paper", "mail.tools", "mail.lostfound", "mail.quests", "mail.phone", "mail.pocket", "mail.carts", "mail.travelboard",
+            "craftmenu.search", "craftmenu.bulk", "friends.dayplans", "fishing.finderodds",
+        };
+
+        /// <summary>Default-on features players already had before they were listed above: an update leaves them as they are.</summary>
+        private static readonly HashSet<string> ListedLate = new()
+        {
+            "info.hover", "info.lookup", "info.foodtip", "events.skip", "events.stop",
+            "mail.paper", "mail.tools", "mail.lostfound", "mail.quests", "mail.phone", "mail.pocket", "mail.carts", "mail.travelboard",
+            "craftmenu.search",
         };
 
         /// <summary>The default-on features that existed when these settings were last saved (null: saved before G-Core kept track).</summary>
@@ -99,9 +110,17 @@ namespace ValleyTools
             this.Values ??= new();
             if (this.Known != null)
                 foreach (string key in DefaultOnKeys)
-                    if (!this.Known.Contains(key))
+                    if (!this.Known.Contains(key) && !ListedLate.Contains(key))
                         this.Values.TryAdd(key, 0);
             this.Known = new List<string>(DefaultOnKeys);
+            this.JoinMinecarts();
+        }
+
+        /// <summary>"Minecarts before repair" and "Every stop open" are one switch now.</summary>
+        private void JoinMinecarts()
+        {
+            if (this.Values.Remove("move.minecartany", out int any) && any != 0)
+                this.Values["mail.cartsall"] = 1;
         }
 
         /// <summary>A config with every feature off, including the ones that are on by default.</summary>
@@ -117,6 +136,7 @@ namespace ValleyTools
         public CheatSettings LoadedOver(CheatSettings current)
         {
             var copy = this.Clone();
+            copy.JoinMinecarts();
             foreach (string key in DefaultOnKeys)
                 if (!copy.Values.ContainsKey(key) && current.Values.TryGetValue(key, out int v))
                     copy.Values[key] = v;
@@ -183,6 +203,10 @@ namespace ValleyTools
         public KeybindList CursorTeleportKey { get; set; } = KeybindList.Parse("MouseMiddle");
         public KeybindList HorseKey { get; set; } = KeybindList.Parse("H");
         public KeybindList StashKey { get; set; } = KeybindList.Parse("K");
+        /// <summary>Opens the list of every chest (when Open any chest from anywhere is on).</summary>
+        public KeybindList ChestsKey { get; set; } = KeybindList.Parse("LeftAlt + C");
+        /// <summary>Held while dragging a box to work (when Drag a box to work is on).</summary>
+        public KeybindList DragKey { get; set; } = KeybindList.Parse("LeftControl");
         public KeybindList MinecartKey { get; set; } = new();
         /// <summary>Opens the Lookup window for whatever the cursor points at.</summary>
         public KeybindList LookupKey { get; set; } = KeybindList.Parse("L");

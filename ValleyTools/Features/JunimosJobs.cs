@@ -812,6 +812,7 @@ namespace ValleyTools.Features
             var chest = this.DeliveryChest();
             if (chest == null || debris.debrisType.Value == Debris.DebrisType.ARCHAEOLOGY)
                 return;
+            bool fresh = SpecialsModule.IsFreshDrop(debris); // never double what a player dropped
             if (debris.item != null)
             {
                 var item = debris.item;
@@ -822,7 +823,8 @@ namespace ValleyTools.Features
                 {
                     debris.item = null;
                     debris.Chunks.Clear();
-                    SpecialsModule.RollGoldenFor(snapshot);
+                    if (fresh)
+                        SpecialsModule.RollGoldenFor(snapshot);
                 }
                 else
                     debris.item = left;
@@ -840,7 +842,8 @@ namespace ValleyTools.Features
                 if (FarmActions.StoreInChest(chest, made) != null)
                     return;
                 chunks.RemoveAt(i);
-                SpecialsModule.RollGoldenFor(snapshot);
+                if (fresh)
+                    SpecialsModule.RollGoldenFor(snapshot);
             }
         }
 

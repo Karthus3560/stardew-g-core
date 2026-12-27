@@ -29,7 +29,7 @@ namespace ValleyTools.Features
 
         private static bool MarkArtisan => On(KeyMarkArtisan) && !UiInfoSuiteLoaded;
 
-        private sealed record ArtisanResult(string MachineId, string Machine, string Output, int Stack, int Price, int Need);
+        private sealed record ArtisanResult(string MachineId, string Machine, string Output, int Stack, int Price, int Need, string OutputId);
 
         /// <summary>One card line per machine that takes the item, best sell price per item put in first.</summary>
         private static IEnumerable<CardLine> ArtisanLines(Item item)
@@ -39,6 +39,9 @@ namespace ValleyTools.Features
             var results = ArtisanResults(item);
             if (results.Count == 0)
                 return Array.Empty<CardLine>();
+
+            if (On(KeyArtisanCompact))
+                return CompactArtisanLines(results);
 
             var lines = new List<CardLine>();
             foreach (var r in results.Take(ArtisanMaxLines))
@@ -51,6 +54,44 @@ namespace ValleyTools.Features
             if (results.Count > ArtisanMaxLines)
                 lines.Add(new CardLine(IconOr("artisanprice", "keg"), $"+{results.Count - ArtisanMaxLines} {Tr.T("more machines")}", ArtisanColor));
             return lines;
+        }
+
+        private const string KeyArtisanCompact = "info.mark.artisan.compact";
+        private const int CompactPerLine = 3;
+        private const int CompactMax = 9;
+
+        /// <summary>The short style: machine pictures with the count they need and the price, a few on each line.</summary>
+        private static IEnumerable<CardLine> CompactArtisanLines(List<ArtisanResult> results)
+        {
+            var cells = results.Take(CompactMax).Select(r => (r.MachineId, (r.Need > 1 ? $"x{r.Need} " : "") + $"{r.Price * r.Stack:N0}g")).ToList();
+            var lines = new List<CardLine>();
+            for (int i = 0; i < cells.Count; i += CompactPerLine)
+                lines.Add(new CardLine("", "", ArtisanColor) { Cells = cells.Skip(i).Take(CompactPerLine).ToList() });
+            if (results.Count > CompactMax)
+                lines.Add(new CardLine(IconOr("artisanprice", "keg"), $"+{results.Count - CompactMax} {Tr.T("more machines")}", ArtisanColor));
+            return lines;
+        }
+
+        private static ToggleOption ArtisanCompactRow() => new(KeyArtisanCompact, "Short machine products", () => On(KeyArtisanCompact), v => Set(KeyArtisanCompact, v ? 1 : 0))
+        {
+            Description = "Machine products in a small space: only the machine's picture, how many items it needs (x5) and the price. The names are left out.",
+            Keywords = "artisan machine product compact short small icons card tooltip dehydrator",
+            Icon = IconOr("artisanshort", "keg"),
+            Available = () => MarkArtisan,
+        };
+
+        // ExtraMachineConfig can call Game1.showRedMessage from GetOutputData when
+        // a secondary ingredient is missing. The later GetOutputItem(probe: true)
+        // flag doesn't cover that lookup. Never clear the player's HUD queue.
+        [ThreadStatic] private static int previewDepth;
+        private static bool AllowMachineWarning() => previewDepth == 0;
+
+        private static MachineItemOutput? PreviewOutput(SObject machine, MachineData data, MachineOutputRule rule,
+            Item input, Farmer who, GameLocation location)
+        {
+            ++previewDepth;
+            try { return MachineDataUtility.GetOutputData(machine, data, rule, input, who, location); }
+            finally { --previewDepth; }
         }
 
         /// <summary>Ask every machine what it would make from the item. The game's own rules decide (tags, conditions,
@@ -87,8 +128,8 @@ namespace ValleyTools.Features
                         machine.Location = location;
                         if (!MachineDataUtility.TryGetMachineOutputRule(machine, data, MachineOutputTrigger.ItemPlacedInMachine, probe, who, location, out var rule, out var trigger, out _, out _))
                             continue;
-                        var outData = MachineDataUtility.GetOutputData(machine, data, rule, probe, who, location);
-                        if (MachineDataUtility.GetOutputItem(machine, outData, probe, who, true, out _) is not SObject output)
+                        var outData = PreviewOutput(machine, data, rule, probe, who, location);
+                        if (outData == null || MachineDataUtility.GetOutputItem(machine, outData, probe, who, true, out _) is not SObject output)
                             continue;
                         if (output.QualifiedItemId == item.QualifiedItemId && output.Quality == item.Quality)
                             continue; // gives the same thing back (a Crystalarium copy, a Cask before aging)
@@ -97,7 +138,7 @@ namespace ValleyTools.Features
                             continue;
                         int need = Math.Max(1, trigger?.RequiredCount ?? 1);
                         int stack = Math.Clamp(output.Stack, 1, 999);
-                        results.Add(new ArtisanResult(machineId, machine.DisplayName, output.DisplayName, stack, price, need));
+                        results.Add(new ArtisanResult(machineId, machine.DisplayName, output.DisplayName, stack, price, need, output.QualifiedItemId));
                     }
                     catch
                     {

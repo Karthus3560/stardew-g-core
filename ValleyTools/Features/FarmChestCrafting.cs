@@ -12,7 +12,7 @@ namespace ValleyTools.Features
     internal static partial class FarmActions
     {
         /// <summary>Build the material container list for a crafting page: the game's own containers first, then every farm chest not already in it.</summary>
-        public static List<IInventory> WithFarmChests(List<IInventory>? existing)
+        public static List<IInventory> WithFarmChests(List<IInventory>? existing, GameLocation? here = null)
         {
             var result = existing != null ? new List<IInventory>(existing) : new List<IInventory>();
             var seen = new HashSet<IInventory>(ReferenceEqualityComparer.Instance);
@@ -31,9 +31,25 @@ namespace ValleyTools.Features
                 var mutex = chest.GetMutex();
                 if (mutex.IsLocked() && !mutex.IsLockHeld())
                     return; // someone else has it open
-                var items = chest.Items;
+                var items = chest.GetItemsForPlayer(); // the shared inventory for Junimo and other global chests
                 if (items != null && seen.Add(items))
                     result.Add(items);
+            }
+
+            void AddFrom(GameLocation location)
+            {
+                foreach (var obj in location.objects.Values)
+                {
+                    if (obj is Chest chest && (IsStorageChest(chest) || (chest.playerChest.Value && chest.SpecialChestType == Chest.SpecialChestTypes.JunimoChest)))
+                        Add(chest); // all Junimo chests share one inventory, added once
+                }
+            }
+
+            // a Workbench or kitchen first uses the chests in its own place, wherever that is
+            if (here != null)
+            {
+                Add(here.GetFridge(false));
+                AddFrom(here);
             }
 
             Utility.ForEachLocation(location =>
@@ -44,11 +60,7 @@ namespace ValleyTools.Features
                         return true;
                     if (location is FarmHouse house)
                         Add(house.fridge.Value);
-                    foreach (var obj in location.objects.Values)
-                    {
-                        if (obj is Chest chest && IsStorageChest(chest))
-                            Add(chest);
-                    }
+                    AddFrom(location);
                 }
                 catch (Exception ex)
                 {

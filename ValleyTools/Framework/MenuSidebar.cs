@@ -9,7 +9,7 @@ using StardewValley.SpecialOrders;
 namespace ValleyTools.Framework
 {
     /// <summary>
-    /// A column of round buttons down the left side of the game menu: Stardew G-Core first, then the boards
+    /// Shortcuts on the inventory page: Stardew G-Core first, then the boards
     /// you'd otherwise walk to town for (calendar, Help Wanted, Special Orders, Mr. Qi's orders once unlocked).
     /// Closing a board brings you back to the game menu tab you came from.
     /// </summary>
@@ -49,8 +49,24 @@ namespace ValleyTools.Framework
             Clear();
             // only beside the game's own pages: a mod's settings page or a sub-menu can be wider than the frame and would sit under the buttons
             var page = menu.GetCurrentPage();
-            if (page == null || menu.GetChildMenu() != null || page.GetChildMenu() != null || page.GetType().Assembly != typeof(GameMenu).Assembly)
+            if (page is not InventoryPage || menu.GetChildMenu() != null || page.GetChildMenu() != null || page.GetType().Assembly != typeof(GameMenu).Assembly)
                 return;
+            if (Features.ExtraRings.PanelOn((InventoryPage)page))
+            {
+                int index = 0;
+                foreach (var entry in Buttons(gcore, boards, openGCore, gcoreTip))
+                {
+                    var cell = Features.ExtraRings.Shortcut((InventoryPage)page, index++);
+                    laidOut.Add((cell, entry));
+                    bool over = cell.Contains(Game1.getMouseX(true), Game1.getMouseY(true));
+                    IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(384, 373, 18, 18),
+                        cell.X, cell.Y, cell.Width, cell.Height, over ? Color.Wheat : Color.White, 3f, false);
+                    Ui.IconAt(b, ModEntry.Instance.Icons.ContainsKey(entry.Icon) ? entry.Icon : entry.Fallback,
+                        cell.X + 6, cell.Y + 6, 44);
+                    if (over) hoverTip = entry.Tip;
+                }
+                return;
+            }
             const int size = 76, gap = 10;
             int left = Math.Min(menu.xPositionOnScreen, page.xPositionOnScreen) - Features.CraftMenuModule.TabRoom(page); // the tidy crafting menu's group tabs come first
             int rightEdge = Math.Max(menu.xPositionOnScreen + menu.width, page.xPositionOnScreen + page.width);
@@ -63,6 +79,14 @@ namespace ValleyTools.Framework
                     return; // no room on either side: stay hidden rather than cover the menu
             }
             int y = menu.yPositionOnScreen + 96;
+            var rings = Features.ExtraRings.StripBox((InventoryPage)page); // the box with the extra ring slots, when it's there
+            if (rings != Rectangle.Empty && !right)
+            {
+                if (rings.X - size - 20 >= 4)
+                    x = rings.X - size - 20;
+                else
+                    y = rings.Bottom + 12;
+            }
             int mx = Game1.getMouseX(true), my = Game1.getMouseY(true);
 
             foreach (var button in Buttons(gcore, boards, openGCore, gcoreTip))
@@ -88,13 +112,16 @@ namespace ValleyTools.Framework
         {
             if (hoverTip == null)
                 return false;
-            IClickableMenu.drawHoverText(b, hoverTip, Game1.smallFont);
+            IClickableMenu.drawHoverText(b, Tr.T(hoverTip), Game1.smallFont);
             return true;
         }
 
         /// <summary>A click on one of the buttons: runs it and says so.</summary>
         public static bool Click(int mx, int my)
         {
+            if (Game1.activeClickableMenu is not GameMenu menu || menu.GetCurrentPage() is not InventoryPage ||
+                menu.GetChildMenu() != null || menu.GetCurrentPage().GetChildMenu() != null || Game1.player.CursorSlotItem != null)
+                return false;
             foreach (var (bounds, button) in laidOut)
             {
                 if (bounds.Contains(mx, my))

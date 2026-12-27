@@ -22,14 +22,14 @@ namespace ValleyTools.Features
             this.HostOnly = true;
             this.Keywords = $"monster spawn {kind.Group} {kind.Keywords}";
             this.Description = kind.MineOnly
-                ? $"Spawn {kind.Name}s around you. Mine floors only: it digs up the ground."
-                : $"Spawn {kind.Name}s around you on free tiles.";
+                ? Tr.F($"Spawn {kind.Name}s around you. Mine floors only: it digs up the ground.")
+                : Tr.F($"Spawn {kind.Name}s around you on free tiles.");
             this.Available = () => MonstersModule.CanSpawn(kind);
         }
 
         public override int Height => 64;
 
-        private string ButtonText => $"Spawn {this.amount()}";
+        private string ButtonText => Tr.F($"Spawn {this.amount()}");
         private Rectangle Btn
         {
             get

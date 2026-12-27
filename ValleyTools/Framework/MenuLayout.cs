@@ -37,7 +37,48 @@ namespace ValleyTools.Framework
             ["info.birthdays"] = "info.birthdaymsg",
             ["info.birthdaystomorrow"] = "info.birthdaymsg",
             ["qol.world.resetmap"] = "qol.reset.run",
+            ["combat.blast"] = "combat.shockwave",
+            ["move.minecartany"] = "mail.cartsall",
+            ["chests.list"] = "tools.chests",
         };
+
+        /// <summary>Whole sections shown on another page than the one that builds them: section <see cref="Header"/> ("*": all of them, with
+        /// <see cref="First"/> as the name for rows above the first section), placed before section <see cref="Before"/> or at the end.
+        /// These go in before the single rows below, so a move can add to them.</summary>
+        private sealed record Part(string From, string Header, string To, string? Before = null, string? First = null);
+
+        private static readonly Part[] Parts =
+        {
+            new("player", "Skills", "skills"),
+            new("player", "Professions", "skills"),
+            new("player", "Masteries", "skills"),
+            new("mail", "Minecarts", "movement"),
+            new("machines", "*", "items"),
+            new("bundles", "*", "progress", Before: "Currencies", First: "Bundles"),
+        };
+
+        /// <summary>Pages that are gone, for players whose last page was one of them.</summary>
+        internal static string? PageNow(string? id) => id switch { "machines" => "items", "bundles" => "progress", _ => id };
+
+        /// <summary>One section with its heading, or every section for "*".</summary>
+        private static List<MenuOption> Section(List<MenuOption> rows, Part part)
+        {
+            if (part.Header == "*")
+            {
+                var all = rows.ToList();
+                if (part.First != null && all.Count > 0 && all[0] is not HeaderOption)
+                    all.Insert(0, new HeaderOption(part.First));
+                return all;
+            }
+            int start = rows.FindIndex(r => r is HeaderOption h && h.Label == part.Header);
+            if (start < 0)
+                return new();
+            int end = rows.FindIndex(start + 1, r => r is HeaderOption);
+            return rows.GetRange(start, (end < 0 ? rows.Count : end) - start);
+        }
+
+        private static bool StaysHome(string page, MenuOption row)
+            => !Dropped.Any(d => d.Page == page && d.Id == row.Id) && !Moves.Any(m => m.From == page && Matches(m.Match, row.Id));
 
         private static readonly Move[] Moves =
         {
@@ -55,7 +96,7 @@ namespace ValleyTools.Framework
             // Combat
             new("specials", "specials.bullettime", "combat", "Defence & control"),
             new("specials", "specials.bulletstrength", "combat", "Defence & control"),
-            new("mines", "mines.monsters", "monsters", "Spawning"),
+            new("mines", "mines.monsters", "monsters", "Monsters around you", Before: "Spawning"),
 
             // Progress: permanent unlocks in one place
             new("player", "player.special.", "progress", "Unlocks", Before: "Island parrots"),
@@ -63,19 +104,19 @@ namespace ValleyTools.Framework
 
             // Info & View
             new("friends", "friends.tastes", "info", "Look closer"),
-            new("specials", "specials.photo", "info", "Camera & view"),
-            new("specials", "specials.nightvision", "info", "Camera & view"),
-            new("specials", "specials.zoom", "info", "Camera & view"),
-            new("specials", "specials.radiance", "info", "Camera & view"),
-            new("specials", "specials.reflections", "info", "Camera & view"),
-            new("specials", "specials.puddles", "info", "Camera & view"),
-            new("specials", "specials.wind", "info", "Living world"),
-            new("specials", "specials.seasonfx", "info", "Living world"),
-            new("specials", "specials.sunrays", "info", "Living world"),
-            new("specials", "specials.fireflies", "info", "Living world"),
-            new("specials", "specials.fruitfall", "info", "Living world"),
-            new("specials", "specials.leaflitter", "info", "Living world"),
-            new("specials", "qol.sound.", "info", "Sounds"),
+            new("specials", "specials.photo", "view", "Camera & view"),
+            new("specials", "specials.nightvision", "view", "Camera & view"),
+            new("specials", "specials.zoom", "view", "Camera & view"),
+            new("specials", "specials.radiance", "view", "Camera & view"),
+            new("specials", "specials.reflections", "view", "Camera & view"),
+            new("specials", "specials.puddles", "view", "Camera & view"),
+            new("specials", "specials.wind", "view", "Living world"),
+            new("specials", "specials.seasonfx", "view", "Living world"),
+            new("specials", "specials.sunrays", "view", "Living world"),
+            new("specials", "specials.fireflies", "view", "Living world"),
+            new("specials", "specials.fruitfall", "view", "Living world"),
+            new("specials", "specials.leaflitter", "view", "Living world"),
+            new("specials", "qol.sound.", "view", "Sounds"),
             new("specials", "qol.farm.", "farm", "Farm care"),
             new("specials", "qol.player.", "player", "Comfort"),
             new("specials", "qol.fish.", "fishing", "Legendary fish"),
@@ -83,13 +124,13 @@ namespace ValleyTools.Framework
             new("specials", "qol.travel.", "movement", "Map travel"),
             new("specials", "qol.events.", "events", "Festivals"),
             new("specials", "qol.world.", "tools", "Convenience"),
-            new("specials", "qol.reset.", "tools", "Reset map features"),
-            new("specials", "arcade.", "info", "Arcade cheats"),
+            new("specials", "qol.reset.", "mapreset", "Reset map features"),
+            new("specials", "arcade.", "progress", "Arcade cheats"),
             // display-only overlays from other pages
-            new("farmextras", "farm.ranges", "info", "Camera & view"),
-            new("farmextras", "farm.ranges.", "info", "Camera & view"),
-            new("minescombat", "combat.hpbars", "info", "Camera & view"),
-            new("minescombat", "combat.bignumbers", "info", "Camera & view"),
+            new("farmextras", "farm.ranges", "view", "Camera & view"),
+            new("farmextras", "farm.ranges.", "view", "Camera & view"),
+            new("minescombat", "combat.hpbars", "view", "Camera & view"),
+            new("minescombat", "combat.bignumbers", "view", "Camera & view"),
 
             // Shops: price options join the shop settings
             new("shops", "shops.festivals", "shops", "Shop options", Before: "*first"),
@@ -111,6 +152,7 @@ namespace ValleyTools.Framework
             new("world", "world.find", "friends", "Find & control", Before: "Per villager"),
             new("world", "world.npc", "friends", "Find & control", Before: "Per villager"),
             new("world", "world.freeze", "friends", "Find & control", Before: "Per villager"),
+            new("friends", "friends.trackpick", "friends", "Find & control", Before: "Per villager"),
 
             // Fishing: junk catches apply to all fishing, not only auto fishing
             new("fishing", "fishing.junk", "fishing", "Catches & treasure", Top: true),
@@ -139,26 +181,29 @@ namespace ValleyTools.Framework
             // mines and combat extras (page-less MinesCombatExtras)
             new("minescombat", "mines.xray", "mines", "Digging & loot"),
             new("minescombat", "mines.automine", "mines", "Digging & loot"),
+            new("minescombat", "mines.automine.", "mines", "Digging & loot"),
             new("minescombat", "mines.elevator", "mines", "Floor jump"),
             new("minescombat", "mines.skullwarrior", "mines", "Floor jump"),
-            new("minescombat", "mines.peaceful", "monsters", "Spawning"),
+            new("minescombat", "mines.peaceful", "monsters", "Monsters around you", Before: "Spawning"),
             new("minescombat", "combat.lifesteal", "combat", "Damage"),
             new("minescombat", "combat.aura", "combat", "Damage"),
             new("combat", "combat.shockwave", "combat", "Damage"),
-            new("combat", "combat.blast", "combat", "Damage"),
 
             // player, movement, chests and romance extras (page-less PlayerExtrasModule, RestJumpModule)
             new("playerextras", "player.buff.", "player", "Buff maker"),
             new("playerextras", "player.autoeat", "player", "Survival"),
             new("playerextras", "move.horsespeed", "movement", "Quick travel"),
-            new("playerextras", "move.minecart", "movement", "Quick travel"),
-            new("playerextras", "move.minecartany", "movement", "Quick travel"),
+            new("playerextras", "move.minecart", "movement", "Minecarts", Top: true),
             new("restjump", "move.doublejump", "movement", "Quick travel"),
             new("restjump", "move.glide", "movement", "Quick travel"),
-            new("playerextras", "tools.stash", "tools", "Chests"),
-            new("playerextras", "tools.stashbutton", "tools", "Chests"),
-            new("playerextras", "tools.stashradius", "tools", "Chests"),
-            new("playerextras", "tools.chests", "tools", "Chests"),
+            new("playerextras", "tools.stash", "items", "Chests", Before: "All machines"),
+            new("playerextras", "tools.stashbutton", "items", "Chests", Before: "All machines"),
+            new("playerextras", "tools.stashradius", "items", "Chests", Before: "All machines"),
+            new("playerextras", "tools.chests", "items", "Chests", Before: "All machines"),
+            new("playerextras", "chests.", "items", "Chests", Before: "All machines"),
+            new("handy", "chests.", "items", "Chests", Before: "All machines"),
+            new("handy", "tools.dragbox", "tools", "Area tools"),
+            new("handy", "tailor.pick", "tools", "Convenience"),
             new("playerextras", "friends.romancepick", "friends", "Romance", Before: "Per villager"),
             new("playerextras", "friends.romance", "friends", "Romance", Before: "Per villager"),
             new("playerextras", "friends.kids", "friends", "Romance", Before: "Per villager"),
@@ -168,6 +213,7 @@ namespace ValleyTools.Framework
 
             // Cooking & Crafting
             new("farm", "farm.craftchests", "cooking", "Kitchen"),
+            new("farm", "farm.craftchests.", "cooking", "Kitchen"), // its Better Crafting note goes along
         };
 
         private static bool Matches(string match, string id)
@@ -180,8 +226,12 @@ namespace ValleyTools.Framework
             var rows = raw.TryGetValue(pageId, out var own) ? own().ToList() : new List<MenuOption>();
 
             // 1. take out what is shown elsewhere (or nowhere)
-            rows.RemoveAll(r => Dropped.Any(d => d.Page == pageId && d.Id == r.Id)
-                || Moves.Any(m => m.From == pageId && Matches(m.Match, r.Id)));
+            foreach (var part in Parts.Where(p => p.From == pageId))
+            {
+                var gone = Section(rows, part);
+                rows.RemoveAll(gone.Contains);
+            }
+            rows.RemoveAll(r => !StaysHome(pageId, r));
 
             // 2. bring in what belongs here, in table order
             var cache = new Dictionary<string, List<MenuOption>>();
@@ -190,6 +240,12 @@ namespace ValleyTools.Framework
                 if (!cache.TryGetValue(from, out var list))
                     cache[from] = list = raw.TryGetValue(from, out var build) ? build().ToList() : new List<MenuOption>();
                 return list;
+            }
+            foreach (var part in Parts.Where(p => p.To == pageId))
+            {
+                var incoming = Section(SourceRows(part.From), part).Where(r => StaysHome(part.From, r)).ToList();
+                int at = part.Before == null ? -1 : rows.FindIndex(r => r is HeaderOption h && h.Label == part.Before);
+                rows.InsertRange(at < 0 ? rows.Count : at, incoming);
             }
             foreach (var move in Moves.Where(m => m.To == pageId))
             {

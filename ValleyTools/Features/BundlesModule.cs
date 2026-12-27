@@ -10,7 +10,7 @@ using static ValleyTools.Framework.ActionsOption;
 namespace ValleyTools.Features
 {
     /// <summary>Bundles page: Community Center rooms and bundles of this save, with buttons to finish them.</summary>
-    internal sealed class BundlesModule : FeatureModule
+    internal sealed partial class BundlesModule : FeatureModule
     {
         /// <summary>The Missing Bundle in the abandoned JojaMart.</summary>
         private const int JojaMartArea = 6;
@@ -18,6 +18,7 @@ namespace ValleyTools.Features
         public override string Id => "bundles";
         public override string Name => "Bundles";
         public override string Icon => IconOr("bundle", "basket");
+        public override bool HasPage => false; // its rows live on Progress
 
         private static string IconOr(string wanted, string fallback) => Mod.Icons.ContainsKey(wanted) ? wanted : fallback;
 
@@ -72,7 +73,7 @@ namespace ValleyTools.Features
             var cc = Center;
             if (cc == null)
             {
-                Game1.showRedMessage("The Community Center isn't loaded.");
+                Game1.showRedMessage(Tr.T("The Community Center isn't loaded."));
                 return;
             }
 
@@ -89,7 +90,7 @@ namespace ValleyTools.Features
                 return;
 
             cc.checkForNewJunimoNotes();
-            Game1.addHUDMessage(new HUDMessage("Bundle complete!") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.T("Bundle complete!")) { noIcon = true });
 
             // let the game finish any room that now has every bundle done
             var all = BundleInfo.ReadAll();
@@ -128,7 +129,7 @@ namespace ValleyTools.Features
                     cc.areasComplete[area] = true;
                     cc.areaCompleteReward(area);
                 }
-                Game1.addHUDMessage(new HUDMessage($"{BundleInfo.RoomDisplayName(area)} complete!") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage(Tr.F($"{BundleInfo.RoomDisplayName(area)} complete!")) { noIcon = true });
             }
             catch (Exception ex)
             {
@@ -143,14 +144,20 @@ namespace ValleyTools.Features
             if (!Context.IsWorldReady)
                 yield break;
 
-            if (IsJoja)
-            {
-                yield return new NoteOption("bundles.joja", "This farm joined Joja, so there are no Community Center bundles.");
-                yield break;
-            }
+            yield return Toggle(FromChestsKey, "Hand in from chests", "A From chests button on a bundle's page hands in everything your chests have for it, wherever they are. Items with a small chest on them can also be clicked one by one. The lowest quality that counts goes first. Works where the game lets you hand things in: the Community Center, the abandoned JojaMart and the raccoon.",
+                "bundle chests donate deposit hand in automatic community center", icon: IconOr("bundlechests", "chest"));
+
+            foreach (var row in IsJoja ? JojaRows() : CenterRows())
+                yield return row;
+            foreach (var row in RaccoonRows())
+                yield return row;
+        }
+
+        private static IEnumerable<MenuOption> CenterRows()
+        {
             if (!CanReadNotes)
             {
-                yield return new NoteOption("bundles.locked", "Bundles open once you can read the Junimo notes (Forest Magic, under Unlocks on the Progress tab).");
+                yield return new NoteOption("bundles.locked", "Bundles open once you can read the Junimo notes (Forest Magic, under Unlocks below).");
                 yield break;
             }
             var cc = Center;
@@ -194,11 +201,11 @@ namespace ValleyTools.Features
                     DynamicLabel = () =>
                     {
                         var now = BundleInfo.ReadAll().Where(b => b.Area == a).ToList();
-                        return $"{room}: {now.Count(b => b.Complete)}/{now.Count} bundles";
+                        return Tr.F($"{room}: {now.Count(b => b.Complete)}/{now.Count} bundles");
                     },
                     Icon = "star",
                     HostOnly = true,
-                    Description = $"Completes every bundle left in the {room} and lets the game finish the room. {roomResult} Can't be undone.",
+                    Description = Tr.F($"Completes every bundle left in the {room} and lets the game finish the room. {roomResult} Can't be undone."),
                     Keywords = "bundle community center room complete junimo " + room,
                 };
 
@@ -218,8 +225,8 @@ namespace ValleyTools.Features
                         },
                         Icon = bundle.Icon ?? "gift",
                         HostOnly = true,
-                        Description = $"{bundle.ColourName} bundle in the {room}. {bundle.MissingText}"
-                            + (reward.Length > 0 ? $" Reward: {reward}." : "")
+                        Description = Tr.F($"{bundle.ColourName} bundle in the {room}. {bundle.MissingText}")
+                            + (reward.Length > 0 ? Tr.F($" Reward: {reward}.") : "")
                             + (bundle.Complete ? "" : " Can't be undone."),
                         Keywords = $"bundle community center {room} {bundle.ColourName} "
                             + string.Join(" ", bundle.Ingredients.Select(i => i.Text)),

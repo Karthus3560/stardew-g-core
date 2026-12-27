@@ -179,7 +179,7 @@ namespace ValleyTools.Features
         private static Swimmer? SpawnAt(GameLocation location, Point spot, int glowMode, bool fadeIn)
         {
             var tile = new Vector2(spot.X, spot.Y);
-            Item? item = location is Farm || location is StardewValley.Locations.MineShaft || location is StardewValley.Locations.VolcanoDungeon
+            Item? item = location is Farm || location is StardewValley.Locations.MineShaft // not the volcano: its getFish hands out the island's fishing walnuts
                 ? location.getFish(0f, "", 5, Game1.player, 0.0, tile)
                 : GameLocation.GetFishFromLocationData(location.Name, tile, 5, Game1.player, false, false, location);
             if (item == null || item.Category != SObject.FishCategory)
@@ -486,7 +486,7 @@ namespace ValleyTools.Features
                 Icon = "visiblefish",
                 Available = () => this.IsPatched(KeyVisible),
             };
-            yield return Slider(KeyVisibleCount, "How many fish", 1, 10, 4, v => $"{v * 5}% of the water",
+            yield return Slider(KeyVisibleCount, "How many fish", 1, 10, 4, v => Tr.F($"{v * 5}% of the water"),
                 "How busy the water is: at 20% about one fish swims in every five water tiles, over the whole lake, river or sea.",
                 "visible fish amount count school", icon: "fishschool", available: () => VisibleOn);
             yield return new ChoiceOption(KeyVisibleGlow, "Glow", GlowChoices, () => Math.Clamp(Val(KeyVisibleGlow, 2), 0, 2), v => Set(KeyVisibleGlow, v))

@@ -74,7 +74,7 @@ namespace ValleyTools.Features
                 this.TryPatch(RadianceKey, () => harmony.Patch(
                     AccessTools.Method(radianceMod!.GetType(), "ToggleKeyBelongsToQuickSave"),
                     postfix: new HarmonyMethod(typeof(SpecialsModule), nameof(RadianceKey_Postfix))));
-                Monitor.Log("SDV-Radiance found: its effects lead, and G-Core's matching ones stay away (F7 menu > Info & View > Let Radiance lead).", LogLevel.Info);
+                Monitor.Log("SDV-Radiance found: its effects lead, and G-Core's matching ones stay away (F7 menu > View & Sound > Let Radiance lead).", LogLevel.Info);
             };
             Mod.Helper.Events.GameLoop.UpdateTicking += (_, e) =>
             {

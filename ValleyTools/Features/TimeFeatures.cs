@@ -220,7 +220,7 @@ namespace ValleyTools.Features
         private static string DateLabel(int days)
         {
             var date = DayAhead(days);
-            string when = days == 1 ? "Tomorrow" : $"In {days} days";
+            string when = days == 1 ? Tr.T("Tomorrow") : Tr.F($"In {days} days");
             return $"{when} ({SeasonNames[Math.Clamp((int)date.Season, 0, 3)]} {date.DayOfMonth})";
         }
 
@@ -277,7 +277,7 @@ namespace ValleyTools.Features
             yield return new ToggleOption("time.freeze", "Freeze time", () => S().FreezeTime, v => S().FreezeTime = v)
             { HostOnly = true, Description = "Stop the clock. Days never end until you turn this off. On festival days the festival won't start while the clock is stopped, and you won't pass out at 2am.", Keywords = "stop pause clock" };
             yield return new SliderOption("time.speed", "Time speed", 0, SpeedSteps.Length - 1, () => S().TimeSpeedIndex, v => S().TimeSpeedIndex = v,
-                v => SpeedSteps[v] switch { 1f => "Normal", < 1f => $"x{SpeedSteps[v]:0.##} slower", _ => $"x{SpeedSteps[v]:0.##} faster" })
+                v => SpeedSteps[v] switch { 1f => Tr.T("Normal"), < 1f => Tr.F($"x{SpeedSteps[v]:0.##} slower"), _ => Tr.F($"x{SpeedSteps[v]:0.##} faster") })
             { HostOnly = true, Description = "How fast in-game minutes pass (normal: 10 minutes every 7 seconds).", Keywords = "clock slow fast" };
             yield return new ActionsOption("time.set", "Set time",
                 Do("6 AM", () => SetTime(600)),
@@ -287,7 +287,7 @@ namespace ValleyTools.Features
                 Do("+1h", () => SetTime(Game1.timeOfDay + 100)))
             {
                 HostOnly = true,
-                DynamicLabel = () => $"Time: {Game1.getTimeOfDayString(Game1.timeOfDay)}",
+                DynamicLabel = () => Tr.F($"Time: {Game1.getTimeOfDayString(Game1.timeOfDay)}"),
                 Description = "Jump the clock. Latest is 1:50 AM (2 AM would make you pass out).",
                 Keywords = "clock hour",
             };
@@ -322,9 +322,9 @@ namespace ValleyTools.Features
                 Description = "Change the season now. Some visuals update after you sleep, and crops out of season die overnight like normal.",
                 Keywords = "spring summer fall winter date",
             };
-            yield return new SliderOption("time.day", "Day of month", 1, 28, () => Game1.dayOfMonth, v => Game1.dayOfMonth = v, v => $"Day {v}")
+            yield return new SliderOption("time.day", "Day of month", 1, 28, () => Game1.dayOfMonth, v => Game1.dayOfMonth = v, v => Tr.F($"Day {v}"))
             { HostOnly = true, Description = "Change today's date. Birthdays and festivals follow the new day.", Keywords = "date calendar" };
-            yield return new StepperOption("time.year", "Year", () => $"Year {Game1.year}", d => Game1.year = Math.Max(1, Game1.year + d))
+            yield return new StepperOption("time.year", "Year", () => Tr.F($"Year {Game1.year}"), d => Game1.year = Math.Max(1, Game1.year + d))
             { HostOnly = true, Description = "Change the current year.", Keywords = "date" };
         }
     }

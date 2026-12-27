@@ -58,6 +58,8 @@ namespace ValleyTools.Features
                     postfix: new HarmonyMethod(typeof(WorldModule), nameof(HasResources_Postfix)));
                 harmony.Patch(AccessTools.Method(typeof(CarpenterMenu), nameof(CarpenterMenu.ConsumeResources)),
                     prefix: new HarmonyMethod(typeof(WorldModule), nameof(ConsumeResources_Prefix)));
+                harmony.Patch(AccessTools.Method(typeof(CarpenterMenu), nameof(CarpenterMenu.CanBuildCurrentBlueprint)),
+                    postfix: new HarmonyMethod(typeof(WorldModule), nameof(CanBuild_Postfix)));
             });
         }
 
@@ -121,6 +123,19 @@ namespace ValleyTools.Features
                 __result = true;
         }
 
+        /// <summary>The build button checks the money once more by itself: with free buildings only "does it belong here" counts.</summary>
+        private static void CanBuild_Postfix(CarpenterMenu __instance, ref bool __result)
+        {
+            if (__result || !On(FreeBuild) || !Context.IsMainPlayer)
+                return;
+            var menu = __instance;
+            bool free = false;
+            Guard(instance, FreeBuild, () => free = menu.Blueprint is { BuildCost: >= 0 } plan
+                && menu.IsValidBuildingForLocation(plan.Id, plan.Data, menu.TargetLocation) && menu.DoesFarmerHaveEnoughResourcesToBuild());
+            if (free)
+                __result = true;
+        }
+
         private static bool ConsumeResources_Prefix()
             => !(On(FreeBuild) && Context.IsMainPlayer && instance.IsPatched(FreeBuild));
 
@@ -137,7 +152,7 @@ namespace ValleyTools.Features
         private static string HouseLabel()
         {
             int level = Math.Clamp(Game1.player.HouseUpgradeLevel, 0, 3);
-            return $"Farmhouse: {HouseNames[level]} (level {level})";
+            return Tr.F($"Farmhouse: {HouseNames[level]} (level {level})");
         }
 
         private static bool CanUpgradeHouse()
@@ -149,12 +164,12 @@ namespace ValleyTools.Features
             var who = Game1.player;
             if (who.daysUntilHouseUpgrade.Value > 0)
             {
-                Game1.showRedMessage("Robin is already upgrading your house.");
+                Game1.showRedMessage(Tr.T("Robin is already upgrading your house."));
                 return;
             }
             if (who.HouseUpgradeLevel >= 3)
             {
-                Game1.showRedMessage("Your house is fully upgraded.");
+                Game1.showRedMessage(Tr.T("Your house is fully upgraded."));
                 return;
             }
             var house = Utility.getHomeOfFarmer(who);
@@ -162,7 +177,7 @@ namespace ValleyTools.Features
                 return;
             if (ReferenceEquals(who.currentLocation, house) || who.currentLocation is Cellar)
             {
-                Game1.showRedMessage("Step outside your house first.");
+                Game1.showRedMessage(Tr.T("Step outside your house first."));
                 return;
             }
             int next = who.HouseUpgradeLevel + 1;
@@ -174,7 +189,7 @@ namespace ValleyTools.Features
             house.RefreshFloorObjectNeighbors();
             Game1.stats.checkForBuildingUpgradeAchievements();
             Game1.playSound("axchop");
-            Game1.addHUDMessage(new HUDMessage($"Farmhouse upgraded: {HouseNames[next]}.") { noIcon = true });
+            Game1.addHUDMessage(new HUDMessage(Tr.F($"Farmhouse upgraded: {HouseNames[next]}.")) { noIcon = true });
         }
 
         /************ rows ************/
@@ -240,7 +255,7 @@ namespace ValleyTools.Features
                 Ui.IconAt(b, "portrait:" + npc.Name, x, area.Center.Y - 28, 56, enabled ? null : Color.Gray * 0.7f);
                 x += 66;
             }
-            string text = npc == null ? "No villager" : $"{npc.displayName}: {WorldVillagers.Where(npc)}";
+            string text = npc == null ? Tr.T("No villager") : $"{npc.displayName}: {WorldVillagers.Where(npc)}";
             Ui.TextMid(b, Ui.Fit(text, Math.Max(0, area.Right - x)), area, x - area.X, enabled ? Game1.textColor : Ui.Disabled);
         }
     }

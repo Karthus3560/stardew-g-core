@@ -61,7 +61,7 @@ namespace ValleyTools.Features
                 return;
             this.fishNote = text;
             this.fishNoteTick = Game1.ticks;
-            Game1.showGlobalMessage("Onionling fishing: " + text);
+            Game1.showGlobalMessage(Tr.T("Onionling fishing: ") + Tr.T(text));
         }
 
         /// <summary>Best rod upgrade level in your bag (-1 none), checked every few seconds; only matters with 'Match my tools'.</summary>
@@ -365,7 +365,7 @@ namespace ValleyTools.Features
                     continue;
                 if (this.fullChests.Contains(chest))
                 {
-                    if (chest.Items.CountItemStacks() < chest.GetActualCapacity())
+                    if (chest.Items.CountItemStacks() < chest.GetActualCapacity() || PlayerExtrasModule.IsBig(chest))
                         this.fullChests.Remove(chest); // you emptied it
                     else
                         continue;
@@ -406,7 +406,7 @@ namespace ValleyTools.Features
             }
             if (!free && !TakeItems(WoodId, ChestWood, this.PlanChest()))
             {
-                this.FishMessage($"a chest by the water needs {ChestWood} Wood; catches go to your bag until then.");
+                this.FishMessage(Tr.F($"a chest by the water needs {ChestWood} Wood; catches go to your bag until then."));
                 return null;
             }
             if (location.terrainFeatures.TryGetValue(at, out var grass) && grass is Grass)
@@ -558,16 +558,16 @@ namespace ValleyTools.Features
                 return "Fishing crew: only the host's crew fishes.";
             var location = Game1.player.currentLocation;
             if (location == null || !location.canFishHere())
-                return $"Fishing crew: no fishing here. Caught today: {this.fishCaughtToday}.";
+                return Tr.F($"Fishing crew: no fishing here. Caught today: {this.fishCaughtToday}.");
             int fishing = this.crew.Count(j => j.Fish != null);
             int waiting = Math.Min(Fishers, CrewSize) - fishing;
-            string text = $"Fishing crew: {fishing} fishing";
+            string text = Tr.F($"Fishing crew: {fishing} fishing");
             if (waiting > 0)
-                text += $", {waiting} looking for water nearby";
-            text += $". Caught today: {this.fishCaughtToday}.";
+                text += Tr.F($", {waiting} looking for water nearby");
+            text += Tr.F($". Caught today: {this.fishCaughtToday}.");
             int chests = location.objects.Values.Count(o => IsFishChest(o));
             if (chests > 0)
-                text += $" Fish chests here: {chests}.";
+                text += Tr.F($" Fish chests here: {chests}.");
             return text;
         }
 
@@ -579,14 +579,14 @@ namespace ValleyTools.Features
                 + "the game's own fish for this water, season, weather and time, modded fish too. Faster with your fishing level and the crew's work speed "
                 + "('Match my tools' uses your best rod, and they won't fish without one). Catches don't count for your collection.",
                 "junimo fishing fish rod catch crew", hostOnly: true, icon: IconOr("fish", "junimo"));
-            yield return Slider(FishersKey, "Fishers", 1, 10, 1, v => v == 1 ? "1 Onionling" : $"{v} Onionlings",
+            yield return Slider(FishersKey, "Fishers", 1, 10, 1, v => v == 1 ? Tr.T("1 Onionling") : Tr.F($"{v} Onionlings"),
                 "How many of the crew fish (at most the crew size). The rest keep doing the other jobs.", "junimo fishing count", hostOnly: true, icon: IconOr("junimocrew", "junimo"));
             yield return new ChoiceOption(FishChestKey, "Catch goes to", FishChestNames, () => Math.Clamp(Val(FishChestKey), 0, FishChestNames.Length - 1), v => Set(FishChestKey, v))
             {
                 Icon = "chest",
                 HostOnly = true,
-                Description = $"A chest by the water: the crew puts a chest next to their spot and carries each fish to it; when it's full they put down another. "
-                              + $"'My wood' pays {ChestWood} Wood per chest from your bag, then the harvest chest. 'My bag' skips the chest. Chests stay where they are.",
+                Description = Tr.F($"A chest by the water: the crew puts a chest next to their spot and carries each fish to it; when it's full they put down another. ")
+                              + Tr.F($"'My wood' pays {ChestWood} Wood per chest from your bag, then the harvest chest. 'My bag' skips the chest. Chests stay where they are."),
                 Keywords = "junimo fishing chest storage wood",
             };
             yield return ToggleOn(FishTrashKey, "Trash catches",

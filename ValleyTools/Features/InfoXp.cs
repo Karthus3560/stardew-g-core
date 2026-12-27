@@ -64,7 +64,7 @@ namespace ValleyTools.Features
         private readonly PerScreen<long> skillsFor = new(() => -1);
         private readonly PerScreen<Rectangle> barBounds = new(() => Rectangle.Empty);
 
-        private static bool XpAnyOn => Val(KeyXpBar, 1) != 0 || Val(KeyXpGain, 1) != 0 || Val(KeyXpLevel, 1) != 0;
+        private static bool XpAnyOn => Val(KeyXpBar, 1) != 0 || Val(KeyXpGain, 1) != 0 || Val(KeyXpLevel, 1) != 0 || On(KeyXpAll);
         private static double Now => Game1.currentGameTime?.TotalGameTime.TotalSeconds ?? 0;
 
         private void HookXp()
@@ -181,13 +181,13 @@ namespace ValleyTools.Features
                 this.lastSkill.Value = s.Key;
                 this.barShownAt.Value = Now;
                 if (Val(KeyXpGain, 1) != 0)
-                    this.floats.Value.Add(new FloatText { Text = $"+{gained} {s.Name}", Color = s.Color });
+                    this.floats.Value.Add(new FloatText { Text = $"+{gained} {Tr.T(s.Name)}", Color = s.Color });
                 int oldLevel = LevelFor(s, oldXp), newLevel = LevelFor(s, xp);
                 if (newLevel > oldLevel && Val(KeyXpLevel, 1) != 0)
                 {
-                    this.levelPopup.Value = ($"{s.Name} level {newLevel}!", s.Color, s, Now);
+                    this.levelPopup.Value = (Tr.F($"{s.Name} level {newLevel}!"), s.Color, s, Now);
                     Game1.playSound("achievement");
-                    Game1.addHUDMessage(new HUDMessage($"{s.Name} reached level {newLevel}. It takes effect after you sleep.") { noIcon = true, timeLeft = 6000f });
+                    Game1.addHUDMessage(new HUDMessage(Tr.F($"{s.Name} reached level {newLevel}. It takes effect after you sleep.")) { noIcon = true, timeLeft = 6000f });
                 }
             }
         }
@@ -233,6 +233,11 @@ namespace ValleyTools.Features
         private void DrawXpBar(SpriteBatch b)
         {
             this.barBounds.Value = Rectangle.Empty;
+            if (On(KeyXpAll))
+            {
+                this.DrawAllSkills(b);
+                return;
+            }
             if (Val(KeyXpBar, 1) == 0 || this.skills.Value.Count == 0)
                 return;
             string key = this.lastSkill.Value;
@@ -257,7 +262,7 @@ namespace ValleyTools.Features
             int xp = s.Xp, level = LevelFor(s, xp);
             int floor = level == 0 ? 0 : s.Curve[level - 1];
             int next = level < s.Curve.Length ? s.Curve[level] : -1;
-            string label = $"{s.Name} {level}";
+            string label = $"{Tr.T(s.Name)} {level}";
             float fill;
             string tip;
             Color barColor = s.Color;
@@ -265,7 +270,7 @@ namespace ValleyTools.Features
             if (next > 0)
             {
                 fill = (xp - floor) / (float)(next - floor);
-                tip = $"{s.Name} level {level}: {xp:N0} / {next:N0} XP ({next - xp:N0} to go)";
+                tip = Tr.F($"{s.Name} level {level}: {xp:N0} / {next:N0} XP ({next - xp:N0} to go)");
             }
             else if (s.Key.Length == 1 && Game1.player.Level >= 25)
             {
@@ -274,16 +279,16 @@ namespace ValleyTools.Features
                 int have = (int)Game1.stats.Get("MasteryExp");
                 int need = mastery >= 5 ? -1 : MasteryTrackerMenu.getMasteryExpNeededForLevel(mastery + 1);
                 int from = MasteryTrackerMenu.getMasteryExpNeededForLevel(mastery);
-                label = $"Mastery {mastery}";
+                label = Tr.F($"Mastery {mastery}");
                 barColor = MasteryColor;
                 masteryIcon = true;
                 fill = need > 0 ? (have - from) / (float)Math.Max(1, need - from) : 1f;
-                tip = need > 0 ? $"{s.Name} is maxed. Mastery {mastery}: {have:N0} / {need:N0} ({need - have:N0} to go)" : $"{s.Name} is maxed and Mastery is complete.";
+                tip = need > 0 ? Tr.F($"{s.Name} is maxed. Mastery {mastery}: {have:N0} / {need:N0} ({need - have:N0} to go)") : Tr.F($"{s.Name} is maxed and Mastery is complete.");
             }
             else
             {
                 fill = 1f;
-                tip = $"{s.Name} is at its highest level.";
+                tip = Tr.F($"{s.Name} is at its highest level.");
             }
             fill = Math.Clamp(fill, 0f, 1f);
 
@@ -389,6 +394,7 @@ namespace ValleyTools.Features
                 Keywords = "xp bar always visible fade",
                 Icon = IconOr("xpbar", "xp"),
             };
+            yield return AllSkillsRow();
             yield return RowToggle(KeyXpGain, "XP numbers", "Each time you gain experience, \"+8 Mining\" rises over your head in the skill's colour.",
                 "xp gain floating numbers experience", IconOr("xpgain", "xp"));
             yield return RowToggle(KeyXpLevel, "Level-up popup", "The moment a skill reaches a new level, a banner and a sound tell you, instead of waiting for the night (the level itself still applies after you sleep, like in the base game).",

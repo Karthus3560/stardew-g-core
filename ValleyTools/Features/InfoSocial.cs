@@ -66,8 +66,8 @@ namespace ValleyTools.Features
                         Ui.IconAt(b, badge, at.X, at.Y, at.Width);
                         if (at.Contains(mx, my))
                             tip = badge == "giftmark"
-                                ? $"You gave {entry.DisplayName} a gift today."
-                                : $"It's {entry.DisplayName}'s birthday! No gift from you yet.";
+                                ? Tr.F($"You gave {entry.DisplayName} a gift today.")
+                                : Tr.F($"It's {entry.DisplayName}'s birthday! No gift from you yet.");
                     }
                 }
 
@@ -78,8 +78,8 @@ namespace ValleyTools.Features
                 if (HeartFillOn && area.Contains(mx, my))
                 {
                     tip = hearts >= maxHearts
-                        ? $"{entry.DisplayName}: {points:N0} points, all {maxHearts} hearts."
-                        : $"{entry.DisplayName}: {points:N0} points.\n{PointsPerHeart - points % PointsPerHeart:N0} more to {hearts + 1} hearts.";
+                        ? Tr.F($"{entry.DisplayName}: {points:N0} points, all {maxHearts} hearts.")
+                        : Tr.F($"{entry.DisplayName}: {points:N0} points.\n{PointsPerHeart - points % PointsPerHeart:N0} more to {hearts + 1} hearts.");
                 }
             }
 

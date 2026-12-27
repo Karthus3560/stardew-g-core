@@ -1,3 +1,4 @@
+using ValleyTools.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -234,8 +235,8 @@ namespace ValleyTools.Features
                 return "-";
             var (chest, location, marked) = FindHarvestChest();
             if (chest == null || location == null)
-                return "none yet";
-            return marked ? $"marked ({location.DisplayName})" : "nearest to house";
+                return Tr.T("none yet");
+            return marked ? Tr.F($"marked ({location.DisplayName})") : Tr.T("nearest to house");
         }
 
         private static bool IsStorageChest(Chest chest)
@@ -274,8 +275,9 @@ namespace ValleyTools.Features
             return (nearest, nearest != null ? farm : null, false);
         }
 
-        private static bool HasRoom(Chest chest, Item item)
+        internal static bool HasRoom(Chest chest, Item item)
             => chest.Items.CountItemStacks() < chest.GetActualCapacity()
+               || PlayerExtrasModule.IsBig(chest)
                || chest.Items.Any(i => i != null && i.canStackWith(item) && i.Stack + item.Stack <= i.maximumStackSize());
 
         /// <summary>The harvest chest (marked, or the one nearest the farmhouse), or null. Used by the Junimo crew.</summary>
@@ -311,8 +313,8 @@ namespace ValleyTools.Features
                 return "-";
             var (chest, location) = FindAnimalChest();
             if (chest == null || location == null)
-                return "none yet";
-            return chest.modData.ContainsKey(AnimalChestMark) ? $"marked ({location.DisplayName})" : "same as harvest chest";
+                return Tr.T("none yet");
+            return chest.modData.ContainsKey(AnimalChestMark) ? Tr.F($"marked ({location.DisplayName})") : Tr.T("same as harvest chest");
         }
 
         /// <summary>Put an item into a chest if it fits. Returns what's left (null when it all went in).</summary>
@@ -382,7 +384,7 @@ namespace ValleyTools.Features
 
             string text = crops == 0
                 ? "Auto-harvest: nothing ripe today."
-                : $"Auto-harvest: {crops} harvests stored." + (full ? " The chest is full!" : "");
+                : Tr.F($"Auto-harvest: {crops} harvests stored.") + (full ? Tr.T(" The chest is full!") : "");
             if (!quiet && (crops > 0 || full))
                 Notify(text);
             return text;
@@ -534,8 +536,8 @@ namespace ValleyTools.Features
             if (finished == 0 && house == "")
                 return quiet ? "" : "Nothing is under construction.";
             if (finished > 0 && house == "")
-                return quiet ? "" : $"{finished} building(s) finished.";
-            return finished > 0 ? $"{finished} building(s) finished. {house}" : house;
+                return quiet ? "" : Tr.F($"{finished} building(s) finished.");
+            return finished > 0 ? Tr.F($"{finished} building(s) finished. {house}") : house;
         }
 
         /// <summary>Complete a pending farmhouse/cabin upgrade, the same way the game does overnight. Waits while the player is inside.</summary>

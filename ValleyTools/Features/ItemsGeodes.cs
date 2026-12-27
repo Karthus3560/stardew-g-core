@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 using StardewValley.Menus;
 using ValleyTools.Framework;
@@ -25,11 +26,18 @@ namespace ValleyTools.Features
         /// <summary>Set while we run GeodeMenu.update again from its own postfix.</summary>
         private static bool geodeExtraRun;
 
-        private bool geodeWasDown;
-        private int geodePressSlot = -1;
-        private int geodeHeldTicks;
-        private bool geodeChained;
-        private bool geodeStopped;
+        private readonly PerScreen<bool> screenGeodeWasDown = new();
+        private bool geodeWasDown { get => this.screenGeodeWasDown.Value; set => this.screenGeodeWasDown.Value = value; }
+        private readonly PerScreen<bool> screenGeodePress = new();
+        private bool geodePress { get => this.screenGeodePress.Value; set => this.screenGeodePress.Value = value; }
+        private readonly PerScreen<int> screenGeodePressSlot = new(() => -1);
+        private int geodePressSlot { get => this.screenGeodePressSlot.Value; set => this.screenGeodePressSlot.Value = value; }
+        private readonly PerScreen<int> screenGeodeHeldTicks = new();
+        private int geodeHeldTicks { get => this.screenGeodeHeldTicks.Value; set => this.screenGeodeHeldTicks.Value = value; }
+        private readonly PerScreen<bool> screenGeodeChained = new();
+        private bool geodeChained { get => this.screenGeodeChained.Value; set => this.screenGeodeChained.Value = value; }
+        private readonly PerScreen<bool> screenGeodeStopped = new();
+        private bool geodeStopped { get => this.screenGeodeStopped.Value; set => this.screenGeodeStopped.Value = value; }
 
         /************ animation speed ************/
 
@@ -85,6 +93,7 @@ namespace ValleyTools.Features
             if (Game1.activeClickableMenu is not GeodeMenu menu)
             {
                 this.geodeWasDown = false;
+                this.geodePress = false;
                 this.geodePressSlot = -1;
                 this.geodeChained = false;
                 return;
@@ -97,11 +106,12 @@ namespace ValleyTools.Features
             {
                 // a new press: the game has already picked the stack up if it was on a geode slot
                 this.geodePressSlot = On(GeodeHold) ? GeodeSlotUnderCursor(menu) : -1;
+                this.geodePress = this.geodePressSlot >= 0 || On(GeodeHold) && OnAnvil(menu);
                 this.geodeHeldTicks = 0;
                 this.geodeChained = false;
                 this.geodeStopped = false;
             }
-            else if (down && this.geodePressSlot >= 0 && !this.geodeStopped)
+            else if (down && this.geodePress && !this.geodeStopped)
             {
                 if (++this.geodeHeldTicks >= HoldDelay
                     && menu.heldItem != null && Utility.IsGeode(menu.heldItem)
@@ -118,14 +128,20 @@ namespace ValleyTools.Features
             }
             else if (!down && this.geodeWasDown)
             {
-                if (this.geodeChained)
-                    this.ReturnHeldGeodes(menu);
+                if (this.geodeChained && this.geodePressSlot >= 0)
+                    this.ReturnHeldGeodes(menu); // picked up by hand first: the rest stays in hand
+                this.geodePress = false;
                 this.geodePressSlot = -1;
                 this.geodeChained = false;
             }
 
             this.geodeWasDown = down;
         }
+
+        /// <summary>Pressed on the anvil with geodes in hand. The game's own click may already have started on the first one.</summary>
+        private static bool OnAnvil(GeodeMenu menu)
+            => menu.geodeSpot.containsPoint(Game1.getMouseX(true), Game1.getMouseY(true))
+                && (menu.heldItem != null && Utility.IsGeode(menu.heldItem) || menu.geodeAnimationTimer > 0);
 
         /// <summary>The bag slot under the cursor if it holds geodes (or did, and the stack is now on the cursor), else -1.</summary>
         private static int GeodeSlotUnderCursor(GeodeMenu menu)
@@ -161,9 +177,12 @@ namespace ValleyTools.Features
         private IEnumerable<MenuOption> GeodeRows()
         {
             yield return Toggle(GeodeHold, "Hold to open",
-                "At Clint's, hold the button on a geode stack in your bag to crack them one after another. "
+                "At Clint's, hold the button down on a geode stack in your bag, or pick the stack up and hold the button down on the anvil: they crack one after another. "
                 + "Each one costs the normal price. Stops when you let go, run out of geodes or money, or your bag is full.",
                 "geode clint crack open hold auto blacksmith omni mystery box", icon: IconOr("geode", "hammer"));
+            yield return Slider(GeodePrice, "Geode price", 0, 20, GeodeCost / GeodePriceStep, v => v == 0 ? "Free" : $"{v * GeodePriceStep}g",
+                "What Clint charges to crack one geode, at his counter and by mail. The game's price is 25g. Free shopping makes it free.",
+                "geode clint price cost money mail crack", hostOnly: true, icon: IconOr("geodeprice", "pricetag"), available: () => this.IsPatched(PatchGeodeCost));
             yield return Slider(GeodeSpeed, "Geode animation speed", 1, 5, 1, v => GeodeSpeedNames[Math.Clamp(v, 1, 5) - 1],
                 "Speeds up Clint's hammer and the crack. You still see what came out.",
                 "geode clint animation speed fast hammer", icon: "speed", available: () => this.IsPatched(PatchGeodeSpeed));
